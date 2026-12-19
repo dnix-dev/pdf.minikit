@@ -1,0 +1,376 @@
+"use client";
+
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { findMatches, matchBox } from "@/lib/find";
+import { sheetFor } from "@/lib/layout";
+import PreviewPage from "./PreviewPage";
+
+const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
+const keyOf = (page) => `${page.fileId}:${page.index}`;
+
+const tool =
+  "rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm hover:border-stone-500 disabled:opacity-40 aria-disabled:opacity-40 pointer-coarse:min-h-11 pointer-coarse:min-w-11 dark:border-stone-700 dark:bg-stone-900";
+
+/** The size of a page before the user's rotation, plus its pdf.js page. */
+async function measurePage(file, page) {
+  if (file.kind === "image") {
+    const bitmap = await createImageBitmap(file.file, { imageOrientation: "from-image" });
+    const size = { width: bitmap.width, height: bitmap.height };
+    bitmap.close();
+    return size;
+  }
+  const rendered = await file.rendered.getPage(page.index + 1);
+  const { width, height } = rendered.getViewport({ scale: 1 });
+  return { width, height, page: rendered };
+}
+
+/**
+ * A scrolling view of `pages` in a modal, with zoom and text search.
+ * `currentId` is the page in view; `onCurrent` reports when it changes.
+ */
+export default function PagePreview({ pages, files, layout, likes, currentId, number, note, disabled, onCurrent, onRotate, onClose }) {
+  const dialog = useRef(null);
+  const scroller = useRef(null);
+  const findInput = useRef(null);
+  const metas = useRef(new Map());
+  const texts = useRef(new Map());
+  // Set while a jump is scrolling, so the scroll handler does not overrule it.
+  const jumped = useRef(false);
+  // The point in the middle of the view, to stay there across a zoom.
+  const middle = useRef(null);
+  const started = useRef(false);
+  const [area, setArea] = useState(null);
+  const [measured, setMeasured] = useState("");
+  const [zoom, setZoom] = useState(1);
+  const [query, setQuery] = useState("");
+  const [matches, setMatches] = useState([]);
+  const [searching, setSearching] = useState(false);
+  const [active, setActive] = useState(0);
+  // What is being typed in the pager; null shows the page in view.
+  const [typed, setTyped] = useState(null);
+
+  const at = Math.max(0, pages.findIndex((page) => page.id === currentId));
+  const fileOf = (page) => files.find((file) => file.id === page.fileId);
+  const listKey = pages.map((page) => page.id).join();
+  const ready = area && measured === listKey;
+  const title = `Page ${number(currentId)}, from ${fileOf(pages[at]).name}`;
+
+  useEffect(() => {
+    if (!dialog.current.open) dialog.current.showModal();
+    scroller.current.focus();
+    const observer = new ResizeObserver(([entry]) =>
+      setArea({ width: entry.contentRect.width, height: entry.contentRect.height }),
+    );
+    observer.observe(scroller.current);
+    return () => observer.disconnect();
+  }, []);
+
+  // Every size is needed up front, so that jumping to a page lands in the right place.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      for (const page of pages) {
+        if (cancelled) return;
+        if (metas.current.has(keyOf(page))) continue;
+        const meta = await measurePage(fileOf(page), page).catch(() => ({ width: 595, height: 842 }));
+        metas.current.set(keyOf(page), meta);
+      }
+      if (!cancelled) setMeasured(listKey);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [listKey]);
+
+  /** The displayed sizes: at 100% the whole page fits in the view. */
+  function sizeOf(page) {
+    const meta = metas.current.get(keyOf(page));
+    const sideways = page.rotation % 180 !== 0;
+    const width = sideways ? meta.height : meta.width;
+    const height = sideways ? meta.width : meta.height;
+    const sheet = sheetFor(width, height, fileOf(page).kind === "image", layout, likes.get(page.id));
+    const [pageWidth, pageHeight] = sheet?.page ?? [width, height];
+    const scale = Math.min(area.width / pageWidth, area.height / pageHeight) * zoom;
+    const pixels = (value) => Math.floor(value * scale);
+    return {
+      frame: { width: pixels(pageWidth), height: pixels(pageHeight) },
+      width: pixels(sheet?.box.width ?? width),
+      height: pixels(sheet?.box.height ?? height),
+    };
+  }
+
+  const elementOf = (id) => scroller.current.querySelector(`[data-page="${id}"]`);
+
+  function scrollTo(top, left = scroller.current.scrollLeft) {
+    const view = scroller.current;
+    const before = [view.scrollTop, view.scrollLeft];
+    view.scrollTop = top;
+    view.scrollLeft = left;
+    if (view.scrollTop !== before[0] || view.scrollLeft !== before[1]) jumped.current = true;
+  }
+
+  function goTo(index) {
+    const page = pages[index];
+    if (!page || !ready) return;
+    scrollTo(elementOf(page.id).offsetTop - 8);
+    if (page.id !== currentId) onCurrent(page.id);
+  }
+
+  function onScroll() {
+    if (jumped.current) {
+      jumped.current = false;
+      return;
+    }
+    if (!ready) return;
+    const view = scroller.current;
+    const top = view.scrollTop;
+    const bottom = top + view.clientHeight;
+    let best;
+    let most = 0;
+    for (const element of view.querySelectorAll("[data-page]")) {
+      const seen = Math.min(bottom, element.offsetTop + element.offsetHeight) - Math.max(top, element.offsetTop);
+      const share = seen / Math.min(element.offsetHeight, view.clientHeight);
+      if (share > most + 0.01) [best, most] = [element.dataset.page, share];
+    }
+    if (best && best !== currentId) onCurrent(best);
+  }
+
+  // Opens at the page that was asked for.
+  useLayoutEffect(() => {
+    if (!ready || started.current) return;
+    started.current = true;
+    scrollTo(elementOf(currentId).offsetTop - 8);
+  }, [ready]);
+
+  // A resized window resizes the pages, so the page in view is brought back.
+  useLayoutEffect(() => {
+    if (ready && started.current) scrollTo(elementOf(currentId).offsetTop - 8);
+  }, [area]);
+
+  function changeZoom(next) {
+    if (next === undefined || next === zoom) return;
+    const view = scroller.current;
+    middle.current = [
+      (view.scrollTop + view.clientHeight / 2) / view.scrollHeight,
+      (view.scrollLeft + view.clientWidth / 2) / view.scrollWidth,
+    ];
+    setZoom(next);
+  }
+  const zoomIn = () => changeZoom(ZOOMS.find((step) => step > zoom));
+  const zoomOut = () => changeZoom(ZOOMS.findLast((step) => step < zoom));
+
+  useLayoutEffect(() => {
+    if (!middle.current) return;
+    const view = scroller.current;
+    const [y, x] = middle.current;
+    middle.current = null;
+    scrollTo(y * view.scrollHeight - view.clientHeight / 2, x * view.scrollWidth - view.clientWidth / 2);
+  }, [zoom]);
+
+  // Searches the text of every PDF page. Images and scans have none.
+  useEffect(() => {
+    let cancelled = false;
+    setMatches([]);
+    setActive(0);
+    if (!query || !ready) {
+      setSearching(false);
+      return;
+    }
+    setSearching(true);
+    const context = document.createElement("canvas").getContext("2d");
+    context.font = "100px sans-serif";
+    const measure = (text) => context.measureText(text).width;
+    (async () => {
+      const found = [];
+      for (const page of pages) {
+        const meta = metas.current.get(keyOf(page));
+        if (!meta.page) continue;
+        if (!texts.current.has(keyOf(page))) {
+          const content = await meta.page.getTextContent().catch(() => ({ items: [] }));
+          texts.current.set(keyOf(page), content.items.filter((item) => "str" in item));
+        }
+        if (cancelled) return;
+        for (const parts of findMatches(texts.current.get(keyOf(page)), query)) {
+          found.push({ key: found.length, pageId: page.id, boxes: parts.map((part) => matchBox(part, measure)) });
+        }
+      }
+      setMatches(found);
+      setSearching(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [query, listKey, ready]);
+
+  // Brings the current match into view.
+  useEffect(() => {
+    const match = matches[active];
+    if (!match) return;
+    if (match.pageId !== currentId) onCurrent(match.pageId);
+    // Waits a frame for the highlight to be on the page.
+    const frame = requestAnimationFrame(() => {
+      const view = scroller.current;
+      const mark = view.querySelector('[data-mark="active"]');
+      if (!mark) return;
+      const from = view.getBoundingClientRect();
+      const to = mark.getBoundingClientRect();
+      scrollTo(
+        view.scrollTop + to.top - from.top - view.clientHeight / 2,
+        view.scrollLeft + to.left - from.left - view.clientWidth / 2,
+      );
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [matches, active]);
+
+  function jump() {
+    const wanted = Number.parseInt(typed, 10);
+    if (wanted) goTo(Math.min(pages.length, Math.max(1, wanted)) - 1);
+    setTyped(null);
+  }
+
+  const step = (by) => matches.length > 0 && setActive((active + by + matches.length) % matches.length);
+
+  const noMatches = Boolean(query) && !searching && matches.length === 0;
+
+  function onKeyDown(event) {
+    const key = event.key.toLowerCase();
+    if ((event.ctrlKey || event.metaKey) && key === "f") {
+      event.preventDefault();
+      findInput.current.select();
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey || event.target.tagName === "INPUT") return;
+    const view = scroller.current;
+    // A zoomed page is panned with the side arrows; otherwise they change page.
+    const pans = view.scrollWidth > view.clientWidth;
+    if (key === "arrowleft" && !pans) goTo(at - 1);
+    else if (key === "arrowright" && !pans) goTo(at + 1);
+    else if (key === "+" || key === "=") zoomIn();
+    else if (key === "-") zoomOut();
+    else if (key === "0") changeZoom(1);
+    else if (key === "r" && !disabled) onRotate(currentId, event.shiftKey ? -90 : 90);
+    else if ((key === "arrowup" || key === "arrowdown") && event.target !== view) {
+      view.scrollBy({ top: key === "arrowup" ? -60 : 60 });
+    } else return;
+    event.preventDefault();
+  }
+
+  // aria-disabled keeps focus on a button that reaches its limit, so the keys still work.
+  const button = (label, content, enabled, onClick) => (
+    <button type="button" className={tool} aria-label={label} title={label} aria-disabled={!enabled} onClick={onClick}>
+      {content}
+    </button>
+  );
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-label={title}
+      onClose={onClose}
+      onKeyDown={onKeyDown}
+      // Only the backdrop reports the dialog itself as the target.
+      onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}
+      className="m-auto h-[92dvh] w-[min(64rem,94vw)] max-w-none rounded-lg bg-stone-50 text-stone-900 backdrop:bg-black/70 dark:bg-stone-900 dark:text-stone-100"
+    >
+      <div className="flex h-full flex-col gap-3 p-4">
+        <div className="flex items-center justify-between gap-3">
+          <p className="min-w-0 truncate text-sm font-medium">
+            {title}
+            {note && <span className="font-normal text-stone-600 dark:text-stone-400"> · {note}</span>}
+          </p>
+          <button type="button" className={tool} onClick={() => dialog.current.close()}>
+            Close
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+          <div className="flex items-center gap-2">
+            {button("Previous page", "‹", at > 0, () => goTo(at - 1))}
+            <input
+              type="text"
+              inputMode="numeric"
+              aria-label="Go to page"
+              className="w-14 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-center text-base lg:text-sm dark:border-stone-700 dark:bg-stone-900"
+              value={typed ?? at + 1}
+              onFocus={(event) => event.target.select()}
+              onChange={(event) => setTyped(event.target.value)}
+              onBlur={jump}
+              onKeyDown={(event) => event.key === "Enter" && jump()}
+            />
+            <span className="text-sm">of {pages.length}</span>
+            {button("Next page", "›", at < pages.length - 1, () => goTo(at + 1))}
+          </div>
+          <div className="flex items-center gap-2">
+            {button("Zoom out", "−", zoom > ZOOMS[0], zoomOut)}
+            {button("Fit page", `${Math.round(zoom * 100)}%`, true, () => changeZoom(1))}
+            {button("Zoom in", "+", zoom < ZOOMS.at(-1), zoomIn)}
+          </div>
+          <div className="flex gap-2">
+            <button type="button" className={tool} disabled={disabled} onClick={() => onRotate(currentId, -90)}>
+              Rotate left
+            </button>
+            <button type="button" className={tool} disabled={disabled} onClick={() => onRotate(currentId, 90)}>
+              Rotate right
+            </button>
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              ref={findInput}
+              type="search"
+              aria-label="Find in pages"
+              placeholder="Find"
+              className="w-40 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-base lg:text-sm dark:border-stone-700 dark:bg-stone-900"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter") return;
+                event.preventDefault();
+                step(event.shiftKey ? -1 : 1);
+              }}
+            />
+            {/* Always takes its space, so the pages do not resize when a search starts. */}
+            <span
+              role="status"
+              title={noMatches ? "Images and scanned pages have no searchable text." : undefined}
+              className="min-w-14 text-center text-sm whitespace-nowrap text-stone-600 dark:text-stone-400"
+            >
+              {!query || !ready ? "" : searching ? "…" : noMatches ? "0 found" : `${active + 1} / ${matches.length}`}
+            </span>
+            {button("Previous match", "↑", matches.length > 0, () => step(-1))}
+            {button("Next match", "↓", matches.length > 0, () => step(1))}
+          </div>
+        </div>
+        <div
+          ref={scroller}
+          tabIndex={0}
+          aria-label="Pages"
+          onScroll={onScroll}
+          className="relative min-h-0 flex-1 overflow-auto overscroll-contain rounded bg-stone-200 [scrollbar-gutter:stable] dark:bg-stone-950"
+        >
+          {ready ? (
+            <div className="flex w-max min-w-full flex-col items-center gap-4 py-2">
+              {pages.map((page) => (
+                <PreviewPage
+                  key={page.id}
+                  page={page}
+                  file={fileOf(page)}
+                  meta={metas.current.get(keyOf(page))}
+                  label={`Page ${number(page.id)}, from ${fileOf(page).name}`}
+                  {...sizeOf(page)}
+                  scroller={scroller}
+                  marks={matches
+                    .map((match, i) => ({ ...match, active: i === active }))
+                    .filter((match) => match.pageId === page.id)}
+                />
+              ))}
+            </div>
+          ) : (
+            <p role="status" className="p-4 text-center text-sm">
+              Loading…
+            </p>
+          )}
+        </div>
+      </div>
+    </dialog>
+  );
+}

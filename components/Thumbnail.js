@@ -1,0 +1,109 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { sheetFor } from "@/lib/layout";
+
+const WIDTH = 160;
+
+/** Renders one page, only once it scrolls into view. */
+export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like }) {
+  const holder = useRef(null);
+  const [src, setSrc] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [natural, setNatural] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    let url;
+
+    async function render() {
+      if (item.kind === "image") {
+        url = URL.createObjectURL(item.file);
+        setSrc(url);
+        return;
+      }
+      const page = await item.rendered.getPage(pageNumber);
+      const scale = WIDTH / page.getViewport({ scale: 1 }).width;
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      await page.render({ canvas, viewport }).promise;
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve));
+      canvas.width = canvas.height = 0;
+      if (cancelled || !blob) return;
+      url = URL.createObjectURL(blob);
+      setSrc(url);
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        render().catch(() => !cancelled && setFailed(true));
+      },
+      { rootMargin: "200px" },
+    );
+    observer.observe(holder.current);
+
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [item, pageNumber]);
+
+  const sideways = rotation % 180 !== 0;
+  const shown = natural && (sideways ? [natural[1], natural[0]] : natural);
+  const sheet = shown && sheetFor(...shown, item.kind === "image", layout, like);
+  const alt = `${item.name}, page ${pageNumber}`;
+  const measure = (event) => setNatural([event.target.naturalWidth, event.target.naturalHeight]);
+
+  let content;
+  if (!src) {
+    content = <span className="text-xs text-stone-500">{failed ? "No preview" : "Loading…"}</span>;
+  } else if (!sheet) {
+    content = (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={src}
+        alt={alt}
+        draggable={false}
+        onLoad={measure}
+        className="max-h-full max-w-full shadow-sm"
+        style={{ transform: `rotate(${rotation}deg)` }}
+      />
+    );
+  } else {
+    // The content on its blank page. Sizes are swapped before a quarter turn.
+    const [width, height] = sheet.page;
+    const { box } = sheet;
+    content = (
+      <div
+        className={`relative shadow-sm ring-1 ring-stone-300 ${width > height ? "w-full" : "h-full"}`}
+        style={{ aspectRatio: `${width} / ${height}` }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={src}
+          alt={alt}
+          draggable={false}
+          onLoad={measure}
+          className="absolute left-1/2 top-1/2 max-w-none"
+          style={{
+            width: `${((sideways ? box.height : box.width) / width) * 100}%`,
+            height: `${((sideways ? box.width : box.height) / height) * 100}%`,
+            transform: `translate(-50%, -50%) rotate(${rotation}deg)`,
+          }}
+        />
+      </div>
+    );
+  }
+
+  return (
+    // The box is square so a rotated page still fits inside it.
+    <div ref={holder} className="flex aspect-square items-center justify-center bg-white p-1">
+      {content}
+    </div>
+  );
+}
