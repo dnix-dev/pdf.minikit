@@ -15,16 +15,24 @@ import { buildFiles } from "@/lib/build-pdf";
 import { sizeWarnings } from "@/lib/limits";
 import { OcrUnavailable } from "@/lib/ocr";
 import { cacheOcr, registerServiceWorker } from "@/lib/offline";
+import { findDuplicate } from "@/lib/duplicates";
+import { IMAGE_ACCEPT, IMAGE_NAMES } from "@/lib/image-types";
 import { commit, createHistory, redo, undo } from "@/lib/history";
-import { DEFAULT_IMAGE_OPTIONS, references } from "@/lib/layout";
+import { DEFAULT_IMAGE_OPTIONS, gridShape, layoutFor, references, sheetFor } from "@/lib/layout";
 import { loadFile, RejectedFile } from "@/lib/load-file";
 import { marginKey, pdfInset } from "@/lib/margins";
-import { deletePages, insertPages, movePage, pagesOf, placePage, rotatePages, select } from "@/lib/pages";
+import { deletePages, insertPages, groupPages, moveGroup, movePage, moveTo, pagesOf, placePage, rotatePages, select, setPerPage, shapePages, stampPage } from "@/lib/pages";
 import ExportPanel from "./ExportPanel";
 import ImageOptions from "./ImageOptions";
+import MoveTo from "./MoveTo";
 import PagePreview from "./PagePreview";
+import PerPageSelect from "./PerPageSelect";
 import PageTile from "./PageTile";
+import ShapeSelect from "./ShapeSelect";
+import SheetCard from "./SheetCard";
+import SheetFrame, { SHEET_PREFIX } from "./SheetFrame";
 import ThemeSelect from "./ThemeSelect";
+import useMarquee from "./useMarquee";
 
 const COLOURS = ["#2563eb", "#d97706", "#059669", "#db2777", "#7c3aed", "#0891b2"];
 
@@ -42,8 +50,12 @@ function download({ bytes, name }) {
 export default function Workspace() {
   const [history, setHistory] = useState(() => createHistory({ files: [], pages: [] }));
   const { files, pages } = history.present;
-  const [imageOptions, setImageOptions] = useState(DEFAULT_IMAGE_OPTIONS);
+  // "auto" until a margin is picked: the PDF's own when it has one, otherwise none.
+  const [choices, setChoices] = useState({ ...DEFAULT_IMAGE_OPTIONS, margin: "auto" });
   const [rejected, setRejected] = useState([]);
+  const [repeats, setRepeats] = useState([]);
+  // Every file added so far, known before the next render, to spot one added twice.
+  const addedFiles = useRef([]);
   const [loading, setLoading] = useState(0);
   const [progress, setProgress] = useState("");
   const [exportError, setExportError] = useState("");
@@ -57,6 +69,10 @@ export default function Workspace() {
   const [previewId, setPreviewId] = useState(null);
   // The pages the preview is limited to, or null when it covers all of them.
   const [previewOnly, setPreviewOnly] = useState(null);
+  // Undo in the preview only reaches changes made there: how much history came before
+  // it opened, and how many of its own changes are currently undone.
+  const openedAt = useRef(0);
+  const [undone, setUndone] = useState(0);
 
   useEffect(() => {
     registerServiceWorker();
@@ -82,8 +98,6 @@ export default function Workspace() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [unsaved]);
 
-  // Pages that were deleted or undone no longer count as selected.
-  const selected = new Set(pages.filter((page) => selection.has(page.id)).map((page) => page.id));
   const change = (next) => setHistory((current) => commit(current, next));
   const changePages = (next) =>
     change((state) => {
@@ -91,12 +105,17 @@ export default function Workspace() {
       return changed === state.pages ? state : { ...state, pages: changed };
     });
   const busy = loading > 0 || progress !== "";
+  useEffect(() => {
+    addedFiles.current = files;
+  }, [files]);
   // Taken from the whole workspace, so a split or selected export matches the preview.
   const following = references(pages, files);
   const fileOf = (page) => files.find((file) => file.id === page.fileId);
-  // The PDF pages whose white border image pages copy. Measuring one means rendering it.
-  const sources =
-    imageOptions.pages === "match" ? [...following.values()].flatMap((like) => like.from ?? []) : [];
+  // White borders are measured on the first PDF page and those that image pages follow.
+  const sources = [
+    pages.find((page) => fileOf(page).kind === "pdf"),
+    ...[...following.values()].map((like) => like.from),
+  ].filter(Boolean);
   const [insets, setInsets] = useState({});
   const wanted = [...new Set(sources.map(marginKey))].join();
   useEffect(() => {
@@ -110,12 +129,82 @@ export default function Workspace() {
       cancelled = true;
     };
   }, [wanted]);
+  // The first of them that has a margin, to offer it and say how wide it is.
+  const bordered = sources.find((page) => insets[marginKey(page)]?.some((part) => part > 0.005));
+  const pdfMargin = bordered && insets[marginKey(bordered)].map((part, side) => part * following.get(bordered.id).page[side]);
+  const own = pdfMargin ? "pdf" : "none";
+  const margin = choices.margin === "auto" || (choices.margin === "pdf" && !pdfMargin) ? own : choices.margin;
+  const imageOptions = { ...choices, margin };
+  // Image pages copy the border when asked to, or when they follow PDF pages with a margin.
+  const copies = margin === "pdf" || (imageOptions.pages === "match" && margin !== "none");
   const likes = new Map(
-    [...following].map(([id, { page, from }]) => [id, { page, inset: from && insets[marginKey(from)] }]),
+    [...following].map(([id, { page, from }]) => [id, { page, inset: copies && from ? insets[marginKey(from)] : undefined }]),
   );
+  // The pages of the output, each holding one thumbnail or several images.
+  const isImage = (page) => fileOf(page).kind === "image";
+  const sheets = groupPages(pages, isImage, imageOptions.perPage);
+  const framed = (sheet) => isImage(sheet[0]) && (imageOptions.perPage > 1 || Boolean(sheet[0].perPage));
+
+  // Shared pages whose frame is open, showing each image. The rest are one thumbnail.
+  const [opened, setOpened] = useState(new Set());
+  const isOpen = (sheet) => sheet.some((page) => opened.has(page.id));
+  const closed = sheets.filter((sheet) => framed(sheet) && !isOpen(sheet));
+  const hidden = new Set(closed.flat().map((page) => page.id));
+  // Pages that were deleted or undone no longer count as selected. A closed page's images
+  // are selected together, so nothing is acted on that cannot be seen.
+  const picked = new Set(pages.filter((page) => selection.has(page.id)).map((page) => page.id));
+  for (const sheet of closed) {
+    if (sheet.some((page) => picked.has(page.id))) sheet.forEach((page) => picked.add(page.id));
+  }
+  const selected = new Set(pages.filter((page) => picked.has(page.id)).map((page) => page.id));
+
+  // A whole output page can only land on another one; a single image lands on a thumbnail.
+  function collisions(args) {
+    const whole = String(args.active.id).startsWith(SHEET_PREFIX);
+    const targets = whole
+      ? new Set(sheets.map((sheet) => (framed(sheet) ? `${SHEET_PREFIX}${sheet[0].id}` : sheet[0].id)))
+      : new Set([...pages.map((page) => page.id), ...closed.map((sheet) => `${SHEET_PREFIX}${sheet[0].id}`)]);
+    return closestCenter({
+      ...args,
+      droppableContainers: args.droppableContainers.filter((container) => targets.has(container.id)),
+    });
+  }
+
+  // An image dropped on a closed page goes to its near end.
+  function landing(fromId, toId) {
+    const sheet = closed.find((found) => found[0].id === toId);
+    if (!sheet) return toId;
+    const before = pages.findIndex((page) => page.id === fromId) < pages.indexOf(sheet[0]);
+    return (before ? sheet.at(-1) : sheet[0]).id;
+  }
+
+  function dropped({ active, over }) {
+    if (!over || active.id === over.id) return;
+    const bare = (id) => String(id).replace(SHEET_PREFIX, "");
+    changePages((current) =>
+      String(active.id).startsWith(SHEET_PREFIX)
+        ? moveGroup(current, isImage, imageOptions.perPage, bare(active.id), bare(over.id))
+        : movePage(current, active.id, landing(active.id, bare(over.id)), sheets),
+    );
+  }
+  // Shared pages make the output shorter than the list of thumbnails, so both are counted.
+  const counted = (count, word) => `${count} ${count === 1 ? word : `${word}s`}`;
+  const pageCount =
+    sheets.length === pages.length
+      ? counted(pages.length, "page")
+      : `${counted(sheets.length, "page")} from ${counted(pages.length, "item")}`;
   const previewIndex = pages.findIndex((page) => page.id === previewId);
   const previewPages = previewOnly ? pages.filter((page) => previewOnly.has(page.id)) : pages;
   const previewAt = previewPages.findIndex((page) => page.id === previewId);
+  const marquee = useMarquee({
+    enabled: !busy && pages.length > 0 && previewIndex < 0,
+    selected,
+    onSelect: (ids) => {
+      setSelected(ids);
+      // Shift-click afterwards runs from the first page boxed.
+      anchor.current = pages.find((page) => ids.has(page.id))?.id ?? null;
+    },
+  });
 
   useEffect(() => {
     function onKeyDown(event) {
@@ -155,15 +244,25 @@ export default function Workspace() {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  async function addFiles(list, beforeId) {
+  async function addFiles(list, beforeId, allowRepeat = false) {
     const incoming = Array.from(list);
-    setRejected([]);
+    // "Add anyway" must not clear the other warnings.
+    if (!allowRepeat) {
+      setRejected([]);
+      setRepeats([]);
+    }
     setExportError("");
     setLoading((count) => count + 1);
     // One at a time, so the order is kept and memory use stays low.
     for (const file of incoming) {
       try {
+        const same = !allowRepeat && (await findDuplicate(file, addedFiles.current));
+        if (same) {
+          setRepeats((current) => [...current, { id: crypto.randomUUID(), file, beforeId, as: same.name }]);
+          continue;
+        }
         const item = await loadFile(file);
+        addedFiles.current = [...addedFiles.current, item];
         if (item.kind === "image") cacheOcr();
         const colour = COLOURS[colourIndex.current++ % COLOURS.length];
         change((state) => ({
@@ -182,7 +281,11 @@ export default function Workspace() {
     // The file stays in memory so that Undo can bring it back.
     change((state) => ({
       files: state.files.filter((other) => other.id !== item.id),
-      pages: state.pages.filter((page) => page.fileId !== item.id),
+      pages: deletePages(
+        state.pages,
+        new Set(state.pages.filter((page) => page.fileId === item.id).map((page) => page.id)),
+        sheets,
+      ),
     }));
   }
 
@@ -191,16 +294,57 @@ export default function Workspace() {
     if (!keys.range) anchor.current = id;
   }
 
+  function sendTo(ids, position) {
+    changePages((current) => moveTo(current, isImage, imageOptions.perPage, ids, position));
+    // Shows where it went, once it is there.
+    requestAnimationFrame(() =>
+      document.querySelector(`[data-tile~="${[...ids][0]}"]`)?.scrollIntoView({ block: "center" }),
+    );
+  }
+
+  // A closed page's thumbnail selects the way one page does, with all its images.
+  function selectSheet(ids, { toggle, range }) {
+    if (range && anchor.current) {
+      setSelected(new Set([...select(pages, selected, ids[0], anchor.current, { toggle, range }), ...ids]));
+      return;
+    }
+    const all = ids.every((id) => selected.has(id));
+    const next = new Set(toggle || (all && selected.size === ids.length) ? selected : []);
+    for (const id of ids) {
+      if (all && (toggle || selected.size === ids.length)) next.delete(id);
+      else next.add(id);
+    }
+    setSelected(next);
+    anchor.current = ids[0];
+  }
+
   function openPreview(id) {
     // The previewed page stays selected, even if the first click had just cleared it.
     setSelected(new Set([id]));
+    if (previewId === null) startPreview();
     setPreviewOnly(null);
     setPreviewId(id);
   }
 
+  function startPreview() {
+    openedAt.current = history.past.length;
+    setUndone(0);
+  }
+
   function previewSelected() {
+    startPreview();
     setPreviewOnly(selected);
     setPreviewId(pages.find((page) => selected.has(page.id)).id);
+  }
+
+  function changeInPreview(next) {
+    setUndone(0);
+    changePages(next);
+  }
+
+  function stepHistory(by) {
+    setHistory(by > 0 ? redo : undo);
+    setUndone((count) => count - by);
   }
 
   // Browsing the selected pages must not change the selection.
@@ -210,7 +354,7 @@ export default function Workspace() {
   }
 
   function removeSelected() {
-    changePages((current) => deletePages(current, selected));
+    changePages((current) => deletePages(current, selected, sheets));
   }
 
   async function exportFiles(outputs) {
@@ -224,8 +368,7 @@ export default function Workspace() {
             output.pages.map(async (page) => {
               const like = following.get(page.id);
               if (!like) return page;
-              const copies = imageOptions.pages === "match" && like.from;
-              const inset = copies ? await pdfInset(fileOf(like.from), like.from) : undefined;
+              const inset = copies && like.from ? await pdfInset(fileOf(like.from), like.from) : undefined;
               return { ...page, like: { page: like.page, inset } };
             }),
           ),
@@ -253,15 +396,60 @@ export default function Workspace() {
     "rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm hover:border-stone-500 disabled:opacity-40 pointer-coarse:min-h-11 dark:border-stone-700 dark:bg-stone-900";
   const none = busy || selected.size === 0;
 
+  function tile(page, first) {
+    return (
+      <PageTile
+        key={page.id}
+        page={page}
+        file={fileOf(page)}
+        number={pages.indexOf(page) + 1}
+        // The finished page it is on. Inside a frame, the frame already says so.
+        pageNumber={framed([first]) ? null : sheets.findIndex((sheet) => sheet[0] === page) + 1}
+        layout={{ ...layoutFor(first, imageOptions), turn: page.orientation }}
+        like={likes.get(page.id)}
+        place={page.place}
+        selected={selected.has(page.id)}
+        disabled={busy}
+        onSelect={selectPage}
+        onInsert={chooseInsert}
+        onPreview={openPreview}
+      />
+    );
+  }
+
+  // A shared page's frame has as many columns as the page itself.
+  const columnsOf = (page) => {
+    const layout = layoutFor(page, imageOptions);
+    if (layout.perPage < 2) return 1;
+    return gridShape(sheetFor(1, 1, true, layout, likes.get(page.id)).page, layout.perPage)[0];
+  };
+
+  const changePerPage = (ids, perPage) => changePages((current) => setPerPage(current, isImage, ids, perPage));
+  const chosenImages = pages.filter((page) => selected.has(page.id) && isImage(page));
+  const counts = new Set(chosenImages.map((page) => page.perPage ?? ""));
+
+  // Images that share a page change shape together.
+  function setShape(ids, orientation) {
+    const whole = sheets.filter((sheet) => sheet.some((page) => ids.has(page.id))).flat();
+    changePages((current) => shapePages(current, new Set(whole.map((page) => page.id)), orientation));
+  }
+  const shapes = new Set(pages.filter((page) => selected.has(page.id)).map((page) => page.orientation ?? ""));
+
+
   return (
     <main
       className="mx-auto flex min-h-screen max-w-7xl flex-col gap-6 p-6"
-      onDragOver={(event) => event.preventDefault()}
+      // Only files are caught here, so that text can still be dropped into a text box.
+      onDragOver={(event) => event.dataTransfer.types.includes("Files") && event.preventDefault()}
       onDrop={(event) => {
+        if (!event.dataTransfer.types.includes("Files")) return;
         event.preventDefault();
         if (!progress) addFiles(event.dataTransfer.files);
       }}
     >
+      {marquee && (
+        <div aria-hidden className="pointer-events-none absolute z-40 border border-sky-600 bg-sky-500/15" style={marquee} />
+      )}
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-2xl font-semibold">PDF minikit</h1>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -272,11 +460,11 @@ export default function Workspace() {
 
       <label className="cursor-pointer rounded-lg border-2 border-dashed border-stone-300 bg-white dark:border-stone-700 dark:bg-stone-900 p-8 text-center focus-within:border-stone-900 hover:border-stone-500 dark:focus-within:border-stone-100">
         <span className="font-medium">Drop PDFs and images here, or choose files</span>
-        <span className="mt-1 block text-sm text-stone-600 dark:text-stone-400">PDF, JPG, PNG and WebP</span>
+        <span className="mt-1 block text-sm text-stone-600 dark:text-stone-400">PDF, {IMAGE_NAMES}</span>
         <input
           type="file"
           multiple
-          accept="application/pdf,image/jpeg,image/png,image/webp"
+          accept={`application/pdf,${IMAGE_ACCEPT}`}
           className="sr-only"
           disabled={progress !== ""}
           onChange={(event) => {
@@ -285,6 +473,36 @@ export default function Workspace() {
           }}
         />
       </label>
+
+      {repeats.length > 0 && (
+        <ul role="alert" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+          {repeats.map((repeat) => {
+            const dismiss = () => setRepeats((current) => current.filter((other) => other !== repeat));
+            return (
+              <li key={repeat.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="min-w-0 flex-1">
+                  <strong>{repeat.file.name}:</strong> not added, because this file is already here
+                  {repeat.as !== repeat.file.name && ` as ${repeat.as}`}.
+                </span>
+                <button
+                  type="button"
+                  className="underline disabled:opacity-40 pointer-coarse:min-h-11"
+                  disabled={progress !== ""}
+                  onClick={() => {
+                    dismiss();
+                    addFiles([repeat.file], repeat.beforeId, true);
+                  }}
+                >
+                  Add anyway
+                </button>
+                <button type="button" className="underline pointer-coarse:min-h-11" onClick={dismiss}>
+                  Dismiss
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       {rejected.length > 0 && (
         <ul role="alert" className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
@@ -302,7 +520,7 @@ export default function Workspace() {
         multiple
         hidden
         data-testid="insert-input"
-        accept="application/pdf,image/jpeg,image/png,image/webp"
+        accept={`application/pdf,${IMAGE_ACCEPT}`}
         onChange={(event) => {
           addFiles(event.target.files, insertBefore.current);
           event.target.value = "";
@@ -333,6 +551,23 @@ export default function Workspace() {
               <button type="button" className={tool} disabled={none} onClick={() => changePages((current) => rotatePages(current, selected, 90))}>
                 Rotate right
               </button>
+              <ShapeSelect
+                value={shapes.size > 1 ? null : ([...shapes][0] ?? "")}
+                disabled={none}
+                onChange={(orientation) => setShape(selected, orientation)}
+              />
+              {chosenImages.length > 0 && (
+                <label className="flex items-center gap-2 text-sm">
+                  Images per page
+                  <PerPageSelect
+                    label="Images per page for the selected images"
+                    value={counts.size > 1 ? "" : [...counts][0]}
+                    disabled={none}
+                    onChange={(perPage) => changePerPage(selected, perPage)}
+                  />
+                </label>
+              )}
+              <MoveTo total={sheets.length} disabled={none} className={tool} onMove={(position) => sendTo(selected, position)} />
               <button type="button" className={tool} disabled={none} onClick={removeSelected}>
                 Delete
               </button>
@@ -348,34 +583,56 @@ export default function Workspace() {
                 Clear
               </button>
               <p className="ml-auto text-sm text-stone-600 dark:text-stone-400">
-                {pages.length} {pages.length === 1 ? "page" : "pages"}, {selected.size} selected
+                {pageCount}, {selected.size} selected
               </p>
             </div>
 
             <DndContext
               id="pages"
               sensors={sensors}
-              collisionDetection={closestCenter}
-              onDragEnd={({ active, over }) => over && changePages((current) => movePage(current, active.id, over.id))}
+              collisionDetection={collisions}
+              onDragEnd={dropped}
             >
-              <SortableContext items={pages.map((page) => page.id)} strategy={rectSortingStrategy}>
-                <ol className="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-4">
-                  {pages.map((page, i) => (
-                    <PageTile
-                      key={page.id}
-                      page={page}
-                      file={files.find((item) => item.id === page.fileId)}
-                      number={i + 1}
-                      layout={imageOptions}
-                      like={likes.get(page.id)}
-                      place={page.place}
-                      selected={selected.has(page.id)}
-                      disabled={busy}
-                      onSelect={selectPage}
-                      onInsert={chooseInsert}
-                      onPreview={openPreview}
-                    />
-                  ))}
+              <SortableContext items={pages.filter((page) => !hidden.has(page.id)).map((page) => page.id)} strategy={rectSortingStrategy}>
+                <ol className="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] items-start gap-4">
+                  {sheets.map((sheet, index) =>
+                    framed(sheet) && !isOpen(sheet) ? (
+                      <SheetCard
+                        key={`sheet-${sheet[0].id}`}
+                        sheet={sheet}
+                        number={index + 1}
+                        fileOf={fileOf}
+                        options={imageOptions}
+                        likes={likes}
+                        selected={selected}
+                        disabled={busy}
+                        onSelect={selectSheet}
+                        onInsert={chooseInsert}
+                        onPreview={(ids) => {
+                          openPreview(ids[0]);
+                          setSelected(new Set(ids));
+                        }}
+                        onOpen={() => setOpened((current) => new Set([...current, ...sheet.map((page) => page.id)]))}
+                      />
+                    ) : framed(sheet) ? (
+                      <SheetFrame
+                        key={`sheet-${sheet[0].id}`}
+                        id={sheet[0].id}
+                        number={index + 1}
+                        columns={columnsOf(sheet[0])}
+                        perPage={sheet[0].perPage ?? ""}
+                        onPerPage={(perPage) => changePerPage(new Set(sheet.map((page) => page.id)), perPage)}
+                        disabled={busy}
+                        onClose={() =>
+                          setOpened((current) => new Set([...current].filter((id) => !sheet.some((page) => page.id === id))))
+                        }
+                      >
+                        {sheet.map((page) => tile(page, sheet[0]))}
+                      </SheetFrame>
+                    ) : (
+                      sheet.map((page) => tile(page, sheet[0]))
+                    ),
+                  )}
                   <li className="flex">
                     <button
                       type="button"
@@ -423,10 +680,12 @@ export default function Workspace() {
               hasImages={pages.some((page) => files.find((item) => item.id === page.fileId).kind === "image")}
               hasPdf={pages.some((page) => files.find((item) => item.id === page.fileId).kind === "pdf")}
               disabled={busy}
-              onChange={setImageOptions}
+              pdfMargin={pdfMargin}
+              // Changing another setting must not count as picking a margin.
+              onChange={(next) => setChoices(next.margin === margin ? { ...next, margin: choices.margin } : next)}
             />
 
-            <ExportPanel pages={pages} files={files} selected={selected} busy={busy} onPreview={previewSelected} onExport={exportFiles} />
+            <ExportPanel pages={pages} sheets={sheets} files={files} selected={selected} busy={busy} onPreview={previewSelected} onExport={exportFiles} />
 
             <p role="status" className="text-sm text-stone-600 dark:text-stone-400">
               {progress}
@@ -440,7 +699,7 @@ export default function Workspace() {
 
           <div className="fixed inset-x-0 bottom-0 z-30 flex h-16 items-center gap-3 border-t border-stone-300 bg-stone-50 px-4 lg:hidden dark:border-stone-700 dark:bg-stone-950">
             <p className="min-w-0 flex-1 truncate text-sm">
-              {exportError || progress || `${pages.length} ${pages.length === 1 ? "page" : "pages"}`}
+              {exportError || progress || pageCount}
             </p>
             <button
               type="button"
@@ -466,8 +725,28 @@ export default function Workspace() {
           note={previewOnly ? `${previewAt + 1} of ${previewPages.length} selected` : ""}
           disabled={busy}
           onCurrent={stepPreview}
-          onPlace={(id, place) => changePages((current) => placePage(current, id, place))}
-          onRotate={(id, degrees) => changePages((current) => rotatePages(current, new Set([id]), degrees))}
+          canUndo={!busy && history.past.length > openedAt.current}
+          canRedo={!busy && undone > 0}
+          onUndo={() => stepHistory(-1)}
+          onRedo={() => stepHistory(1)}
+          onShape={(id, orientation) => {
+            setUndone(0);
+            setShape(new Set([id]), orientation);
+          }}
+          onPlace={(id, place) => changeInPreview((current) => placePage(current, id, place))}
+          onStamps={(id, stamps) => changeInPreview((current) => stampPage(current, id, stamps))}
+          onRotate={(id, degrees) => changeInPreview((current) => rotatePages(current, new Set([id]), degrees))}
+          // A preview of selected pages is not the real order, so it cannot be changed there.
+          onMove={
+            previewOnly
+              ? undefined
+              : (fromId, toId) => changeInPreview((current) => moveGroup(current, isImage, imageOptions.perPage, fromId, toId))
+          }
+          onMoveTo={
+            previewOnly
+              ? undefined
+              : (id, position) => changeInPreview((current) => moveTo(current, isImage, imageOptions.perPage, new Set([id]), position))
+          }
           onClose={() => setPreviewId(null)}
         />
       )}

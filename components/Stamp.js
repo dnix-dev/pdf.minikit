@@ -1,0 +1,90 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { stampBox } from "@/lib/stamps";
+import { guidesFor } from "@/lib/snap";
+import Guides from "./Guides";
+import useDragResize from "./useDragResize";
+
+/** One added image on a PDF page in the preview: drag it, resize it or remove it. */
+export default function Stamp({ stamp, viewport, movable, free, inset, onChange, onRemove }) {
+  const [src, setSrc] = useState(null);
+  const box = stampBox(stamp, viewport);
+
+  useEffect(() => {
+    const url = URL.createObjectURL(stamp.file);
+    setSrc(url);
+    return () => URL.revokeObjectURL(url);
+  }, [stamp.file]);
+
+  const bounds = { left: 0, top: 0, width: viewport.width, height: viewport.height };
+  const [x, y] = inset;
+  const guides = guidesFor(bounds, {
+    left: x * bounds.width,
+    top: y * bounds.height,
+    width: (1 - 2 * x) * bounds.width,
+    height: (1 - 2 * y) * bounds.height,
+  });
+
+  const { shown, hit, bind } = useDragResize({
+    box,
+    bounds,
+    guides,
+    free,
+    enabled: () => movable,
+    onEnd(end) {
+      const [cx, cy] = viewport.convertToPdfPoint(end.left + end.width / 2, end.top + end.height / 2);
+      // On a quarter-turned stamp, the width on screen is the image's height.
+      const changed = [end.width / box.width, end.height / box.height];
+      const [wider, taller] = box.angle % 180 ? [changed[1], changed[0]] : changed;
+      onChange({ ...stamp, cx, cy, width: stamp.width * wider, height: stamp.height * taller });
+    },
+  });
+
+  // The image is turned inside its box, so a quarter turn swaps its sides.
+  const sideways = box.angle % 180 !== 0;
+  const inner = sideways ? [shown.height, shown.width] : [shown.width, shown.height];
+
+  return (
+    <>
+      {hit && <Guides guides={guides} hit={hit} bounds={bounds} />}
+      <div
+        data-stamp={stamp.id}
+        className={`absolute ${movable ? "cursor-move touch-none select-none outline-1 outline-dashed outline-stone-500" : ""}`}
+        style={{ left: shown.left, top: shown.top, width: shown.width, height: shown.height }}
+        {...bind(false)}
+      >
+        {src && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={src}
+            alt={stamp.file.name}
+            draggable={false}
+            className="absolute left-1/2 top-1/2 max-w-none"
+            style={{ width: inner[0], height: inner[1], transform: `translate(-50%, -50%) rotate(${box.angle}deg)` }}
+          />
+        )}
+        {movable && (
+          <>
+            <button
+              type="button"
+              aria-label={`Remove ${stamp.file.name}`}
+              title="Remove image"
+              className="absolute -right-3 -top-3 z-10 flex size-6 items-center justify-center rounded-full border-2 border-white bg-stone-900 text-sm leading-none text-white"
+              // Keeps a press here from starting a drag.
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={onRemove}
+            >
+              ×
+            </button>
+            <span
+              title="Drag to resize"
+              className="absolute -bottom-2 -right-2 z-10 size-4 cursor-nwse-resize rounded-full border-2 border-white bg-stone-900 pointer-coarse:size-6"
+              {...bind(true)}
+            />
+          </>
+        )}
+      </div>
+    </>
+  );
+}

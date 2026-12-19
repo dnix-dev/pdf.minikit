@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { pdfName, splitBaseName } from "@/lib/names";
+import { useRef, useState } from "react";
+import { fillName, savedName, saveName, SNIPPETS, splitBaseName } from "@/lib/names";
 import { parseRanges } from "@/lib/ranges";
 
 const button =
@@ -10,42 +10,164 @@ const primary = `${button} bg-stone-900 text-white dark:bg-stone-100 dark:text-s
 const secondary = `${button} border border-stone-300 bg-white hover:border-stone-500 dark:border-stone-700 dark:bg-stone-900`;
 const field = "mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-base lg:text-sm dark:border-stone-700 dark:bg-stone-900";
 
-export default function ExportPanel({ pages, files, selected, busy, onPreview, onExport }) {
-  const [name, setName] = useState("merged.pdf");
+/** The place in a text box nearest to the pointer, counted in characters. */
+function caretAt(field, clientX) {
+  const style = getComputedStyle(field);
+  const context = document.createElement("canvas").getContext("2d");
+  context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  const start = field.getBoundingClientRect().left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
+  const wanted = clientX - start + field.scrollLeft;
+  const distance = (at) => Math.abs(context.measureText(field.value.slice(0, at)).width - wanted);
+  let best = 0;
+  for (let at = 1; at <= field.value.length; at++) if (distance(at) < distance(best)) best = at;
+  return best;
+}
+
+export default function ExportPanel({ pages, sheets, files, selected, busy, onPreview, onExport }) {
+  const [name, setTypedName] = useState(savedName);
+  const setName = (next) => {
+    setTypedName(next);
+    saveName(next);
+  };
   const [mode, setMode] = useState("every");
   const [ranges, setRanges] = useState("");
   const [error, setError] = useState("");
+  const input = useRef(null);
+  // A snippet is being dragged, so the box shows where it can go.
+  const [dragging, setDragging] = useState(false);
 
   const chosen = pages.filter((page) => selected.has(page.id));
   const disabled = busy || pages.length === 0;
+  const first = pages.length > 0 && files.find((file) => file.id === pages[0].fileId);
+  // Filled in when used, so that the time is the time of the export.
+  const filled = () => fillName(name, { source: first ? first.name : "document", pages: sheets.length });
+
+  /** Puts a snippet at `at`, or where the cursor is, in place of anything highlighted there. */
+  function insert(snippet, at) {
+    const field = input.current;
+    // A snippet never goes behind a typed ".pdf".
+    const stem = name.replace(/\.pdf$/i, "").length;
+    const [start, end] = (at === undefined ? [field.selectionStart, field.selectionEnd] : [at, at]).map((place) => Math.min(place, stem));
+    setName(name.slice(0, start) + snippet + name.slice(end));
+    // After React has written the new value, the cursor goes behind the snippet.
+    requestAnimationFrame(() => {
+      field.focus();
+      field.setSelectionRange(start + snippet.length, start + snippet.length);
+    });
+  }
 
   function split() {
     let groups;
     try {
       groups =
-        mode === "every" ? pages.map((_, index) => [index]) : parseRanges(ranges, pages.length);
+        mode === "every" ? sheets.map((_, index) => [index]) : parseRanges(ranges, sheets.length);
     } catch (problem) {
       setError(problem.message);
       return;
     }
     setError("");
-    const base = splitBaseName(pages, files, name);
+    const base = splitBaseName(pages, files, filled());
     onExport(
       groups.map((group, i) => ({
         name: `${base}-part${i + 1}.pdf`,
-        pages: group.map((position) => pages[position]),
+        // Numbers are finished pages, so images that share one stay together.
+        pages: group.flatMap((position) => sheets[position]),
       })),
     );
+  }
+
+  /**
+   * Accepts a dragged snippet on the box or just around it. It is inserted here rather than
+   * left to the browser, and the cursor shows where it will land.
+   */
+  function over(event) {
+    if (!dragging) return false;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+    const field = input.current;
+    if (event.target === field) {
+      const at = caretAt(field, event.clientX);
+      field.focus();
+      field.setSelectionRange(at, at);
+    }
+    return true;
+  }
+
+  function drop(event) {
+    if (!over(event)) return;
+    setDragging(false);
+    const field = input.current;
+    insert(event.dataTransfer.getData("text/plain"), event.target === field ? caretAt(field, event.clientX) : undefined);
   }
 
   return (
     <>
       <section className="space-y-2">
         <h2 className="font-medium">Export</h2>
-        <label className="block text-sm">
-          File name
-          <input className={field} value={name} onChange={(event) => setName(event.target.value)} />
-        </label>
+        {/* The outer box keeps the spacing, so that the inner one can reach past it. */}
+        <div>
+          <div
+            // Padding makes the target bigger without moving anything.
+            className="-m-2 p-2 text-sm"
+            onDragEnter={over}
+            onDragOver={over}
+            onDrop={drop}
+          >
+            <label htmlFor="export-name">File name</label>
+            <div className="relative">
+              <input
+                id="export-name"
+                ref={input}
+                className={`${field} pr-11 ${dragging ? "border-dashed border-sky-600 ring-2 ring-sky-500/50 dark:border-sky-500" : ""}`}
+                value={name}
+                placeholder="merged"
+                spellCheck={false}
+                onChange={(event) => setName(event.target.value)}
+              />
+              {name && (
+                <button
+                  type="button"
+                  // Out of the way of a drop on the right end of the box.
+                  className={`${dragging ? "invisible" : ""} absolute bottom-0 right-0 top-1 flex w-11 items-center justify-center text-lg text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100`}
+                  aria-label="Clear file name"
+                  title="Clear"
+                  onClick={() => {
+                    setName("");
+                    input.current.focus();
+                  }}
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Add to the file name">
+          {Object.entries(SNIPPETS).map(([snippet, label]) => (
+            <button
+              key={snippet}
+              type="button"
+              className="cursor-grab rounded-md border border-stone-300 bg-white px-2 py-1 text-xs hover:border-stone-500 pointer-coarse:min-h-11 dark:border-stone-700 dark:bg-stone-900"
+              title={`Click or drag to add ${snippet}`}
+              // Dropping it on the text box puts it where the pointer is.
+              draggable
+              onDragStart={(event) => {
+                event.dataTransfer.setData("text/plain", snippet);
+                event.dataTransfer.effectAllowed = "copy";
+                setDragging(true);
+              }}
+              onDragEnd={() => setDragging(false)}
+              onClick={() => insert(snippet)}
+            >
+              + {label}
+            </button>
+          ))}
+        </div>
+        {first && (
+          <p className="text-sm text-stone-600 dark:text-stone-400">
+            Saves as <span className="break-all">{filled()}</span>. The pattern is remembered on this device.
+          </p>
+        )}
         {chosen.length > 0 && (
           <button type="button" className={`${secondary} w-full`} disabled={busy} onClick={onPreview}>
             Preview selected ({chosen.length})
@@ -55,7 +177,7 @@ export default function ExportPanel({ pages, files, selected, busy, onPreview, o
           type="button"
           className={`${primary} w-full`}
           disabled={disabled}
-          onClick={() => onExport([{ name: pdfName(name), pages }])}
+          onClick={() => onExport([{ name: filled(), pages }])}
         >
           Export as one PDF
         </button>
@@ -64,7 +186,7 @@ export default function ExportPanel({ pages, files, selected, busy, onPreview, o
           className={`${secondary} w-full`}
           disabled={busy || chosen.length === 0}
           onClick={() =>
-            onExport([{ name: `${splitBaseName(chosen, files, name)}-selected.pdf`, pages: chosen }])
+            onExport([{ name: `${splitBaseName(chosen, files, filled())}-selected.pdf`, pages: chosen }])
           }
         >
           Export selected as one PDF ({chosen.length})

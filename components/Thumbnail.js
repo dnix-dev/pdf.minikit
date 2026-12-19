@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { sheetFor } from "@/lib/layout";
+import { paintStamps } from "@/lib/stamps";
 
 const WIDTH = 160;
 
 /** Renders one page, only once it scrolls into view. */
-export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like, place }) {
+export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like, place, stamps }) {
   const holder = useRef(null);
   const [src, setSrc] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -29,6 +30,7 @@ export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like
       canvas.width = Math.ceil(viewport.width);
       canvas.height = Math.ceil(viewport.height);
       await page.render({ canvas, viewport }).promise;
+      if (stamps?.length) await paintStamps(canvas, viewport, stamps);
       const blob = await new Promise((resolve) => canvas.toBlob(resolve));
       canvas.width = canvas.height = 0;
       if (cancelled || !blob) return;
@@ -51,11 +53,12 @@ export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like
       observer.disconnect();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [item, pageNumber]);
+  }, [item, pageNumber, stamps]);
 
   const sideways = rotation % 180 !== 0;
   const shown = natural && (sideways ? [natural[1], natural[0]] : natural);
-  const sheet = shown && sheetFor(...shown, item.kind === "image", layout, like, place);
+  const bare = item.kind === "image" && layout.perPage > 1;
+  const sheet = shown && !bare && sheetFor(...shown, item.kind === "image", layout, like, place);
   const alt = `${item.name}, page ${pageNumber}`;
   const measure = (event) => setNatural([event.target.naturalWidth, event.target.naturalHeight]);
 
