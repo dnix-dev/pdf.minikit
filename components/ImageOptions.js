@@ -1,6 +1,8 @@
 const FIELDS = [
   ["size", "Page size", { a4: "A4", letter: "Letter", original: "Original image size" }],
   ["orientation", "Orientation", { auto: "Match the image", portrait: "Portrait", landscape: "Landscape" }],
+  ["position", "Vertical position", { top: "Top", center: "Middle", bottom: "Bottom" }],
+  ["align", "Horizontal position", { left: "Left", center: "Center", right: "Right" }],
   ["margin", "Margin", { none: "None", small: "Small", medium: "Medium" }],
   ["quality", "Image quality", { best: "Best (largest file)", balanced: "Balanced", small: "Smallest file" }],
 ];
@@ -22,7 +24,7 @@ export default function ImageOptions({ options, hasImages, hasPdf, disabled, onC
 
   /** The choices that make sense for a setting, or null to hide it. */
   function choicesFor(key, choices) {
-    if (key === "quality") return hasImages ? choices : null;
+    if (key === "quality" || key === "position" || key === "align") return hasImages ? choices : null;
     if (key === "margin") return choices;
     if (!all) return hasImages && !following ? choices : null;
     const { original, auto, ...fixed } = choices;

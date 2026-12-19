@@ -37,7 +37,7 @@ test("an image follows the PDF page size, and PDF pages are left alone", async (
   const match = DEFAULT_IMAGE_OPTIONS;
   assert.deepEqual(sheetFor(100, 100, true, match, { page: [900, 400] }).page, [900, 400]);
   assert.deepEqual(sheetFor(100, 100, true, match).page, PAGE_SIZES.a4);
-  assert.equal(sheetFor(100, 100, true, { ...match, pages: "keep" }, { page: [900, 400] }), null);
+  assert.deepEqual(sheetFor(100, 100, true, { ...match, pages: "keep" }, { page: [900, 400] }).page, PAGE_SIZES.a4);
   // Any chosen margin applies to PDF and image pages alike.
   for (const margin of ["small", "medium"]) {
     const [pdf, image] = [false, true].map((isImage) => sheetFor(900, 400, isImage, { ...match, margin }, { page: [900, 400] }));
@@ -85,4 +85,37 @@ test("a changed margin shrinks PDF pages without changing their size", async () 
   close(box.width, 300);
   close(box.height, 200);
   assert.ok(box.x < 0 && box.y < 0);
+});
+
+test("an image can sit at the top or bottom of its page", () => {
+  const at = (position) =>
+    sheetFor(100, 100, true, { ...all, position, margin: "small" }).box;
+  close(at("bottom").y, 18);
+  close(at("top").y + at("top").height, PAGE_SIZES.a4[1] - 18);
+});
+
+test("a dragged image keeps its place and stays on the page", () => {
+  const match = DEFAULT_IMAGE_OPTIONS;
+  const like = { page: [600, 800] };
+  const { box } = sheetFor(100, 100, true, match, like, { cx: 0.5, cy: 0.25, scale: 0.5 });
+  assert.deepEqual(box, { width: 300, height: 300, x: 150, y: 450 });
+  const pushed = sheetFor(100, 100, true, match, like, { cx: 2, cy: 2, scale: 9 }).box;
+  assert.deepEqual(pushed, { width: 600, height: 600, x: 0, y: 0 });
+});
+
+test("one page's position overrides the menu and keeps a resized image's size", () => {
+  const options = { ...DEFAULT_IMAGE_OPTIONS, position: "bottom" };
+  const { box } = sheetFor(100, 100, true, options, { page: [600, 800] }, { position: "top", scale: 0.5 });
+  assert.deepEqual(box, { width: 300, height: 300, x: 150, y: 500 });
+});
+
+test("a tall image can sit left or right, on one axis at a time", () => {
+  const like = { page: [600, 800] };
+  const at = (options, place) => sheetFor(100, 200, true, { ...DEFAULT_IMAGE_OPTIONS, ...options }, like, place).box;
+  assert.equal(at({ align: "left" }).x, 0);
+  assert.equal(at({ align: "right" }).x, 200);
+  assert.equal(at({ align: "right" }, { align: "left" }).x, 0);
+  // Dragged, then sent left: the dragged height stays.
+  const dragged = at({}, { cx: undefined, cy: 0.25, align: "left", scale: 0.5 });
+  assert.deepEqual(dragged, { width: 200, height: 400, x: 0, y: 400 });
 });

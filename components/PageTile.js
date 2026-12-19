@@ -4,7 +4,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import Thumbnail from "./Thumbnail";
 
-export default function PageTile({ page, file, number, layout, like, selected, disabled, onSelect, onInsert, onPreview }) {
+export default function PageTile({ page, file, number, layout, like, place, selected, disabled, onSelect, onInsert, onPreview }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: page.id, disabled });
   const { onKeyDown, ...pointerListeners } = listeners ?? {};
@@ -49,7 +49,7 @@ export default function PageTile({ page, file, number, layout, like, selected, d
           })
         }
       >
-        <Thumbnail item={file} pageNumber={page.index + 1} rotation={page.rotation} layout={layout} like={like} />
+        <Thumbnail item={file} pageNumber={page.index + 1} rotation={page.rotation} layout={layout} like={like} place={place} />
       </button>
       <div className="flex items-center justify-between border-t border-stone-200 dark:border-stone-700 px-2 text-xs">
         <span className="py-1">{number}</span>

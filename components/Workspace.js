@@ -19,7 +19,7 @@ import { commit, createHistory, redo, undo } from "@/lib/history";
 import { DEFAULT_IMAGE_OPTIONS, references } from "@/lib/layout";
 import { loadFile, RejectedFile } from "@/lib/load-file";
 import { marginKey, pdfInset } from "@/lib/margins";
-import { deletePages, insertPages, movePage, pagesOf, rotatePages, select } from "@/lib/pages";
+import { deletePages, insertPages, movePage, pagesOf, placePage, rotatePages, select } from "@/lib/pages";
 import ExportPanel from "./ExportPanel";
 import ImageOptions from "./ImageOptions";
 import PagePreview from "./PagePreview";
@@ -368,6 +368,7 @@ export default function Workspace() {
                       number={i + 1}
                       layout={imageOptions}
                       like={likes.get(page.id)}
+                      place={page.place}
                       selected={selected.has(page.id)}
                       disabled={busy}
                       onSelect={selectPage}
@@ -465,6 +466,7 @@ export default function Workspace() {
           note={previewOnly ? `${previewAt + 1} of ${previewPages.length} selected` : ""}
           disabled={busy}
           onCurrent={stepPreview}
+          onPlace={(id, place) => changePages((current) => placePage(current, id, place))}
           onRotate={(id, degrees) => changePages((current) => rotatePages(current, new Set([id]), degrees))}
           onClose={() => setPreviewId(null)}
         />

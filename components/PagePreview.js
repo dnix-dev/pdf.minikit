@@ -6,6 +6,11 @@ import { sheetFor } from "@/lib/layout";
 import PreviewPage from "./PreviewPage";
 
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
+// Each row moves an image along one axis: the setting, its drag coordinate and buttons.
+const PLACES = [
+  ["position", "cy", { top: "Top", center: "Middle", bottom: "Bottom" }],
+  ["align", "cx", { left: "Left", center: "Center", right: "Right" }],
+];
 const keyOf = (page) => `${page.fileId}:${page.index}`;
 
 const tool =
@@ -28,7 +33,7 @@ async function measurePage(file, page) {
  * A scrolling view of `pages` in a modal, with zoom and text search.
  * `currentId` is the page in view; `onCurrent` reports when it changes.
  */
-export default function PagePreview({ pages, files, layout, likes, currentId, number, note, disabled, onCurrent, onRotate, onClose }) {
+export default function PagePreview({ pages, files, layout, likes, currentId, number, note, disabled, onCurrent, onPlace, onRotate, onClose }) {
   const dialog = useRef(null);
   const scroller = useRef(null);
   const findInput = useRef(null);
@@ -48,6 +53,8 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   const [active, setActive] = useState(0);
   // What is being typed in the pager; null shows the page in view.
   const [typed, setTyped] = useState(null);
+  // On touch screens, dragging scrolls unless this is on.
+  const [moving, setMoving] = useState(false);
 
   const at = Math.max(0, pages.findIndex((page) => page.id === currentId));
   const fileOf = (page) => files.find((file) => file.id === page.fileId);
@@ -88,7 +95,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     const sideways = page.rotation % 180 !== 0;
     const width = sideways ? meta.height : meta.width;
     const height = sideways ? meta.width : meta.height;
-    const sheet = sheetFor(width, height, fileOf(page).kind === "image", layout, likes.get(page.id));
+    const sheet = sheetFor(width, height, fileOf(page).kind === "image", layout, likes.get(page.id), page.place);
     const [pageWidth, pageHeight] = sheet?.page ?? [width, height];
     const scale = Math.min(area.width / pageWidth, area.height / pageHeight) * zoom;
     const pixels = (value) => Math.floor(value * scale);
@@ -96,6 +103,8 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
       frame: { width: pixels(pageWidth), height: pixels(pageHeight) },
       width: pixels(sheet?.box.width ?? width),
       height: pixels(sheet?.box.height ?? height),
+      left: sheet ? pixels(sheet.box.x) : 0,
+      top: sheet ? pixels(pageHeight - sheet.box.y - sheet.box.height) : 0,
     };
   }
 
@@ -305,6 +314,44 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
             {button("Fit page", `${Math.round(zoom * 100)}%`, true, () => changeZoom(1))}
             {button("Zoom in", "+", zoom < ZOOMS.at(-1), zoomIn)}
           </div>
+          {pages.some((page) => fileOf(page).kind === "image") && (
+            <div className="flex flex-wrap justify-center gap-2">
+              <button
+                type="button"
+                className={`${tool} hidden aria-pressed:border-stone-900 aria-pressed:font-medium pointer-coarse:block dark:aria-pressed:border-stone-100`}
+                aria-pressed={moving}
+                disabled={fileOf(pages[at]).kind !== "image"}
+                onClick={() => setMoving(!moving)}
+              >
+                Move image
+              </button>
+              {PLACES.map(([setting, dragged, choices]) => {
+                const { place } = pages[at];
+                const image = fileOf(pages[at]).kind === "image";
+                const chosen = place?.[setting] ?? (place?.[dragged] === undefined ? layout[setting] : null);
+                return (
+                  <div key={setting} className="flex gap-1">
+                    {Object.entries(choices).map(([value, text]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        className={`${tool} aria-pressed:border-stone-900 aria-pressed:font-medium dark:aria-pressed:border-stone-100`}
+                        aria-pressed={image && chosen === value}
+                        disabled={disabled || !image}
+                        // Only this axis changes; a resize and the other axis are kept.
+                        onClick={() => onPlace(currentId, { ...place, [setting]: value, [dragged]: undefined })}
+                      >
+                        {text}
+                      </button>
+                    ))}
+                  </div>
+                );
+              })}
+              <button type="button" className={tool} disabled={disabled || !pages[at].place} onClick={() => onPlace(currentId)}>
+                Reset position
+              </button>
+            </div>
+          )}
           <div className="flex gap-2">
             <button type="button" className={tool} disabled={disabled} onClick={() => onRotate(currentId, -90)}>
               Rotate left
@@ -357,6 +404,9 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                   meta={metas.current.get(keyOf(page))}
                   label={`Page ${number(page.id)}, from ${fileOf(page).name}`}
                   {...sizeOf(page)}
+                  movable={!disabled && fileOf(page).kind === "image"}
+                  touchMoving={moving}
+                  onPlace={onPlace}
                   scroller={scroller}
                   marks={matches
                     .map((match, i) => ({ ...match, active: i === active }))

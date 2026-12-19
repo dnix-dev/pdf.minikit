@@ -6,7 +6,7 @@ import { sheetFor } from "@/lib/layout";
 const WIDTH = 160;
 
 /** Renders one page, only once it scrolls into view. */
-export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like }) {
+export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like, place }) {
   const holder = useRef(null);
   const [src, setSrc] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -55,7 +55,7 @@ export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like
 
   const sideways = rotation % 180 !== 0;
   const shown = natural && (sideways ? [natural[1], natural[0]] : natural);
-  const sheet = shown && sheetFor(...shown, item.kind === "image", layout, like);
+  const sheet = shown && sheetFor(...shown, item.kind === "image", layout, like, place);
   const alt = `${item.name}, page ${pageNumber}`;
   const measure = (event) => setNatural([event.target.naturalWidth, event.target.naturalHeight]);
 
@@ -89,8 +89,10 @@ export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like
           alt={alt}
           draggable={false}
           onLoad={measure}
-          className="absolute left-1/2 top-1/2 max-w-none"
+          className="absolute max-w-none"
           style={{
+            left: `${((box.x + box.width / 2) / width) * 100}%`,
+            top: `${(1 - (box.y + box.height / 2) / height) * 100}%`,
             width: `${((sideways ? box.height : box.width) / width) * 100}%`,
             height: `${((sideways ? box.width : box.height) / height) * 100}%`,
             transform: `translate(-50%, -50%) rotate(${rotation}deg)`,
