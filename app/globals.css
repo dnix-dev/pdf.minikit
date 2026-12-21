@@ -10,3 +10,10 @@
 :root.dark {
   color-scheme: dark;
 }
+
+/* Phones, landscape phones and heavily zoomed windows. */
+@custom-variant compact {
+  @media (max-width: 639px), (max-height: 600px) {
+    @slot;
+  }
+}

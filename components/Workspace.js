@@ -58,6 +58,7 @@ export default function Workspace() {
   // Every file added so far, known before the next render, to spot one added twice.
   const addedFiles = useRef([]);
   const [loading, setLoading] = useState(0);
+  const [reading, setReading] = useState("");
   const [progress, setProgress] = useState("");
   const [exportError, setExportError] = useState("");
   const [selection, setSelected] = useState(new Set());
@@ -227,6 +228,7 @@ export default function Workspace() {
         };
       } else if (!command && !event.altKey && selected.size > 0) {
         if (key === "delete" || key === "backspace") action = removeSelected;
+        if (key === "p") action = () => openPreview(pages.find((page) => selected.has(page.id)).id);
         if (key === "r") {
           action = () =>
             changePages((current) => rotatePages(current, selected, event.shiftKey ? -90 : 90));
@@ -256,7 +258,8 @@ export default function Workspace() {
     setExportError("");
     setLoading((count) => count + 1);
     // One at a time, so the order is kept and memory use stays low.
-    for (const file of incoming) {
+    for (const [at, file] of incoming.entries()) {
+      setReading(`Reading ${file.name}${incoming.length > 1 ? ` (${at + 1} of ${incoming.length})` : ""}…`);
       try {
         const same = !allowRepeat && (await findDuplicate(file, addedFiles.current));
         if (same) {
@@ -469,6 +472,14 @@ export default function Workspace() {
       {marquee && (
         <div aria-hidden className="pointer-events-none absolute z-40 border border-sky-600 bg-sky-500/15" style={marquee} />
       )}
+      {/* Always present, so that screen readers hear each file. */}
+      <div role="status" className="pointer-events-none fixed inset-x-0 top-3 z-40 flex justify-center px-4">
+        {loading > 0 && (
+          <p className="truncate rounded-lg bg-stone-900 px-4 py-2 text-sm text-white shadow-lg dark:bg-stone-100 dark:text-stone-900">
+            {reading}
+          </p>
+        )}
+      </div>
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-2xl font-semibold">PDF minikit</h1>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -555,9 +566,14 @@ export default function Workspace() {
       )}
 
       {hasWork && (
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
           <div className="space-y-4">
-            <div role="toolbar" aria-label="Page actions" className="flex flex-wrap items-center gap-2">
+            {/* Stays on screen, however long the document is. A single row that scrolls on phones. */}
+            <div
+              role="toolbar"
+              aria-label="Page actions"
+              className="sticky top-0 z-20 -mx-4 -my-2 flex px-4 flex-wrap items-center gap-2 bg-stone-50 py-2 max-lg:flex-nowrap max-lg:overflow-x-auto max-lg:[&>*]:shrink-0 dark:bg-stone-950"
+            >
               <button type="button" className={tool} disabled={busy || history.past.length === 0} onClick={() => setHistory(undo)}>
                 Undo
               </button>
@@ -621,7 +637,7 @@ export default function Workspace() {
               <button type="button" className={tool} disabled={none} onClick={() => setSelected(new Set())}>
                 Clear
               </button>
-              <p className="ml-auto text-sm text-stone-600 dark:text-stone-400">
+              <p className="ml-auto text-sm text-stone-600 max-lg:order-first max-lg:ml-0 dark:text-stone-400">
                 {pageCount}, {selected.size} selected
               </p>
             </div>
@@ -690,7 +706,7 @@ export default function Workspace() {
           {/* On small screens the side panel is a bottom sheet. */}
           <aside
             id="panel"
-            className={`space-y-6 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-16 max-lg:z-30 max-lg:max-h-[70dvh] max-lg:overflow-y-auto max-lg:rounded-t-2xl max-lg:border-t max-lg:border-stone-300 max-lg:bg-stone-50 max-lg:p-4 max-lg:shadow-2xl lg:sticky lg:top-6 dark:max-lg:border-stone-700 dark:max-lg:bg-stone-900 ${
+            className={`space-y-6 overflow-y-auto overflow-x-hidden overscroll-contain lg:max-h-[calc(100dvh-3rem)] lg:px-2 max-lg:pb-0 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-16 max-lg:z-30 max-lg:max-h-[70dvh] max-lg:rounded-t-2xl max-lg:border-t max-lg:border-stone-300 max-lg:bg-stone-50 max-lg:p-4 max-lg:shadow-2xl lg:sticky lg:top-6 dark:max-lg:border-stone-700 dark:max-lg:bg-stone-900 ${
               sheetOpen ? "" : "max-lg:hidden"
             }`}
           >
@@ -714,26 +730,23 @@ export default function Workspace() {
               </ul>
             </section>
 
-            <ImageOptions
-              options={imageOptions}
-              hasImages={pages.some((page) => files.find((item) => item.id === page.fileId).kind === "image")}
-              hasPdf={pages.some((page) => files.find((item) => item.id === page.fileId).kind === "pdf")}
-              disabled={busy}
-              pdfMargin={pdfMargin}
-              // Changing another setting must not count as picking a margin.
-              onChange={(next) => setChoices(next.margin === margin ? { ...next, margin: choices.margin } : next)}
-            />
+            {/* Closed to begin with, so that the panel stays short. */}
+            <details>
+              <summary className="cursor-pointer font-medium pointer-coarse:min-h-11">Page layout</summary>
+              <div className="pt-2">
+                <ImageOptions
+                  options={imageOptions}
+                  hasImages={pages.some((page) => files.find((item) => item.id === page.fileId).kind === "image")}
+                  hasPdf={pages.some((page) => files.find((item) => item.id === page.fileId).kind === "pdf")}
+                  disabled={busy}
+                  pdfMargin={pdfMargin}
+                  // Changing another setting must not count as picking a margin.
+                  onChange={(next) => setChoices(next.margin === margin ? { ...next, margin: choices.margin } : next)}
+                />
+              </div>
+            </details>
 
-            <ExportPanel pages={pages} sheets={sheets} files={files} selected={selected} busy={busy} onPreview={previewSelected} onExport={exportFiles} />
-
-            <p role="status" className="text-sm text-stone-600 dark:text-stone-400">
-              {progress}
-            </p>
-            {exportError && (
-              <p role="alert" className="text-sm text-red-700 dark:text-red-400">
-                {exportError}
-              </p>
-            )}
+            <ExportPanel pages={pages} sheets={sheets} files={files} selected={selected} busy={busy} onPreview={previewSelected} onExport={exportFiles} progress={progress} failure={exportError} />
           </aside>
 
           <div className="fixed inset-x-0 bottom-0 z-30 flex h-16 items-center gap-3 border-t border-stone-300 bg-stone-50 px-4 lg:hidden dark:border-stone-700 dark:bg-stone-950">
@@ -803,7 +816,7 @@ export default function Workspace() {
         <details className="pointer-coarse:hidden">
           <summary className="cursor-pointer">Keyboard shortcuts</summary>
           <p className="mt-2">
-            Ctrl or ⌘ + A select all · Delete remove · R rotate right · Shift + R rotate left ·
+            Ctrl or ⌘ + A select all · Delete remove · P preview · R rotate right · Shift + R rotate left ·
             Ctrl or ⌘ + Z undo · Ctrl or ⌘ + Shift + Z redo · Esc clear
           </p>
         </details>

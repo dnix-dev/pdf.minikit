@@ -85,7 +85,7 @@ export default function SheetCard({ sheet, number, fileOf, options, likes, selec
       {...drag.listeners}
       data-tile={ids.join(" ")}
       style={{ transform: CSS.Translate.toString(drag.transform), borderLeftColor: fileOf(sheet[0]).colour }}
-      className={`relative select-none rounded border border-l-4 bg-white dark:bg-stone-900 ${
+      className={`group relative select-none rounded border border-l-4 bg-white dark:bg-stone-900 ${
         chosen
           ? "border-stone-900 ring-2 ring-stone-900 dark:border-stone-100 dark:ring-stone-100"
           : "border-stone-200 dark:border-stone-700"
@@ -119,10 +119,26 @@ export default function SheetCard({ sheet, number, fileOf, options, likes, selec
       >
         <SheetPicture sheet={sheet} fileOf={fileOf} options={options} likes={likes} />
       </button>
+      {/* Shown on hover and focus, and always on touch screens. */}
+      <button
+        type="button"
+        className="absolute right-1 top-1 z-10 flex size-7 items-center justify-center rounded-md border border-stone-300 bg-white text-stone-900 opacity-0 shadow focus-visible:opacity-100 group-hover:opacity-100 disabled:hidden pointer-coarse:size-11 pointer-coarse:opacity-100 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
+        disabled={disabled}
+        aria-label={`Preview ${what}`}
+        title="Preview"
+        onMouseDown={(event) => event.stopPropagation()}
+        onTouchStart={(event) => event.stopPropagation()}
+        onClick={() => onPreview(ids)}
+      >
+          <svg viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+            <circle cx="7" cy="7" r="4.5" />
+            <path d="m10.5 10.5 3 3" />
+          </svg>
+      </button>
       {chosen && (
         <button
           type="button"
-          className="absolute right-1 top-1 z-10 flex size-7 items-center justify-center rounded-md bg-stone-900 text-white shadow pointer-coarse:size-11 dark:bg-stone-100 dark:text-stone-900"
+          className="absolute bottom-8 right-1 z-10 flex size-7 items-center justify-center rounded-md bg-stone-900 text-white shadow pointer-coarse:size-11 dark:bg-stone-100 dark:text-stone-900"
           aria-label={`Show the images on ${what}`}
           title="Show the images on this page"
           onMouseDown={(event) => event.stopPropagation()}

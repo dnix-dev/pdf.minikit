@@ -23,7 +23,7 @@ function caretAt(field, clientX) {
   return best;
 }
 
-export default function ExportPanel({ pages, sheets, files, selected, busy, onPreview, onExport }) {
+export default function ExportPanel({ pages, sheets, files, selected, busy, onPreview, onExport, progress, failure }) {
   const [name, setTypedName] = useState(savedName);
   const setName = (next) => {
     setTypedName(next);
@@ -168,29 +168,6 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
             Saves as <span className="break-all">{filled()}</span>. The pattern is remembered on this device.
           </p>
         )}
-        {chosen.length > 0 && (
-          <button type="button" className={`${secondary} w-full`} disabled={busy} onClick={onPreview}>
-            Preview selected ({chosen.length})
-          </button>
-        )}
-        <button
-          type="button"
-          className={`${primary} w-full`}
-          disabled={disabled}
-          onClick={() => onExport([{ name: filled(), pages }])}
-        >
-          Export as one PDF
-        </button>
-        <button
-          type="button"
-          className={`${secondary} w-full`}
-          disabled={busy || chosen.length === 0}
-          onClick={() =>
-            onExport([{ name: `${splitBaseName(chosen, files, filled())}-selected.pdf`, pages: chosen }])
-          }
-        >
-          Export selected as one PDF ({chosen.length})
-        </button>
       </section>
 
       <section className="space-y-2">
@@ -225,6 +202,41 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
           Split
         </button>
       </section>
+
+      {/* Pinned to the bottom of the panel, so that exporting never needs scrolling. */}
+      <div className="sticky bottom-0 z-10 space-y-2 border-t border-stone-200 bg-stone-50 pt-3 max-lg:pb-4 max-lg:dark:bg-stone-900 dark:border-stone-800 dark:bg-stone-950 [@media(max-height:500px)]:static">
+        {chosen.length > 0 && (
+          <button type="button" className={`${secondary} w-full`} disabled={busy} onClick={onPreview}>
+            Preview selected ({chosen.length})
+          </button>
+        )}
+        <button
+          type="button"
+          className={`${primary} w-full`}
+          disabled={disabled}
+          onClick={() => onExport([{ name: filled(), pages }])}
+        >
+          Export as one PDF
+        </button>
+        <button
+          type="button"
+          className={`${secondary} w-full`}
+          disabled={busy || chosen.length === 0}
+          onClick={() =>
+            onExport([{ name: `${splitBaseName(chosen, files, filled())}-selected.pdf`, pages: chosen }])
+          }
+        >
+          Export selected as one PDF ({chosen.length})
+        </button>
+        <p role="status" className="text-sm text-stone-600 empty:hidden dark:text-stone-400">
+          {progress}
+        </p>
+        {failure && (
+          <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+            {failure}
+          </p>
+        )}
+      </div>
     </>
   );
 }

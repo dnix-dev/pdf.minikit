@@ -66,6 +66,8 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   const [moving, setMoving] = useState(false);
   // Unticked, the handles stretch width and height separately.
   const [locked, setLocked] = useState(true);
+  // On compact screens, the tools other than paging and zoom show only when asked for.
+  const [tools, setTools] = useState(false);
   // The message about the last change, shown for a few seconds.
   const [notice, setNotice] = useState(null);
 
@@ -346,7 +348,9 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     const key = event.key.toLowerCase();
     if ((event.ctrlKey || event.metaKey) && key === "f") {
       event.preventDefault();
-      findInput.current.select();
+      setTools(true);
+      // Waits for the box to be shown.
+      requestAnimationFrame(() => findInput.current.select());
       return;
     }
     // The find box and pager keep their own undo.
@@ -390,9 +394,9 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
       onKeyDown={onKeyDown}
       // Only the backdrop reports the dialog itself as the target.
       onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}
-      className="m-auto h-[92dvh] w-[min(64rem,94vw)] max-w-none rounded-lg bg-stone-50 text-stone-900 backdrop:bg-black/70 dark:bg-stone-900 dark:text-stone-100"
+      className="m-auto h-[92dvh] w-[min(64rem,94vw)] max-w-none rounded-lg bg-stone-50 text-stone-900 backdrop:bg-black/70 compact:h-dvh compact:max-h-none compact:w-screen compact:rounded-none dark:bg-stone-900 dark:text-stone-100"
     >
-      <div className="relative flex h-full flex-col gap-3 p-4">
+      <div className="relative flex h-full flex-col gap-3 p-4 compact:gap-2 compact:p-2">
         <div className="flex items-center justify-between gap-3">
           <p className="min-w-0 truncate text-sm font-medium">
             {title}
@@ -420,125 +424,134 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
             <span className="text-sm">of {sheets.length}</span>
             {button("Next page", "›", at < sheets.length - 1, () => goTo(at + 1))}
           </div>
-          {onMoveTo && sheets.length > 1 && (
-            <MoveTo total={sheets.length} disabled={disabled} className={tool} onMove={send} />
-          )}
-          <div className="flex gap-2">
-            {button("Undo", "Undo", canUndo, takeBack)}
-            {button("Redo", "Redo", canRedo, bringBack)}
-          </div>
           <div className="flex items-center gap-2">
             {button("Zoom out", "−", zoom > ZOOMS[0], zoomOut)}
             {button("Fit page", `${Math.round(zoom * 100)}%`, true, () => changeZoom(1))}
             {button("Zoom in", "+", zoom < ZOOMS.at(-1), zoomIn)}
           </div>
-          {pages.some((page) => fileOf(page).kind === "image") && (
-            <div className="flex flex-wrap justify-center gap-2">
+          <button type="button" className={`${tool} hidden compact:block`} aria-expanded={tools} onClick={() => setTools(!tools)}>
+            Tools
+          </button>
+          <div
+            className={`contents ${
+              tools ? "compact:flex compact:max-h-[35dvh] compact:w-full compact:flex-wrap compact:justify-center compact:gap-2 compact:overflow-y-auto" : "compact:hidden"
+            }`}
+          >
+            {onMoveTo && sheets.length > 1 && (
+              <MoveTo total={sheets.length} disabled={disabled} className={tool} onMove={send} />
+            )}
+            <div className="flex gap-2">
+              {button("Undo", "Undo", canUndo, takeBack)}
+              {button("Redo", "Redo", canRedo, bringBack)}
+            </div>
+            {pages.some((page) => fileOf(page).kind === "image") && (
+              <div className="flex flex-wrap justify-center gap-2">
+                <button
+                  type="button"
+                  className={`${tool} hidden aria-pressed:border-stone-900 aria-pressed:font-medium pointer-coarse:block dark:aria-pressed:border-stone-100`}
+                  aria-pressed={moving}
+                  disabled={fileOf(current).kind !== "image"}
+                  onClick={() => setMoving(!moving)}
+                >
+                  Move image
+                </button>
+                {PLACES.map(([setting, dragged, choices]) => {
+                  const { place } = current;
+                  const image = fileOf(current).kind === "image";
+                  const chosen = place?.[setting] ?? (place?.[dragged] === undefined ? layout[setting] : null);
+                  return (
+                    <div key={setting} className="flex gap-1">
+                      {Object.entries(choices).map(([value, text]) => (
+                        <button
+                          key={value}
+                          type="button"
+                          className={`${tool} aria-pressed:border-stone-900 aria-pressed:font-medium dark:aria-pressed:border-stone-100`}
+                          aria-pressed={image && chosen === value}
+                          disabled={disabled || !image}
+                          // Only this axis changes; a resize and the other axis are kept.
+                          onClick={() => place(currentId, { ...place, [setting]: value, [dragged]: undefined })}
+                        >
+                          {text}
+                        </button>
+                      ))}
+                    </div>
+                  );
+                })}
+                <button type="button" className={tool} disabled={disabled || !current.place} onClick={() => place(currentId)}>
+                  Reset position
+                </button>
+              </div>
+            )}
+            <div className="flex gap-2">
               <button
                 type="button"
-                className={`${tool} hidden aria-pressed:border-stone-900 aria-pressed:font-medium pointer-coarse:block dark:aria-pressed:border-stone-100`}
-                aria-pressed={moving}
-                disabled={fileOf(current).kind !== "image"}
-                onClick={() => setMoving(!moving)}
+                className={tool}
+                disabled={disabled || !ready || fileOf(current).kind !== "pdf"}
+                title="Add an image on top of this PDF page"
+                onClick={() => addInput.current.click()}
               >
-                Move image
+                Add image
               </button>
-              {PLACES.map(([setting, dragged, choices]) => {
-                const { place } = current;
-                const image = fileOf(current).kind === "image";
-                const chosen = place?.[setting] ?? (place?.[dragged] === undefined ? layout[setting] : null);
-                return (
-                  <div key={setting} className="flex gap-1">
-                    {Object.entries(choices).map(([value, text]) => (
-                      <button
-                        key={value}
-                        type="button"
-                        className={`${tool} aria-pressed:border-stone-900 aria-pressed:font-medium dark:aria-pressed:border-stone-100`}
-                        aria-pressed={image && chosen === value}
-                        disabled={disabled || !image}
-                        // Only this axis changes; a resize and the other axis are kept.
-                        onClick={() => place(currentId, { ...place, [setting]: value, [dragged]: undefined })}
-                      >
-                        {text}
-                      </button>
-                    ))}
-                  </div>
-                );
-              })}
-              <button type="button" className={tool} disabled={disabled || !current.place} onClick={() => place(currentId)}>
-                Reset position
+              <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
+                <input
+                  type="checkbox"
+                  className="size-4"
+                  checked={locked}
+                  onChange={(event) => setLocked(event.target.checked)}
+                />
+                Keep proportions
+              </label>
+              <input
+                ref={addInput}
+                type="file"
+                hidden
+                data-testid="stamp-input"
+                accept={IMAGE_ACCEPT}
+                onChange={(event) => {
+                  if (event.target.files[0]) addImage(event.target.files[0]);
+                  event.target.value = "";
+                }}
+              />
+            </div>
+            <div className="flex gap-2">
+              <button type="button" className={tool} disabled={disabled} onClick={() => rotate(currentId, -90)}>
+                Rotate left
+              </button>
+              <button type="button" className={tool} disabled={disabled} onClick={() => rotate(currentId, 90)}>
+                Rotate right
               </button>
             </div>
-          )}
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className={tool}
-              disabled={disabled || !ready || fileOf(current).kind !== "pdf"}
-              title="Add an image on top of this PDF page"
-              onClick={() => addInput.current.click()}
-            >
-              Add image
-            </button>
-            <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
+            <ShapeSelect
+              value={sheets[at][0].orientation ?? ""}
+              disabled={disabled}
+              onChange={(orientation) => shape(currentId, orientation)}
+            />
+            <div className="flex items-center gap-2">
               <input
-                type="checkbox"
-                className="size-4"
-                checked={locked}
-                onChange={(event) => setLocked(event.target.checked)}
+                ref={findInput}
+                type="search"
+                aria-label="Find in pages"
+                placeholder="Find"
+                className="w-40 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-base lg:text-sm dark:border-stone-700 dark:bg-stone-900"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter") return;
+                  event.preventDefault();
+                  step(event.shiftKey ? -1 : 1);
+                }}
               />
-              Keep proportions
-            </label>
-            <input
-              ref={addInput}
-              type="file"
-              hidden
-              data-testid="stamp-input"
-              accept={IMAGE_ACCEPT}
-              onChange={(event) => {
-                if (event.target.files[0]) addImage(event.target.files[0]);
-                event.target.value = "";
-              }}
-            />
-          </div>
-          <div className="flex gap-2">
-            <button type="button" className={tool} disabled={disabled} onClick={() => rotate(currentId, -90)}>
-              Rotate left
-            </button>
-            <button type="button" className={tool} disabled={disabled} onClick={() => rotate(currentId, 90)}>
-              Rotate right
-            </button>
-          </div>
-          <ShapeSelect
-            value={sheets[at][0].orientation ?? ""}
-            disabled={disabled}
-            onChange={(orientation) => shape(currentId, orientation)}
-          />
-          <div className="flex items-center gap-2">
-            <input
-              ref={findInput}
-              type="search"
-              aria-label="Find in pages"
-              placeholder="Find"
-              className="w-40 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-base lg:text-sm dark:border-stone-700 dark:bg-stone-900"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter") return;
-                event.preventDefault();
-                step(event.shiftKey ? -1 : 1);
-              }}
-            />
-            {/* Always takes its space, so the pages do not resize when a search starts. */}
-            <span
-              role="status"
-              title={noMatches ? "Images and scanned pages have no searchable text." : undefined}
-              className="min-w-14 text-center text-sm whitespace-nowrap text-stone-600 dark:text-stone-400"
-            >
-              {!query || !ready ? "" : searching ? "…" : noMatches ? "0 found" : `${active + 1} / ${matches.length}`}
-            </span>
-            {button("Previous match", "↑", matches.length > 0, () => step(-1))}
-            {button("Next match", "↓", matches.length > 0, () => step(1))}
+              {/* Always takes its space, so the pages do not resize when a search starts. */}
+              <span
+                role="status"
+                title={noMatches ? "Images and scanned pages have no searchable text." : undefined}
+                className="min-w-14 text-center text-sm whitespace-nowrap text-stone-600 dark:text-stone-400"
+              >
+                {!query || !ready ? "" : searching ? "…" : noMatches ? "0 found" : `${active + 1} / ${matches.length}`}
+              </span>
+              {button("Previous match", "↑", matches.length > 0, () => step(-1))}
+              {button("Next match", "↓", matches.length > 0, () => step(1))}
+            </div>
           </div>
         </div>
         {addError && (
