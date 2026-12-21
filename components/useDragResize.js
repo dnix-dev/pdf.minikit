@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { snapMove, snapResize } from "@/lib/snap";
+import { resizeBox, snapMove, snapResize } from "@/lib/snap";
 
 const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
 
@@ -9,7 +9,7 @@ const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
  * Dragging and resizing a box inside `bounds`. `onEnd` gets the final box.
  * With `free`, width and height change separately. The box snaps to `guides` unless Alt
  * is held; `hit` is non-null while dragging and names the lines caught.
- * Returns the box to show and the pointer handlers for the body (false) or handle (true).
+ * Returns the box to show and the pointer handlers for the body (no argument) or for a handle, given its direction.
  */
 export default function useDragResize({ box, bounds, guides, free, enabled, onStart, onEnd }) {
   const [drag, setDrag] = useState(null);
@@ -25,13 +25,13 @@ export default function useDragResize({ box, bounds, guides, free, enabled, onSt
     setDrag(next);
   };
 
-  function down(event, resizing) {
+  function down(event, handle) {
     onStart?.();
     if (!enabled(event) || event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
-    start.current = { x: event.clientX, y: event.clientY, resizing };
+    start.current = { x: event.clientX, y: event.clientY, handle };
   }
 
   function end(event) {
@@ -53,23 +53,9 @@ export default function useDragResize({ box, bounds, guides, free, enabled, onSt
     // hover must never move or resize anything.
     if (event.buttons === 0) return end(event);
     const [dx, dy] = [event.clientX - from.x, event.clientY - from.y];
-    const widest = bounds.left + bounds.width - left;
-    const tallest = bounds.top + bounds.height - top;
     let next;
-    if (from.resizing && free) {
-      next = {
-        left,
-        top,
-        width: clamp(width + dx, Math.min(32, widest), widest),
-        height: clamp(height + dy, Math.min(32, tallest), tallest),
-      };
-    } else if (from.resizing) {
-      // The top left corner stays put and the shape is kept.
-      const most = Math.min(widest, (tallest * width) / height);
-      // Whichever way the pointer went furthest decides, so straight left or up shrinks.
-      const across = (dy * width) / height;
-      const wide = clamp(width + (Math.abs(dx) > Math.abs(across) ? dx : across), Math.min(32, most), most);
-      next = { left, top, width: wide, height: (wide * height) / width };
+    if (from.handle) {
+      next = resizeBox({ left, top, width, height }, bounds, from.handle, dx, dy, free);
     } else {
       next = {
         left: clamp(left + dx, bounds.left, bounds.left + bounds.width - width),
@@ -79,12 +65,12 @@ export default function useDragResize({ box, bounds, guides, free, enabled, onSt
       };
     }
     if (event.altKey) return preview(next, {});
-    const snapped = from.resizing ? snapResize(next, guides, free) : snapMove(next, guides);
+    const snapped = from.handle ? snapResize(next, guides, free, from.handle) : snapMove(next, guides);
     preview(snapped.box, snapped.hit);
   }
 
-  const bind = (resizing) => ({
-    onPointerDown: (event) => down(event, resizing),
+  const bind = (handle) => ({
+    onPointerDown: (event) => down(event, handle),
     onPointerMove: move,
     onPointerUp: end,
     onPointerCancel: end,

@@ -2,11 +2,11 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { findMatches, matchBox } from "@/lib/find";
-import { IMAGE_ACCEPT, readableImage } from "@/lib/image-types";
+import { IMAGE_ACCEPT } from "@/lib/image-types";
 import { layoutFor, sheetFor } from "@/lib/layout";
 import { groupPages } from "@/lib/pages";
 import { placeNotice, stampNotice } from "@/lib/notices";
-import { newStamp } from "@/lib/stamps";
+import { stampFromFile } from "@/lib/stamps";
 import MoveTo from "./MoveTo";
 import PreviewSheet from "./PreviewSheet";
 import PreviewStrip from "./PreviewStrip";
@@ -64,7 +64,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   const [typed, setTyped] = useState(null);
   // On touch screens, dragging scrolls unless this is on.
   const [moving, setMoving] = useState(false);
-  // Unticked, the corner handle stretches width and height separately.
+  // Unticked, the handles stretch width and height separately.
   const [locked, setLocked] = useState(true);
   // The message about the last change, shown for a few seconds.
   const [notice, setNotice] = useState(null);
@@ -331,11 +331,8 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     setAddError("");
     const meta = metas.current.get(keyOf(current));
     try {
-      const file = await readableImage(picked);
-      const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-      const viewport = meta.page.getViewport({ scale: 1, rotation: (meta.page.rotate + current.rotation) % 360 });
-      stamp(current.id, [...(current.stamps ?? []), newStamp(file, bitmap, viewport)]);
-      bitmap.close();
+      const added = await stampFromFile(picked, meta.page, current.rotation);
+      stamp(current.id, [...(current.stamps ?? []), added]);
     } catch {
       setAddError(`${picked.name}: this image could not be read.`);
     }

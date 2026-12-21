@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { stampBox } from "@/lib/stamps";
 import { guidesFor } from "@/lib/snap";
 import Guides from "./Guides";
+import ResizeHandles from "./ResizeHandles";
 import useDragResize from "./useDragResize";
 
 /** One added image on a PDF page in the preview: drag it, resize it or remove it. */
@@ -50,9 +51,9 @@ export default function Stamp({ stamp, viewport, movable, free, inset, onChange,
       {hit && <Guides guides={guides} hit={hit} bounds={bounds} />}
       <div
         data-stamp={stamp.id}
-        className={`absolute ${movable ? "cursor-move touch-none select-none outline-1 outline-dashed outline-stone-500" : ""}`}
+        className={`group absolute ${movable ? "cursor-move touch-none select-none outline-1 outline-dashed outline-stone-500" : ""}`}
         style={{ left: shown.left, top: shown.top, width: shown.width, height: shown.height }}
-        {...bind(false)}
+        {...bind()}
       >
         {src && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -77,11 +78,8 @@ export default function Stamp({ stamp, viewport, movable, free, inset, onChange,
             >
               ×
             </button>
-            <span
-              title="Drag to resize"
-              className="absolute -bottom-2 -right-2 z-10 size-4 cursor-nwse-resize rounded-full border-2 border-white bg-stone-900 pointer-coarse:size-6"
-              {...bind(true)}
-            />
+            {/* The remove button has the top right corner. */}
+            <ResizeHandles bind={bind} skip="1,-1" />
           </>
         )}
       </div>

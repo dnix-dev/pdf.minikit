@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { pdfInset } from "@/lib/margins";
 import { guidesFor } from "@/lib/snap";
 import Guides from "./Guides";
+import ResizeHandles from "./ResizeHandles";
 import Stamp from "./Stamp";
 import useDragResize from "./useDragResize";
 import { drawImage, MAX_SIDE } from "@/lib/image";
@@ -133,18 +134,12 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
       {hit && <Guides guides={guides} hit={hit} bounds={cell} />}
       <div
         data-item={page.id}
-        className={`absolute ${image && movable ? `cursor-move select-none ${outline}` : ""} ${image && touchMoving ? "touch-none" : ""}`}
+        className={`absolute ${image && movable ? `group cursor-move select-none ${outline}` : ""} ${image && touchMoving ? "touch-none" : ""}`}
         style={shown}
-        {...(image ? bind(false) : {})}
+        {...(image ? bind() : {})}
       >
         <div ref={holder} className="size-full" />
-        {image && movable && (
-          <span
-            title="Drag to resize"
-            className="absolute -bottom-2 -right-2 z-10 size-4 cursor-nwse-resize rounded-full border-2 border-white bg-stone-900 pointer-coarse:size-6 pointer-coarse:touch-none"
-            {...bind(true)}
-          />
-        )}
+        {image && movable && <ResizeHandles bind={bind} />}
         {stamps.map((stamp) => (
           <Stamp
             key={stamp.id}

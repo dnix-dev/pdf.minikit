@@ -27,6 +27,7 @@ import ImageOptions from "./ImageOptions";
 import MoveTo from "./MoveTo";
 import PagePreview from "./PagePreview";
 import PerPageSelect from "./PerPageSelect";
+import { stampFromFile } from "@/lib/stamps";
 import PageTile from "./PageTile";
 import ShapeSelect from "./ShapeSelect";
 import SheetCard from "./SheetCard";
@@ -64,6 +65,7 @@ export default function Workspace() {
   const colourIndex = useRef(0);
   const insertInput = useRef(null);
   const insertBefore = useRef(null);
+  const stampInput = useRef(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [phone, setPhone] = useState(false);
   const [previewId, setPreviewId] = useState(null);
@@ -353,6 +355,19 @@ export default function Workspace() {
     else openPreview(id);
   }
 
+  // Puts an image on top of the selected page, then opens the preview to position it.
+  async function addImageToPage(picked) {
+    const page = stampTarget;
+    try {
+      const pdfPage = await fileOf(page).rendered.getPage(page.index + 1);
+      const added = await stampFromFile(picked, pdfPage, page.rotation);
+      openPreview(page.id);
+      changeInPreview((current) => stampPage(current, page.id, [...(page.stamps ?? []), added]));
+    } catch {
+      setRejected([{ id: crypto.randomUUID(), name: picked.name, message: "This image could not be read." }]);
+    }
+  }
+
   function removeSelected() {
     changePages((current) => deletePages(current, selected, sheets));
   }
@@ -425,8 +440,12 @@ export default function Workspace() {
   };
 
   const changePerPage = (ids, perPage) => changePages((current) => setPerPage(current, isImage, ids, perPage));
+  const onlyPage = selected.size === 1 ? pages.find((page) => selected.has(page.id)) : undefined;
+  const stampTarget = onlyPage && !isImage(onlyPage) ? onlyPage : undefined;
   const chosenImages = pages.filter((page) => selected.has(page.id) && isImage(page));
   const counts = new Set(chosenImages.map((page) => page.perPage ?? ""));
+  const chosenSheets = sheets.filter((sheet) => isImage(sheet[0]) && sheet.some((page) => selected.has(page.id))).length;
+  const perPageLabel = chosenSheets === 1 ? "Images on selected page" : `Images on ${chosenSheets} selected pages`;
 
   // Images that share a page change shape together.
   function setShape(ids, orientation) {
@@ -556,11 +575,31 @@ export default function Workspace() {
                 disabled={none}
                 onChange={(orientation) => setShape(selected, orientation)}
               />
+              <button
+                type="button"
+                className={tool}
+                disabled={busy || !stampTarget}
+                title="Add an image on top of one selected PDF page"
+                onClick={() => stampInput.current.click()}
+              >
+                Add image
+              </button>
+              <input
+                ref={stampInput}
+                type="file"
+                hidden
+                data-testid="toolbar-stamp-input"
+                accept={IMAGE_ACCEPT}
+                onChange={(event) => {
+                  if (event.target.files[0]) addImageToPage(event.target.files[0]);
+                  event.target.value = "";
+                }}
+              />
               {chosenImages.length > 0 && (
                 <label className="flex items-center gap-2 text-sm">
-                  Images per page
+                  {perPageLabel}
                   <PerPageSelect
-                    label="Images per page for the selected images"
+                    label={perPageLabel}
                     value={counts.size > 1 ? "" : [...counts][0]}
                     disabled={none}
                     onChange={(perPage) => changePerPage(selected, perPage)}
