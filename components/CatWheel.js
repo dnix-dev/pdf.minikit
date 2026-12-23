@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
  * and groom), each with its icon. The wedge you point at grows and its name shows in the middle, below the cat.
  *
  * It is drawn in a fixed layer over the page, centred on `anchor` ({ x, y, scale } in page pixels, from the cat).
- * - `pinned` (opened by a tap, a click or the cat button): pressing anywhere outside it closes it (the press still reaches whatever is under it).
+ * - `pinned` (opened by a tap or a click on the cat): pressing anywhere outside it closes it (the press still reaches whatever is under it).
  * - not pinned (opened by resting the mouse on the cat): it closes by itself when the mouse moves away from it.
  * Escape, scrolling, resizing or dragging a file over the page also close it without choosing.
  * Arrow keys move between the wedges, Enter or Space chooses, and Tab stays inside the wheel.
