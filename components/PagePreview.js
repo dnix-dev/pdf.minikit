@@ -47,11 +47,12 @@ async function measurePage(file, page) {
  * A scrolling view of `pages` in a modal, with zoom and text search.
  * `currentId` is the page in view; `onCurrent` reports when it changes.
  */
-export default function PagePreview({ pages, files, layout, likes, currentId, number, note, disabled, onCurrent, canUndo, canRedo, onUndo, onRedo, onShape, onPlace, onStamps, onRotate, onMove, onMoveTo, onClose }) {
+export default function PagePreview({ pages, files, layout, likes, currentId, number, note, disabled, onCurrent, canUndo, canRedo, onUndo, onRedo, onShape, onPlace, onStamps, onRotate, onMove, onMoveTo, onAddPages, problems = [], onClose }) {
   const dialog = useRef(null);
   const scroller = useRef(null);
   const findInput = useRef(null);
   const addInput = useRef(null);
+  const pagesInput = useRef(null);
   const [addError, setAddError] = useState("");
   const metas = useRef(new Map());
   const texts = useRef(new Map());
@@ -416,7 +417,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
       onKeyDown={onKeyDown}
       // Only the backdrop reports the dialog itself as the target.
       onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}
-      className="m-0 h-dvh max-h-none w-screen max-w-none bg-[#4d495a] p-0 text-ink backdrop:bg-black/70 dark:bg-[#0c0b10]"
+      className="m-auto h-[calc(100dvh-1rem)] max-h-none w-[calc(100vw-1rem)] max-w-[110rem] overflow-hidden rounded-lg bg-ground p-0 text-ink shadow-sheet backdrop:bg-black/60 lg:h-[calc(100dvh-3rem)] lg:w-[calc(100vw-3rem)]"
     >
       <div className="relative flex h-full flex-col gap-3 p-3 compact:gap-2 compact:p-2 lg:p-5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-2 rounded-lg bg-surface px-3.5 py-2.5 shadow-sheet">
@@ -471,11 +472,11 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
           </div>
         </div>
 
-        {addError && (
-          <p role="alert" className="text-center text-sm text-red-700 dark:text-red-400">
-            {addError}
+        {[addError, ...problems].filter(Boolean).map((text) => (
+          <p key={text} role="alert" className="mx-auto w-fit max-w-full rounded-lg bg-surface px-3 py-1.5 text-center text-sm text-red-700 shadow-sheet dark:text-red-400">
+            {text}
           </p>
-        )}
+        ))}
 
         <div className="flex min-h-0 flex-1 flex-col-reverse gap-3 sm:flex-row">
           {sheets.length > 1 && (
@@ -599,6 +600,17 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
               </div>
             )}
             <div className="flex gap-1.5">
+              {onAddPages && (
+                <button
+                  type="button"
+                  className={tool}
+                  disabled={disabled || !ready}
+                  title="Add PDF or image pages after this one"
+                  onClick={() => pagesInput.current.click()}
+                >
+                  Add pages
+                </button>
+              )}
               <button
                 type="button"
                 className={tool}
@@ -617,6 +629,23 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                 />
                 Keep proportions
               </label>
+              <input
+                ref={pagesInput}
+                type="file"
+                multiple
+                hidden
+                data-testid="preview-pages-input"
+                accept={`application/pdf,${IMAGE_ACCEPT}`}
+                onChange={(event) => {
+                  const picked = Array.from(event.target.files);
+                  event.target.value = "";
+                  if (!picked.length) return;
+                  // After the last page of the output page being looked at.
+                  const holding = sheets[at];
+                  say(`Adding ${picked.length === 1 ? picked[0].name : `${picked.length} files`} after page ${number(holding[holding.length - 1].id)}.`);
+                  onAddPages(picked, holding[holding.length - 1].id);
+                }}
+              />
               <input
                 ref={addInput}
                 type="file"

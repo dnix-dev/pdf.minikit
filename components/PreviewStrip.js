@@ -59,7 +59,7 @@ function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick
           />
         )}
       </button>
-      <p className="text-center text-xs font-medium text-white">{number}</p>
+      <p className="text-center text-xs font-medium text-ink">{number}</p>
     </li>
   );
 }

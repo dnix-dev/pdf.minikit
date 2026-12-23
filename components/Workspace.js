@@ -905,6 +905,20 @@ export default function Workspace() {
               ? undefined
               : (fromId, toId) => changeInPreview((current) => moveGroup(current, isImage, imageOptions.perPage, fromId, toId))
           }
+          // New pages go after the page being looked at. A preview of only the selected
+          // pages would not show them, so it cannot add any.
+          onAddPages={
+            previewOnly
+              ? undefined
+              : (list, afterId) => {
+                  const next = pages[pages.findIndex((page) => page.id === afterId) + 1];
+                  addFiles(list, next?.id);
+                }
+          }
+          problems={[
+            ...rejected.map((entry) => `${entry.name}: ${entry.message}`),
+            ...repeats.map((entry) => `${entry.file.name} is already added. Close the preview to add it again.`),
+          ]}
           onMoveTo={
             previewOnly
               ? undefined
