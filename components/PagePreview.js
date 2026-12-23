@@ -120,6 +120,21 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   const holds = (id) => (sheet) => sheet.some((page) => page.id === id);
   const at = Math.max(0, sheets.findIndex(holds(currentId)));
   const current = pages.find((page) => page.id === currentId) ?? pages[0];
+
+  /** Whether choosing a position would move the current image at all. */
+  function moves(setting, dragged, value) {
+    const meta = metas.current.get(keyOf(current));
+    const sheet = sheets.find(holds(current.id));
+    if (!meta || !sheet) return true;
+    const sideways = current.rotation % 180 !== 0;
+    const [width, height] = sideways ? [meta.height, meta.width] : [meta.width, meta.height];
+    const shaped = layoutFor(sheet[0], layout);
+    const slot = sheet.findIndex((page) => page.id === current.id);
+    const where = (own) => sheetFor(width, height, true, shaped, likes.get(current.id), own, slot)?.box;
+    const now = where(current.place);
+    const next = where({ ...current.place, [setting]: value, [dragged]: undefined });
+    return !now || !next || Math.abs(now.x - next.x) > 0.5 || Math.abs(now.y - next.y) > 0.5;
+  }
   const listKey = pages.map((page) => page.id).join();
   const ready = area && measured === listKey;
   // With shared pages, a page is numbered as in the output, not by its thumbnail.
@@ -555,20 +570,22 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                   </button>
                 </div>
                 {PLACES.map(([setting, dragged, choices]) => {
-                  const { place } = current;
+                  // This page's own choice, named so it does not hide the place() function.
+                  const { place: own } = current;
                   const image = fileOf(current).kind === "image";
-                  const chosen = place?.[setting] ?? (place?.[dragged] === undefined ? layout[setting] : null);
+                  const chosen = own?.[setting] ?? (own?.[dragged] === undefined ? layout[setting] : null);
                   return (
                     <div key={setting} className="flex gap-1">
                       {Object.entries(choices).map(([value, text]) => (
                         <button
                           key={value}
                           type="button"
-                          className={tool}
+                          className={`${tool} aria-pressed:disabled:opacity-70`}
                           aria-pressed={image && chosen === value}
-                          disabled={disabled || !image}
+                          // Nothing to do when the image is already there, or has no room to move.
+                          disabled={disabled || !image || !moves(setting, dragged, value)}
                           // Only this axis changes; a resize and the other axis are kept.
-                          onClick={() => place(currentId, { ...place, [setting]: value, [dragged]: undefined })}
+                          onClick={() => place(currentId, { ...own, [setting]: value, [dragged]: undefined })}
                         >
                           {text}
                         </button>
