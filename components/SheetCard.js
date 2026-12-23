@@ -50,9 +50,9 @@ export function SheetPicture({ sheet, fileOf, options, likes }) {
   const paper = sheetFor(1, 1, true, layout, likes.get(sheet[0].id)).page;
 
   return (
-    <div className="flex aspect-square items-center justify-center bg-white p-1">
+    <div className="flex aspect-square items-center justify-center bg-ground p-1">
       <div
-        className={`relative overflow-hidden ring-1 ring-[#dddbe4] ${paper[0] > paper[1] ? "w-full" : "h-full"}`}
+        className={`relative overflow-hidden bg-white ring-1 ring-[#dddbe4] ${paper[0] > paper[1] ? "w-full" : "h-full"}`}
         style={{ aspectRatio: `${paper[0]} / ${paper[1]}` }}
       >
         {sheet.map((page, slot) => (

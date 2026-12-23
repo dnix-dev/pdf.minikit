@@ -6,6 +6,11 @@ import { paintStamps } from "@/lib/stamps";
 
 const WIDTH = 160;
 
+/** A page's shape in words, for the picture's description. */
+function orientationOf(width, height) {
+  return width > height ? "landscape" : width < height ? "portrait" : "square";
+}
+
 /** Renders one page, only once it scrolls into view. */
 export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like, place, stamps }) {
   const holder = useRef(null);
@@ -27,8 +32,9 @@ export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like
       const scale = WIDTH / page.getViewport({ scale: 1 }).width;
       const viewport = page.getViewport({ scale });
       const canvas = document.createElement("canvas");
-      canvas.width = Math.ceil(viewport.width);
-      canvas.height = Math.ceil(viewport.height);
+      // Whole pixels only: a partly painted last row would show as a pale line.
+      canvas.width = Math.floor(viewport.width + 0.001);
+      canvas.height = Math.floor(viewport.height + 0.001);
       await page.render({ canvas, viewport }).promise;
       if (stamps?.length) await paintStamps(canvas, viewport, stamps);
       const blob = await new Promise((resolve) => canvas.toBlob(resolve));
@@ -59,7 +65,9 @@ export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like
   const shown = natural && (sideways ? [natural[1], natural[0]] : natural);
   const bare = item.kind === "image" && layout.perPage > 1;
   const sheet = shown && !bare && sheetFor(...shown, item.kind === "image", layout, like, place);
-  const alt = `${item.name}, page ${pageNumber}`;
+  // The page as it will come out: its own shape, or the sheet it is placed on.
+  const [pageWidth, pageHeight] = (sheet ? sheet.page : bare ? null : shown) ?? [];
+  const alt = `${item.name}, page ${pageNumber}${pageWidth ? `, ${orientationOf(pageWidth, pageHeight)}` : ""}`;
   const measure = (event) => setNatural([event.target.naturalWidth, event.target.naturalHeight]);
 
   let content;
@@ -73,7 +81,7 @@ export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like
         alt={alt}
         draggable={false}
         onLoad={measure}
-        className="max-h-full max-w-full"
+        className="max-h-full max-w-full bg-white"
         style={{ transform: `rotate(${rotation}deg)` }}
       />
     );
@@ -83,7 +91,7 @@ export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like
     const { box } = sheet;
     content = (
       <div
-        className={`relative ring-1 ring-stone-300 ${width > height ? "w-full" : "h-full"}`}
+        className={`relative bg-white ring-1 ring-stone-300 ${width > height ? "w-full" : "h-full"}`}
         style={{ aspectRatio: `${width} / ${height}` }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -107,7 +115,7 @@ export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like
 
   return (
     // The box is square so a rotated page still fits inside it.
-    <div ref={holder} className="flex aspect-square items-center justify-center bg-white p-1">
+    <div ref={holder} className="flex aspect-square items-center justify-center bg-ground p-1">
       {content}
     </div>
   );
