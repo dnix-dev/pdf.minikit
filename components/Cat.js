@@ -23,7 +23,7 @@ export function useReducedMotion() {
  *   the ledge the cat stands on, so give it `absolute inset-x-0 bottom-full`.
  * - `mode="wait"`: a small cat that only sits, for the loading box. Give it a size.
  *
- * `controlRef` (testing only) is filled with the cat's controls, which include `play(name)`.
+ * `controlRef` is filled with the cat's controls: `run()` (the run button) and, for testing, `play(name)`.
  * `onAvailable(false)` is called when WebGL is missing. Nothing is drawn then, and the
  * page works without the cat. The cat stops when this is removed.
  */

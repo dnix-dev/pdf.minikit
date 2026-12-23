@@ -531,14 +531,29 @@ export default function Workspace() {
             <span aria-hidden className="absolute bottom-2.5 left-2.5 size-6 border-r border-t border-control lg:bottom-6 lg:left-6 lg:size-7" />
             <span aria-hidden className="absolute bottom-2.5 right-2.5 size-6 border-l border-t border-control lg:bottom-6 lg:right-6 lg:size-7" />
             {!calm && catWorks && (
-              <button
-                type="button"
-                className="absolute right-12 top-1 flex min-h-11 items-center rounded-lg px-3 text-xs font-semibold text-accent hover:underline lg:right-20 lg:top-4"
-                aria-pressed={catPaused}
-                onClick={() => setCatPaused(!catPaused)}
-              >
-                {catPaused ? "Resume cat" : "Pause cat"}
-              </button>
+              <div className="absolute right-12 top-1 flex items-center lg:right-20 lg:top-4">
+                <button
+                  type="button"
+                  className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-accent hover:bg-tint disabled:opacity-40"
+                  aria-label="Make the cat run"
+                  title="Make the cat run"
+                  disabled={catPaused}
+                  onClick={() => catControl.current?.run?.()}
+                >
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="15" cy="4.5" r="1.8" />
+                    <path d="M13.5 8 11 14l3.5 2.5-.5 4M11 14l-2.5 4-4 .5M13.5 8l3.5 2.5 2.5-1M13.5 8 10 9.5 8 12" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  className="flex min-h-11 items-center rounded-lg px-3 text-xs font-semibold text-accent hover:underline"
+                  aria-pressed={catPaused}
+                  onClick={() => setCatPaused(!catPaused)}
+                >
+                  {catPaused ? "Resume cat" : "Pause cat"}
+                </button>
+              </div>
             )}
             {process.env.NODE_ENV !== "production" && catWorks && !calm && (
               // Testing only (development builds): jump the cat straight to a behaviour instead of waiting for it.
