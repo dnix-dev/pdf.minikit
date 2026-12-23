@@ -24,14 +24,20 @@ export function useReducedMotion() {
  * - `mode="wait"`: a small cat that only sits, for the loading box. Give it a size.
  *
  * `controlRef` is filled with the cat's controls: `run()` (the run button) and, for testing, `play(name)`.
+ * `onTap` is called when the roaming cat is tapped or clicked (the page opens its action wheel round it; ask `controlRef.current.menu(true)` for where the cat is).
+ * `onHover` is called when a mouse rests on the roaming cat for a moment: the page opens its action wheel then too.
  * `onAvailable(false)` is called when WebGL is missing. Nothing is drawn then, and the
  * page works without the cat. The cat stops when this is removed.
  */
-export default function Cat({ mode = "wait", paused = false, className = "", onAvailable, controlRef }) {
+export default function Cat({ mode = "wait", paused = false, className = "", onAvailable, onTap, onHover, controlRef }) {
   const box = useRef(null);
   const cat = useRef(null);
   const report = useRef(onAvailable);
   report.current = onAvailable;
+  const tap = useRef(onTap);
+  tap.current = onTap;
+  const hover = useRef(onHover);
+  hover.current = onHover;
   const [small, setSmall] = useState(false);
 
   useEffect(() => {
@@ -46,7 +52,7 @@ export default function Cat({ mode = "wait", paused = false, className = "", onA
   const scale = roam ? (small ? 0.9 : 1) : 0.46;
 
   useEffect(() => {
-    const made = createCat3D(box.current, { mode, scale });
+    const made = createCat3D(box.current, { mode, scale, onTap: () => tap.current?.(), onHover: () => hover.current?.() });
     cat.current = made;
     if (controlRef) controlRef.current = made;
     report.current?.(!made.failed);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   closestCenter,
   DndContext,
@@ -24,6 +24,7 @@ import { loadFile, RejectedFile } from "@/lib/load-file";
 import { marginKey, pdfInset } from "@/lib/margins";
 import { deletePages, insertPages, groupPages, moveGroup, movePage, moveTo, pagesOf, placePage, rotatePages, select, setPerPage, shapePages, stampPage } from "@/lib/pages";
 import Cat, { useReducedMotion } from "./Cat";
+import CatWheel from "./CatWheel";
 import ExportPanel from "./ExportPanel";
 import ImageOptions from "./ImageOptions";
 import MoveTo from "./MoveTo";
@@ -65,6 +66,37 @@ export default function Workspace() {
   const dragDepth = useRef(0);
   const [catPaused, setCatPaused] = useState(false);
   const catControl = useRef(null);
+  // The action wheel round the cat (where the cat is, in page pixels), and the button that opened it, to give focus back to.
+  const [wheel, setWheel] = useState(null);
+  const wheelOpener = useRef(null);
+  const wheelOn = useRef(false);
+  // `pinned`: opened by a tap, a click or the cat button (it stays until you choose or tap away). Otherwise the mouse is resting on the cat.
+  const openWheel = useCallback((opener, pinned = true) => {
+    if (wheelOn.current) {
+      // already open from a hover: a click pins it
+      if (pinned) setWheel((w) => (w ? { ...w, pinned: true } : w));
+      return;
+    }
+    const at = catControl.current?.menu?.(true);
+    if (!at) return;
+    wheelOpener.current = opener || null;
+    wheelOn.current = true;
+    setWheel({ ...at, pinned });
+  }, []);
+  const closeWheel = useCallback((giveFocusBack) => {
+    catControl.current?.menu?.(false);
+    wheelOn.current = false;
+    setWheel(null);
+    if (giveFocusBack === true) wheelOpener.current?.focus?.();
+  }, []);
+  const pickCatAction = useCallback((name) => {
+    closeWheel(false);
+    const cat = catControl.current;
+    if (name === "run") cat?.run?.();
+    else if (name === "walk") cat?.play?.("walk");
+    else if (name === "sleep") cat?.play?.("bedtime");
+    else if (name === "groom") cat?.play?.("lick");
+  }, [closeWheel]);
   // False when the browser has no WebGL: the cat is not drawn, and its room and button go.
   const [catWorks, setCatWorks] = useState(true);
   const calm = useReducedMotion();
@@ -520,7 +552,8 @@ export default function Workspace() {
         // The cat sits on the top edge of the sheet, so the sheet needs room above it.
         <div className={`relative flex min-h-[28rem] flex-1 ${catWorks ? "mt-32 lg:mt-40" : "mt-4"}`}>
           {/* As wide as the sheet, so the cat can walk along its edge and never past it. */}
-          <Cat mode="roam" paused={catPaused} onAvailable={setCatWorks} controlRef={catControl} className="absolute inset-x-0 bottom-full z-10" />
+          <Cat mode="roam" paused={catPaused} onAvailable={setCatWorks} onTap={() => openWheel(null, true)} onHover={() => openWheel(null, false)} controlRef={catControl} className="absolute inset-x-0 bottom-full z-10" />
+          {wheel && <CatWheel anchor={wheel} pinned={wheel.pinned} onPick={pickCatAction} onClose={closeWheel} />}
           <div
             className={`relative flex flex-1 flex-col justify-center gap-5 bg-surface px-9 shadow-sheet lg:gap-7 lg:px-28 ${
               dropping ? "outline-2 -outline-offset-8 outline-dashed outline-accent" : ""
@@ -532,6 +565,24 @@ export default function Workspace() {
             <span aria-hidden className="absolute bottom-2.5 right-2.5 size-6 border-l border-t border-control lg:bottom-6 lg:right-6 lg:size-7" />
             {!calm && catWorks && (
               <div className="absolute right-12 top-1 flex items-center lg:right-20 lg:top-4">
+                <button
+                  type="button"
+                  className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-accent hover:bg-tint disabled:opacity-40"
+                  aria-label="Choose what the cat does"
+                  title="Choose what the cat does"
+                  aria-haspopup="menu"
+                  aria-expanded={wheel !== null}
+                  disabled={catPaused}
+                  onClick={(e) => (wheel ? closeWheel(true) : openWheel(e.currentTarget, true))}
+                >
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <ellipse cx="12" cy="16" rx="4.2" ry="3.6" />
+                    <circle cx="5.5" cy="11" r="1.7" />
+                    <circle cx="9.3" cy="6.8" r="1.7" />
+                    <circle cx="14.7" cy="6.8" r="1.7" />
+                    <circle cx="18.5" cy="11" r="1.7" />
+                  </svg>
+                </button>
                 <button
                   type="button"
                   className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-accent hover:bg-tint disabled:opacity-40"
@@ -559,7 +610,7 @@ export default function Workspace() {
               // Testing only (development builds): jump the cat straight to a behaviour instead of waiting for it.
               <div role="group" aria-label="Cat behaviours (testing)" className="flex flex-wrap items-center gap-1 text-xs">
                 <span className="mr-1 font-semibold text-muted">Cat test:</span>
-                {[["jump", "jump"], ["lie", "lie"], ["sit", "sit"], ["scratch", "scratch"], ["walk", "walk"], ["edge", "edge"], ["run", "run"], ["stretch", "stretch"], ["cleaning", "lick"], ["yawn", "yawn"], ["sleep", "sleep"]].map(([label, name]) => (
+                {[["jump", "jump"], ["lie", "lie"], ["sit", "sit"], ["scratch", "scratch"], ["walk", "walk"], ["edge", "edge"], ["run", "run"], ["stretch", "stretch"], ["cleaning", "lick"], ["yawn", "yawn"], ["sleep", "sleep"], ["bedtime", "bedtime"]].map(([label, name]) => (
                   <button
                     key={name}
                     type="button"
