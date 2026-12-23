@@ -46,7 +46,7 @@ export default function RootLayout({ children }) {
         )}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body className="min-h-screen bg-page font-sans text-ink antialiased">
+      <body className="min-h-dvh bg-page font-sans text-ink antialiased">
         {children}
       </body>
     </html>

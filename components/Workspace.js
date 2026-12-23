@@ -502,7 +502,7 @@ export default function Workspace() {
 
   return (
     <main
-      className="mx-auto flex min-h-screen w-full max-w-[100rem] flex-col gap-6 px-4 pb-0 lg:px-12"
+      className={`mx-auto flex w-full max-w-[100rem] flex-col gap-6 px-4 pb-0 lg:px-12 ${hasWork ? "min-h-dvh" : "h-dvh [@media(max-height:640px)]:gap-2"}`}
       // Only files are caught here, so that text can still be dropped into a text box.
       onDragEnter={(event) => {
         if (!event.dataTransfer.types.includes("Files")) return;
@@ -535,7 +535,7 @@ export default function Workspace() {
           </p>
         )}
       </div>
-      <header className="flex h-14 items-center justify-between gap-3 lg:h-[72px]">
+      <header className={`flex h-14 items-center justify-between gap-3 lg:h-[72px] ${hasWork ? "" : "[@media(max-height:640px)]:h-11 [@media(max-height:640px)]:lg:h-11"}`}>
         <h1 className="font-display text-xl font-bold lg:text-[22px]">PDF minikit</h1>
         <div className="flex items-center gap-4">
           {hasWork && <p className="text-xs text-muted lg:text-sm max-sm:hidden">Files never leave your device</p>}
@@ -545,24 +545,24 @@ export default function Workspace() {
 
       {!hasWork && (
         // The cat sits on the top edge of the sheet, so the sheet needs room above it.
-        <div className={`relative flex min-h-[28rem] flex-1 ${catWorks ? "mt-32 lg:mt-40" : "mt-4"}`}>
+        <div className={`relative flex min-h-0 flex-1 ${catWorks ? "mt-20 lg:mt-[84px] [@media(max-height:640px)]:mt-[4.5rem] [@media(max-height:640px)]:lg:mt-[4.5rem]" : "mt-4"}`}>
           {/* As wide as the sheet, so the cat can walk along its edge and never past it. */}
           <Cat mode="roam" onAvailable={setCatWorks} onTap={() => openWheel(true)} onHover={() => openWheel(false)} controlRef={catControl} className="absolute inset-x-0 bottom-full z-10" />
           {wheel && <CatWheel anchor={wheel} pinned={wheel.pinned} onPick={pickCatAction} onClose={closeWheel} />}
           <div
-            className={`relative flex flex-1 flex-col justify-center gap-5 bg-surface px-9 shadow-sheet lg:gap-7 lg:px-28 ${
+            className={`@container relative flex flex-1 flex-col justify-center gap-5 bg-surface px-7 shadow-sheet lg:gap-7 lg:px-28 [@media(max-height:640px)]:gap-3 [@media(max-height:640px)]:lg:gap-3 ${
               dropping ? "outline-2 -outline-offset-8 outline-dashed outline-accent" : ""
             }`}
           >
-            <span aria-hidden className="absolute left-2.5 top-2.5 size-6 border-b border-r border-control lg:left-6 lg:top-6 lg:size-7" />
-            <span aria-hidden className="absolute right-2.5 top-2.5 size-6 border-b border-l border-control lg:right-6 lg:top-6 lg:size-7" />
-            <span aria-hidden className="absolute bottom-2.5 left-2.5 size-6 border-r border-t border-control lg:bottom-6 lg:left-6 lg:size-7" />
-            <span aria-hidden className="absolute bottom-2.5 right-2.5 size-6 border-l border-t border-control lg:bottom-6 lg:right-6 lg:size-7" />
-            <h2 className="max-w-[12ch] font-display text-5xl font-bold leading-[1.05] tracking-[-0.02em] lg:max-w-[760px] lg:text-[84px] lg:leading-none">
+            <span aria-hidden className="absolute left-2.5 top-2.5 size-6 border-b border-r border-control lg:left-6 lg:top-6 lg:size-7 [@media(max-height:640px)]:size-4" />
+            <span aria-hidden className="absolute right-2.5 top-2.5 size-6 border-b border-l border-control lg:right-6 lg:top-6 lg:size-7 [@media(max-height:640px)]:size-4" />
+            <span aria-hidden className="absolute bottom-2.5 left-2.5 size-6 border-r border-t border-control lg:bottom-6 lg:left-6 lg:size-7 [@media(max-height:640px)]:size-4" />
+            <span aria-hidden className="absolute bottom-2.5 right-2.5 size-6 border-l border-t border-control lg:bottom-6 lg:right-6 lg:size-7 [@media(max-height:640px)]:size-4" />
+            <h2 className="whitespace-nowrap font-display font-bold leading-[1.05] tracking-[-0.02em]" style={{ fontSize: "min(7.5rem, calc(100cqw / 10.6), 11vh)" }}>
               Drop your pages here.
             </h2>
             <p className="text-base text-muted lg:text-lg">PDFs and photos, in any order. Sort them out, then export.</p>
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-5">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-5 [@media(max-height:640px)]:flex-row [@media(max-height:640px)]:flex-wrap [@media(max-height:640px)]:items-center [@media(max-height:640px)]:gap-x-4 [@media(max-height:640px)]:gap-y-2">
               <label className="cursor-pointer">
                 <input
                   type="file"
@@ -914,7 +914,7 @@ export default function Workspace() {
         />
       )}
 
-      <footer className={`mt-auto flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-5 text-sm lg:min-h-20 ${hasWork ? "max-lg:mb-16" : ""}`}>
+      <footer className={`mt-auto flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-5 text-sm lg:min-h-20 [@media(max-height:640px)]:py-2 [@media(max-height:640px)]:lg:min-h-0 ${hasWork ? "max-lg:mb-16" : ""}`}>
         <p>
           <strong className="font-semibold">Files never leave your device.</strong> Turn off your Wi-Fi and try it.
         </p>
