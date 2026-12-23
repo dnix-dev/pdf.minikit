@@ -19,8 +19,8 @@ export default function PageTile({ page, file, number, pageNumber, letter, layou
       data-tile={page.id}
       {...pointerListeners}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={`group relative select-none rounded-lg border p-1.5 pb-2 ${
-        selected ? "border-accent bg-tint ring-2 ring-accent" : "border-line bg-surface"
+      className={`group relative select-none rounded border p-2 pb-2.5 ${
+        selected ? "border-accent bg-tint ring-1 ring-accent" : "border-line bg-surface"
       } ${isDragging ? "z-10 opacity-70 shadow-sheet" : ""} ${target ? "outline-2 outline-offset-2 outline-accent" : ""}`}
     >
       <button
@@ -52,13 +52,13 @@ export default function PageTile({ page, file, number, pageNumber, letter, layou
           })
         }
       >
-        <span className="block overflow-hidden rounded border border-[#dddbe4] bg-white">
+        <span className="block overflow-hidden rounded bg-ground">
         <Thumbnail item={file} pageNumber={page.index + 1} rotation={page.rotation} layout={layout} like={like} place={place} stamps={page.stamps} />
         </span>
       </button>
       {/* Selection is shown by the outline, the fill and this check mark. */}
       {selected && (
-        <span aria-hidden className="pointer-events-none absolute left-2 top-2 z-10 flex size-5 items-center justify-center rounded bg-accent text-surface">
+        <span aria-hidden className="pointer-events-none absolute left-3 top-3 z-10 flex size-6 items-center justify-center rounded-full bg-accent text-surface">
           <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m3.5 8.5 3 3 6-7" /></svg>
         </span>
       )}
@@ -78,7 +78,7 @@ export default function PageTile({ page, file, number, pageNumber, letter, layou
             <path d="m10.5 10.5 3 3" />
           </svg>
       </button>
-      <div className="mt-1.5 flex items-center justify-between gap-1.5 px-0.5 text-xs font-medium">
+      <div className="mt-2 flex items-center justify-between gap-1.5 px-0.5 text-sm font-medium">
         <span className="flex min-w-0 items-center gap-1.5">
           <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: file.colour }} />
           <span className="truncate">

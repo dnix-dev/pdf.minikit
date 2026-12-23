@@ -23,13 +23,14 @@ export function useReducedMotion() {
  *   the ledge the cat stands on, so give it `absolute inset-x-0 bottom-full`.
  * - `mode="wait"`: a small cat that only sits, for the loading box. Give it a size.
  *
+ * `intro={false}` skips the roaming cat's entrance jump, for a box that is not the home sheet.
  * `controlRef` is filled with the cat's controls: `run()` (the run button) and, for testing, `play(name)`.
  * `onTap` is called when the roaming cat is tapped or clicked (the page opens its action wheel round it; ask `controlRef.current.menu(true)` for where the cat is).
  * `onHover` is called when a mouse rests on the roaming cat for a moment: the page opens its action wheel then too.
  * `onAvailable(false)` is called when WebGL is missing. Nothing is drawn then, and the
  * page works without the cat. The cat stops when this is removed.
  */
-export default function Cat({ mode = "wait", paused = false, className = "", onAvailable, onTap, onHover, controlRef }) {
+export default function Cat({ mode = "wait", paused = false, intro = true, className = "", onAvailable, onTap, onHover, controlRef }) {
   const box = useRef(null);
   const cat = useRef(null);
   const report = useRef(onAvailable);
@@ -52,7 +53,7 @@ export default function Cat({ mode = "wait", paused = false, className = "", onA
   const scale = roam ? (small ? 0.9 : 1) : 0.46;
 
   useEffect(() => {
-    const made = createCat3D(box.current, { mode, scale, onTap: () => tap.current?.(), onHover: () => hover.current?.() });
+    const made = createCat3D(box.current, { mode, scale, intro, onTap: () => tap.current?.(), onHover: () => hover.current?.() });
     cat.current = made;
     if (controlRef) controlRef.current = made;
     report.current?.(!made.failed);
@@ -61,7 +62,7 @@ export default function Cat({ mode = "wait", paused = false, className = "", onA
       cat.current = null;
       if (controlRef) controlRef.current = null;
     };
-  }, [mode, scale, controlRef]);
+  }, [mode, scale, intro, controlRef]);
 
   useEffect(() => {
     cat.current?.pause(paused);

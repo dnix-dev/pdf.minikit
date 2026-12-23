@@ -33,7 +33,7 @@ const release = (canvas) => {
 };
 
 /** One image or PDF page where it sits on the output page. */
-function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, chosen, onChoose, movable, touchMoving, onPlace, onStamps, marks }) {
+function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, chosen, onChoose, movable, touchMoving, onPlace, onStamps, marks, selectedStamp, onSelectStamp }) {
   const holder = useRef(null);
   const [state, setState] = useState("loading");
   const { width, height } = box;
@@ -127,7 +127,7 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
     const natural = meta.page.getViewport({ scale: 1, rotation });
     viewport = meta.page.getViewport({ scale: width / natural.width, rotation });
   }
-  const outline = chosen ? "outline-2 outline-[#5b45b0]" : "outline-1 outline-dashed outline-[#8d879d]";
+  const outline = chosen ? "outline-2 outline-dashed outline-[#5b45b0]" : "outline-1 outline-dashed outline-[#8d879d]";
 
   return (
     <>
@@ -148,6 +148,8 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
             movable={movable}
             free={free}
             inset={inset}
+            selected={selectedStamp === stamp.id}
+            onSelect={onSelectStamp}
             onChange={(next) => onStamps(page.id, page.stamps.map((other) => (other.id === next.id ? next : other)))}
             onRemove={() => onStamps(page.id, page.stamps.filter((other) => other.id !== stamp.id))}
           />
@@ -170,6 +172,13 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
   );
 }
 
+const CORNERS = [
+  "-left-3 -top-3 border-l border-t",
+  "-right-3 -top-3 border-r border-t",
+  "-bottom-3 -left-3 border-b border-l",
+  "-bottom-3 -right-3 border-b border-r",
+];
+
 /** One output page of the scrolling preview. Its content is only drawn while near the visible area. */
 export default function PreviewSheet({ id, label, frame, items, fileOf, chosen, scroller, marks, ...rest }) {
   const element = useRef(null);
@@ -185,7 +194,11 @@ export default function PreviewSheet({ id, label, frame, items, fileOf, chosen, 
   }, [scroller]);
 
   return (
-    <div ref={element} data-page={id} role="group" aria-label={label} className="relative shrink-0 rounded-sm bg-white" style={frame}>
+    <div ref={element} data-page={id} role="group" aria-label={label} className="relative shrink-0 rounded-sm bg-white shadow-sheet" style={frame}>
+      {/* Crop marks round the corners, as on the home page's drop sheet. */}
+      {CORNERS.map((corner) => (
+        <span key={corner} aria-hidden="true" className={`pointer-events-none absolute size-5 border-control ${corner}`} />
+      ))}
       {items.map((item) => (
         <PreviewItem
           key={item.page.id}

@@ -11,12 +11,13 @@ const EDGE = 40;
  * ids of the `[data-tile]` elements it touches. With Ctrl, Cmd or Shift the box flips
  * what was already selected. A click on empty space clears. Mouse only, so that a finger
  * still scrolls. Returns the box in document coordinates, or null.
+ * `scroller` is a ref to the element the pages scroll in, when they do not scroll the window.
  */
-export default function useMarquee({ enabled, selected, onSelect }) {
+export default function useMarquee({ enabled, selected, onSelect, scroller }) {
   const [box, setBox] = useState(null);
   const latest = useRef({ selected, onSelect });
   useEffect(() => {
-    latest.current = { selected, onSelect };
+    latest.current = { selected, onSelect, scroller };
   });
 
   useEffect(() => {
@@ -33,6 +34,12 @@ export default function useMarquee({ enabled, selected, onSelect }) {
       document.activeElement?.blur?.();
 
       const from = { x: event.pageX, y: event.pageY };
+      // Where the pages inside the scroller were, so the box stays fixed to them as they scroll.
+      const inner = () => {
+        const area = latest.current.scroller?.current;
+        return area && area.scrollHeight > area.clientHeight ? area : null;
+      };
+      const startScroll = inner()?.scrollTop ?? 0;
       const limit = { x: root.scrollWidth, y: root.scrollHeight };
       const base = event.ctrlKey || event.metaKey || event.shiftKey ? latest.current.selected : null;
       let at = { x: event.clientX, y: event.clientY };
@@ -44,8 +51,15 @@ export default function useMarquee({ enabled, selected, onSelect }) {
         const y = Math.min(Math.max(at.y + window.scrollY, 0), limit.y);
         dragging ||= Math.hypot(x - from.x, y - from.y) > 4;
         if (!dragging) return;
-        const next = { left: Math.min(from.x, x), top: Math.min(from.y, y), width: Math.abs(x - from.x), height: Math.abs(y - from.y) };
-        setBox(next);
+        const fromY = from.y - ((inner()?.scrollTop ?? 0) - startScroll);
+        const next = { left: Math.min(from.x, x), top: Math.min(fromY, y), width: Math.abs(x - from.x), height: Math.abs(y - fromY) };
+        // Drawn only over the scroller, though the pages out of sight are still counted.
+        const area = inner();
+        if (area) {
+          const r = area.getBoundingClientRect();
+          const [top, bottom] = [Math.max(next.top, r.top + window.scrollY), Math.min(next.top + next.height, r.bottom + window.scrollY)];
+          setBox({ ...next, top, height: Math.max(0, bottom - top) });
+        } else setBox(next);
         const ids = new Set(base);
         for (const tile of document.querySelectorAll("[data-tile]")) {
           const r = tile.getBoundingClientRect();
@@ -61,9 +75,12 @@ export default function useMarquee({ enabled, selected, onSelect }) {
 
       // Holding the pointer at the top or bottom scrolls, so the box can reach further.
       function scroll() {
-        const by = at.y < EDGE ? at.y - EDGE : Math.max(at.y - (window.innerHeight - EDGE), 0);
+        const area = inner();
+        const r = area ? area.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+        const by = at.y < r.top + EDGE ? at.y - (r.top + EDGE) : Math.max(at.y - (r.bottom - EDGE), 0);
         if (dragging && by) {
-          window.scrollBy(0, by / 3);
+          if (area) area.scrollBy(0, by / 3);
+          else window.scrollBy(0, by / 3);
           update();
         }
         frame = requestAnimationFrame(scroll);

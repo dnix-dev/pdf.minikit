@@ -9,7 +9,7 @@ import { SheetPicture } from "./SheetCard";
 import Thumbnail from "./Thumbnail";
 
 // The strip is a column from this width up, and a row below it.
-const isColumn = () => window.matchMedia("(min-width: 640px)").matches;
+const isColumn = () => window.matchMedia("(min-width: 900px)").matches;
 const within = (value, low, high) => Math.min(Math.max(value, low), high);
 
 /** A dragged thumbnail only moves along the strip, and not past its ends. */
@@ -34,7 +34,7 @@ function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick
       ref={setNodeRef}
       data-thumb={id}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={`w-20 shrink-0 sm:w-full ${isDragging ? "relative z-10 opacity-70" : ""}`}
+      className={`w-20 shrink-0 scroll-my-3 scroll-mx-3 min-[900px]:w-full ${isDragging ? "relative z-10 opacity-70" : ""}`}
     >
       <button
         type="button"
@@ -59,7 +59,7 @@ function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick
           />
         )}
       </button>
-      <p className="text-center text-xs font-medium text-ink">{number}</p>
+      <p className={`mt-1 text-center text-sm ${current ? "font-semibold text-accent" : "font-medium text-muted"}`}>{number}</p>
     </li>
   );
 }
@@ -101,7 +101,7 @@ export default function PreviewStrip({ sheets, at, sortable, onPick, onMove, ...
           ref={list}
           data-strip
           aria-label="Page thumbnails"
-          className="flex shrink-0 gap-2 overflow-x-auto overflow-y-hidden p-1 sm:w-28 sm:flex-col sm:overflow-y-auto sm:overflow-x-hidden"
+          className="flex min-w-0 flex-1 gap-3 overflow-x-auto overflow-y-hidden p-1.5 min-[900px]:w-full min-[900px]:flex-col min-[900px]:overflow-y-auto min-[900px]:overflow-x-hidden min-[900px]:px-3 min-[900px]:py-2"
         >
           {sheets.map((sheet, index) => (
             <Item
