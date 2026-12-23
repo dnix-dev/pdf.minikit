@@ -32,6 +32,10 @@ async function respond(request) {
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;
-  if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
+  const { origin, pathname } = new URL(request.url);
+  if (request.method !== "GET" || origin !== self.location.origin) return;
+  // The worker covers the whole site, because its web workers are loaded from outside
+  // /pdf, but only /pdf is this app's page. Other pages on the site are left alone.
+  if (request.mode === "navigate" && pathname !== HOME && !pathname.startsWith(`${HOME}/`)) return;
   event.respondWith(respond(request));
 });
