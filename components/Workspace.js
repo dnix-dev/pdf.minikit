@@ -529,10 +529,10 @@ export default function Workspace() {
       {/* Always present, so that screen readers hear each file. */}
       <div role="status" className="pointer-events-none fixed inset-x-0 top-3 z-40 flex justify-center px-4">
         {loading > 0 && (
-          <p className="flex max-w-full items-center gap-2 rounded-lg border border-line bg-surface py-1 pl-2 pr-4 text-sm shadow-sheet">
+          <div className="flex max-w-full items-center gap-2 rounded-lg border border-line bg-surface py-1 pl-2 pr-4 text-sm shadow-sheet">
             <Cat mode="wait" className="h-10 w-16 shrink-0" />
             <span className="truncate">{reading}</span>
-          </p>
+          </div>
         )}
       </div>
       <header className={`flex h-14 items-center justify-between gap-3 lg:h-[72px] ${hasWork ? "" : "[@media(max-height:640px)]:h-11 [@media(max-height:640px)]:lg:h-11"}`}>
