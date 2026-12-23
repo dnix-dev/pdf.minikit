@@ -7,7 +7,7 @@ export default function Guides({ guides, hit, bounds }) {
         ? { left: at, top: bounds.top, height: bounds.height }
         : { top: at, left: bounds.left, width: bounds.width };
     const shape = axis === "x" ? "w-0 border-l" : "h-0 border-t";
-    const look = caught ? "border-rose-600 border-dashed" : "border-sky-500 border-dotted";
+    const look = caught ? "border-rose-600 border-dashed" : "border-[#5b45b0] border-dotted";
     return <span key={key} data-guide={caught ? "caught" : axis} className={`pointer-events-none absolute z-20 ${shape} ${look}`} style={style} />;
   };
 

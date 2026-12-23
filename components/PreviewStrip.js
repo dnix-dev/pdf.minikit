@@ -42,7 +42,7 @@ function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick
         {...(sortable ? listeners : {})}
         aria-current={current ? "page" : undefined}
         aria-label={`Page ${number}`}
-        className="block w-full select-none overflow-hidden rounded border border-stone-300 bg-white aria-[current]:border-stone-900 aria-[current]:ring-2 aria-[current]:ring-stone-900 dark:border-stone-700 dark:aria-[current]:border-stone-100 dark:aria-[current]:ring-stone-100"
+        className="block w-full select-none overflow-hidden rounded border border-[#dddbe4] bg-white aria-[current]:border-accent aria-[current]:ring-2 aria-[current]:ring-accent"
         onClick={onPick}
       >
         {shared ? (
@@ -59,7 +59,7 @@ function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick
           />
         )}
       </button>
-      <p className="text-center text-xs">{number}</p>
+      <p className="text-center text-xs font-medium text-white">{number}</p>
     </li>
   );
 }

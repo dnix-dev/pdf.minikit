@@ -10,8 +10,8 @@ export default function manifest() {
     start_url: `${base}/`,
     scope: `${base}/`,
     display: "standalone",
-    background_color: "#fafaf9",
-    theme_color: "#1c1917",
+    background_color: "#e8e6ee",
+    theme_color: "#211e2b",
     icons: [192, 512].map((size) => ({
       src: `${base}/icons/icon-${size}.png`,
       sizes: `${size}x${size}`,

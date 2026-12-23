@@ -51,7 +51,7 @@ export default function Stamp({ stamp, viewport, movable, free, inset, onChange,
       {hit && <Guides guides={guides} hit={hit} bounds={bounds} />}
       <div
         data-stamp={stamp.id}
-        className={`group absolute ${movable ? "cursor-move touch-none select-none outline-1 outline-dashed outline-stone-500" : ""}`}
+        className={`group absolute ${movable ? "cursor-move touch-none select-none outline-1 outline-dashed outline-[#8d879d]" : ""}`}
         style={{ left: shown.left, top: shown.top, width: shown.width, height: shown.height }}
         {...bind()}
       >
@@ -71,7 +71,7 @@ export default function Stamp({ stamp, viewport, movable, free, inset, onChange,
               type="button"
               aria-label={`Remove ${stamp.file.name}`}
               title="Remove image"
-              className="absolute -right-3 -top-3 z-10 flex size-6 items-center justify-center rounded-full border-2 border-white bg-stone-900 text-sm leading-none text-white"
+              className="absolute -right-3 -top-3 z-10 flex size-6 items-center justify-center rounded-full border-2 border-white bg-[#5b45b0] text-sm leading-none text-white"
               // Keeps a press here from starting a drag.
               onPointerDown={(event) => event.stopPropagation()}
               onClick={onRemove}

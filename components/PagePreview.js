@@ -20,8 +20,15 @@ const PLACES = [
 ];
 const keyOf = (page) => `${page.fileId}:${page.index}`;
 
+// The bottom bar, and the round and square buttons of the top bar.
 const tool =
-  "rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm hover:border-stone-500 disabled:opacity-40 aria-disabled:opacity-40 pointer-coarse:min-h-11 pointer-coarse:min-w-11 dark:border-stone-700 dark:bg-stone-900";
+  "inline-flex h-10 items-center justify-center whitespace-nowrap rounded-lg bg-tint px-3.5 text-[13px] font-semibold text-ink hover:ring-1 hover:ring-control disabled:opacity-40 aria-disabled:opacity-40 aria-pressed:ring-2 aria-pressed:ring-accent pointer-coarse:min-h-11 pointer-coarse:min-w-11";
+const small =
+  "inline-flex size-9 items-center justify-center rounded-lg border border-control text-sm font-semibold hover:bg-tint aria-disabled:opacity-40 pointer-coarse:size-11";
+const round =
+  "absolute top-1/2 z-10 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-surface text-xl text-ink shadow-sheet aria-disabled:opacity-40 lg:size-[52px] pointer-coarse:size-11";
+const field =
+  "h-9 rounded-lg border border-control bg-surface px-2.5 text-base text-ink placeholder:text-muted lg:text-sm pointer-coarse:h-11";
 
 /** The size of a page before the user's rotation, plus its pdf.js page. */
 async function measurePage(file, page) {
@@ -380,8 +387,8 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   }
 
   // aria-disabled keeps focus on a button that reaches its limit, so the keys still work.
-  const button = (label, content, enabled, onClick) => (
-    <button type="button" className={tool} aria-label={label} title={label} aria-disabled={!enabled} onClick={onClick}>
+  const button = (label, content, enabled, onClick, className = tool) => (
+    <button type="button" className={className} aria-label={label} title={label} aria-disabled={!enabled} onClick={onClick}>
       {content}
     </button>
   );
@@ -394,145 +401,22 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
       onKeyDown={onKeyDown}
       // Only the backdrop reports the dialog itself as the target.
       onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}
-      className="m-auto h-[92dvh] w-[min(64rem,94vw)] max-w-none rounded-lg bg-stone-50 text-stone-900 backdrop:bg-black/70 compact:h-dvh compact:max-h-none compact:w-screen compact:rounded-none dark:bg-stone-900 dark:text-stone-100"
+      className="m-0 h-dvh max-h-none w-screen max-w-none bg-[#4d495a] p-0 text-ink backdrop:bg-black/70 dark:bg-[#0c0b10]"
     >
-      <div className="relative flex h-full flex-col gap-3 p-4 compact:gap-2 compact:p-2">
-        <div className="flex items-center justify-between gap-3">
-          <p className="min-w-0 truncate text-sm font-medium">
-            {title}
-            {note && <span className="font-normal text-stone-600 dark:text-stone-400"> · {note}</span>}
+      <div className="relative flex h-full flex-col gap-3 p-3 compact:gap-2 compact:p-2 lg:p-5">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-2 rounded-lg bg-surface px-3.5 py-2.5 shadow-sheet">
+          <p className="min-w-0 truncate" title={title}>
+            <span className="font-display text-lg font-bold">Preview</span>
+            {note && <span className="text-[13px] font-semibold text-muted"> {note}</span>}
           </p>
-          <button type="button" className={tool} onClick={() => dialog.current.close()}>
-            Done
-          </button>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
-          <div className="flex items-center gap-2">
-            {button("Previous page", "‹", at > 0, () => goTo(at - 1))}
-            <input
-              type="text"
-              inputMode="numeric"
-              aria-label="Go to page"
-              className="w-14 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-center text-base lg:text-sm dark:border-stone-700 dark:bg-stone-900"
-              value={typed ?? at + 1}
-              onFocus={(event) => event.target.select()}
-              onChange={(event) => setTyped(event.target.value)}
-              onBlur={jump}
-              onKeyDown={(event) => event.key === "Enter" && jump()}
-            />
-            <span className="text-sm">of {sheets.length}</span>
-            {button("Next page", "›", at < sheets.length - 1, () => goTo(at + 1))}
-          </div>
-          <div className="flex items-center gap-2">
-            {button("Zoom out", "−", zoom > ZOOMS[0], zoomOut)}
-            {button("Fit page", `${Math.round(zoom * 100)}%`, true, () => changeZoom(1))}
-            {button("Zoom in", "+", zoom < ZOOMS.at(-1), zoomIn)}
-          </div>
-          <button type="button" className={`${tool} hidden compact:block`} aria-expanded={tools} onClick={() => setTools(!tools)}>
-            Tools
-          </button>
-          <div
-            className={`contents ${
-              tools ? "compact:flex compact:max-h-[35dvh] compact:w-full compact:flex-wrap compact:justify-center compact:gap-2 compact:overflow-y-auto" : "compact:hidden"
-            }`}
-          >
-            {onMoveTo && sheets.length > 1 && (
-              <MoveTo total={sheets.length} disabled={disabled} className={tool} onMove={send} />
-            )}
-            <div className="flex gap-2">
-              {button("Undo", "Undo", canUndo, takeBack)}
-              {button("Redo", "Redo", canRedo, bringBack)}
-            </div>
-            {pages.some((page) => fileOf(page).kind === "image") && (
-              <div className="flex flex-wrap justify-center gap-2">
-                <button
-                  type="button"
-                  className={`${tool} hidden aria-pressed:border-stone-900 aria-pressed:font-medium pointer-coarse:block dark:aria-pressed:border-stone-100`}
-                  aria-pressed={moving}
-                  disabled={fileOf(current).kind !== "image"}
-                  onClick={() => setMoving(!moving)}
-                >
-                  Move image
-                </button>
-                {PLACES.map(([setting, dragged, choices]) => {
-                  const { place } = current;
-                  const image = fileOf(current).kind === "image";
-                  const chosen = place?.[setting] ?? (place?.[dragged] === undefined ? layout[setting] : null);
-                  return (
-                    <div key={setting} className="flex gap-1">
-                      {Object.entries(choices).map(([value, text]) => (
-                        <button
-                          key={value}
-                          type="button"
-                          className={`${tool} aria-pressed:border-stone-900 aria-pressed:font-medium dark:aria-pressed:border-stone-100`}
-                          aria-pressed={image && chosen === value}
-                          disabled={disabled || !image}
-                          // Only this axis changes; a resize and the other axis are kept.
-                          onClick={() => place(currentId, { ...place, [setting]: value, [dragged]: undefined })}
-                        >
-                          {text}
-                        </button>
-                      ))}
-                    </div>
-                  );
-                })}
-                <button type="button" className={tool} disabled={disabled || !current.place} onClick={() => place(currentId)}>
-                  Reset position
-                </button>
-              </div>
-            )}
-            <div className="flex gap-2">
-              <button
-                type="button"
-                className={tool}
-                disabled={disabled || !ready || fileOf(current).kind !== "pdf"}
-                title="Add an image on top of this PDF page"
-                onClick={() => addInput.current.click()}
-              >
-                Add image
-              </button>
-              <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
-                <input
-                  type="checkbox"
-                  className="size-4"
-                  checked={locked}
-                  onChange={(event) => setLocked(event.target.checked)}
-                />
-                Keep proportions
-              </label>
-              <input
-                ref={addInput}
-                type="file"
-                hidden
-                data-testid="stamp-input"
-                accept={IMAGE_ACCEPT}
-                onChange={(event) => {
-                  if (event.target.files[0]) addImage(event.target.files[0]);
-                  event.target.value = "";
-                }}
-              />
-            </div>
-            <div className="flex gap-2">
-              <button type="button" className={tool} disabled={disabled} onClick={() => rotate(currentId, -90)}>
-                Rotate left
-              </button>
-              <button type="button" className={tool} disabled={disabled} onClick={() => rotate(currentId, 90)}>
-                Rotate right
-              </button>
-            </div>
-            <ShapeSelect
-              value={sheets[at][0].orientation ?? ""}
-              disabled={disabled}
-              onChange={(orientation) => shape(currentId, orientation)}
-            />
-            <div className="flex items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div className="flex items-center gap-1.5">
               <input
                 ref={findInput}
                 type="search"
                 aria-label="Find in pages"
                 placeholder="Find"
-                className="w-40 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-base lg:text-sm dark:border-stone-700 dark:bg-stone-900"
+                className={`${field} w-32 lg:w-44`}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={(event) => {
@@ -545,15 +429,33 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
               <span
                 role="status"
                 title={noMatches ? "Images and scanned pages have no searchable text." : undefined}
-                className="min-w-14 text-center text-sm whitespace-nowrap text-stone-600 dark:text-stone-400"
+                className="min-w-14 whitespace-nowrap text-center text-[13px] font-semibold"
               >
                 {!query || !ready ? "" : searching ? "…" : noMatches ? "0 found" : `${active + 1} / ${matches.length}`}
               </span>
-              {button("Previous match", "↑", matches.length > 0, () => step(-1))}
-              {button("Next match", "↓", matches.length > 0, () => step(1))}
+              {button("Previous match", "↑", matches.length > 0, () => step(-1), small)}
+              {button("Next match", "↓", matches.length > 0, () => step(1), small)}
+            </div>
+            <div className="flex items-center gap-1.5">
+              {button("Zoom out", "−", zoom > ZOOMS[0], zoomOut, small)}
+              <span className="min-w-11 text-center text-[13px] font-semibold">{Math.round(zoom * 100)}%</span>
+              {button("Zoom in", "+", zoom < ZOOMS.at(-1), zoomIn, small)}
+              <button type="button" className={`${small} px-2.5`} aria-label="Fit page" title="Fit page" onClick={() => changeZoom(1)}>
+                Fit
+              </button>
+              <button
+                type="button"
+                className="ml-2 inline-flex size-9 items-center justify-center rounded-lg bg-tint text-lg hover:ring-1 hover:ring-control pointer-coarse:size-11"
+                aria-label="Close preview"
+                title="Close"
+                onClick={() => dialog.current.close()}
+              >
+                ×
+              </button>
             </div>
           </div>
         </div>
+
         {addError && (
           <p role="alert" className="text-center text-sm text-red-700 dark:text-red-400">
             {addError}
@@ -573,52 +475,178 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
               onMove={move}
             />
           )}
-          <div
-            ref={scroller}
-            tabIndex={0}
-            aria-label="Pages"
-            onScroll={onScroll}
-            className="relative min-h-0 flex-1 overflow-auto overscroll-contain rounded bg-stone-200 [scrollbar-gutter:stable] dark:bg-stone-950"
-          >
-            {ready ? (
-              <div className="flex w-max min-w-full flex-col items-center gap-4 py-2">
-                {sheets.map((sheet, index) => (
-                  <PreviewSheet
-                    key={sheet[0].id}
-                    id={sheet[0].id}
-                    label={
-                      sheet.length > 1
-                        ? `Page ${index + 1}, ${sheet.length} images`
-                        : `Page ${shared ? index + 1 : number(sheet[0].id)}, from ${fileOf(sheet[0]).name}`
-                    }
-                    {...sizeOf(sheet)}
-                    fileOf={fileOf}
-                    chosen={sheet.length > 1 ? currentId : null}
-                    onChoose={(id) => id !== currentId && onCurrent(id)}
-                    movable={!disabled}
-                    touchMoving={moving}
-                    free={!locked}
-                    onPlace={place}
-                    onStamps={stamp}
-                    scroller={scroller}
-                    marks={matches
-                      .map((match, i) => ({ ...match, active: i === active }))
-                      .filter((match) => match.pageId === sheet[0].id)}
-                  />
-                ))}
-              </div>
-            ) : (
-              <p role="status" className="p-4 text-center text-sm">
-                Loading…
-              </p>
-            )}
+          <div className="relative flex min-h-0 flex-1">
+            <div
+              ref={scroller}
+              tabIndex={0}
+              aria-label="Pages"
+              onScroll={onScroll}
+              className="relative min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain rounded [scrollbar-gutter:stable]"
+            >
+              {ready ? (
+                <div className="flex w-max min-w-full flex-col items-center gap-4 py-2">
+                  {sheets.map((sheet, index) => (
+                    <PreviewSheet
+                      key={sheet[0].id}
+                      id={sheet[0].id}
+                      label={
+                        sheet.length > 1
+                          ? `Page ${index + 1}, ${sheet.length} images`
+                          : `Page ${shared ? index + 1 : number(sheet[0].id)}, from ${fileOf(sheet[0]).name}`
+                      }
+                      {...sizeOf(sheet)}
+                      fileOf={fileOf}
+                      chosen={sheet.length > 1 ? currentId : null}
+                      onChoose={(id) => id !== currentId && onCurrent(id)}
+                      movable={!disabled}
+                      touchMoving={moving}
+                      free={!locked}
+                      onPlace={place}
+                      onStamps={stamp}
+                      scroller={scroller}
+                      marks={matches
+                        .map((match, i) => ({ ...match, active: i === active }))
+                        .filter((match) => match.pageId === sheet[0].id)}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <p role="status" className="p-4 text-center text-sm">
+                  Loading…
+                </p>
+              )}
+            </div>
+            {at > 0 &&
+              button("Previous page", "‹", true, () => goTo(at - 1), `${round} left-1 lg:left-6`)}
+            {at < sheets.length - 1 &&
+              button("Next page", "›", true, () => goTo(at + 1), `${round} right-4 lg:right-8`)}
           </div>
+        </div>
+
+        <div className="mx-auto flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-lg bg-surface p-2 shadow-sheet">
+          <div className="hidden compact:block">
+            <button type="button" className={tool} aria-expanded={tools} onClick={() => setTools(!tools)}>
+              Tools
+            </button>
+          </div>
+          <div
+            className={`contents ${
+              tools ? "compact:flex compact:max-h-[35dvh] compact:w-full compact:flex-wrap compact:justify-center compact:gap-2 compact:overflow-y-auto" : "compact:hidden"
+            }`}
+          >
+            {onMoveTo && sheets.length > 1 && (
+              <MoveTo total={sheets.length} disabled={disabled} className={tool} onMove={send} />
+            )}
+            <div className="flex gap-1.5">
+              {button("Undo", "Undo", canUndo, takeBack)}
+              {button("Redo", "Redo", canRedo, bringBack)}
+            </div>
+            {pages.some((page) => fileOf(page).kind === "image") && (
+              <div className="flex flex-wrap justify-center gap-1.5">
+                <div className="hidden pointer-coarse:block">
+                  <button
+                    type="button"
+                    className={tool}
+                    aria-pressed={moving}
+                    disabled={fileOf(current).kind !== "image"}
+                    onClick={() => setMoving(!moving)}
+                  >
+                    Move image
+                  </button>
+                </div>
+                {PLACES.map(([setting, dragged, choices]) => {
+                  const { place } = current;
+                  const image = fileOf(current).kind === "image";
+                  const chosen = place?.[setting] ?? (place?.[dragged] === undefined ? layout[setting] : null);
+                  return (
+                    <div key={setting} className="flex gap-1">
+                      {Object.entries(choices).map(([value, text]) => (
+                        <button
+                          key={value}
+                          type="button"
+                          className={tool}
+                          aria-pressed={image && chosen === value}
+                          disabled={disabled || !image}
+                          // Only this axis changes; a resize and the other axis are kept.
+                          onClick={() => place(currentId, { ...place, [setting]: value, [dragged]: undefined })}
+                        >
+                          {text}
+                        </button>
+                      ))}
+                    </div>
+                  );
+                })}
+                <button type="button" className={tool} disabled={disabled || !current.place} onClick={() => place(currentId)}>
+                  Reset position
+                </button>
+              </div>
+            )}
+            <div className="flex gap-1.5">
+              <button
+                type="button"
+                className={tool}
+                disabled={disabled || !ready || fileOf(current).kind !== "pdf"}
+                title="Add an image on top of this PDF page"
+                onClick={() => addInput.current.click()}
+              >
+                Add image
+              </button>
+              <label className="flex items-center gap-2 text-[13px] font-semibold pointer-coarse:min-h-11">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-[#5b45b0]"
+                  checked={locked}
+                  onChange={(event) => setLocked(event.target.checked)}
+                />
+                Keep proportions
+              </label>
+              <input
+                ref={addInput}
+                type="file"
+                hidden
+                data-testid="stamp-input"
+                accept={IMAGE_ACCEPT}
+                onChange={(event) => {
+                  if (event.target.files[0]) addImage(event.target.files[0]);
+                  event.target.value = "";
+                }}
+              />
+            </div>
+            <div className="flex gap-1.5">
+              <button type="button" className={tool} aria-label="Rotate left" title="Rotate left" disabled={disabled} onClick={() => rotate(currentId, -90)}>
+                ↺
+              </button>
+              <button type="button" className={tool} aria-label="Rotate right" title="Rotate right" disabled={disabled} onClick={() => rotate(currentId, 90)}>
+                ↻
+              </button>
+            </div>
+            <ShapeSelect
+              value={sheets[at][0].orientation ?? ""}
+              disabled={disabled}
+              onChange={(orientation) => shape(currentId, orientation)}
+            />
+          </div>
+          <label className="ml-1.5 flex items-center gap-1.5 whitespace-nowrap text-[13px] font-semibold">
+            Go to page
+            <input
+              type="text"
+              inputMode="numeric"
+              aria-label="Go to page"
+              className={`${field} w-14 text-center`}
+              value={typed ?? at + 1}
+              onFocus={(event) => event.target.select()}
+              onChange={(event) => setTyped(event.target.value)}
+              onBlur={jump}
+              onKeyDown={(event) => event.key === "Enter" && jump()}
+            />
+            of {sheets.length}
+          </label>
         </div>
 
         {/* Always present, so that screen readers hear each new message. */}
         <div role="status" className="pointer-events-none absolute inset-x-0 bottom-7 flex justify-center">
           {notice && (
-            <p className="pointer-events-auto flex items-center gap-3 rounded-lg bg-stone-900 px-4 py-2 text-sm text-white shadow-lg dark:bg-stone-100 dark:text-stone-900">
+            <p className="pointer-events-auto flex items-center gap-3 rounded-lg bg-ink px-4 py-2 text-sm text-surface shadow-sheet">
               {notice.text}
               {canUndo && notice.text !== "Change undone" && (
                 <button type="button" className="font-medium underline pointer-coarse:min-h-11" onClick={takeBack}>

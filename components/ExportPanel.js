@@ -4,11 +4,11 @@ import { useRef, useState } from "react";
 import { fillName, savedName, saveName, SNIPPETS, splitBaseName } from "@/lib/names";
 import { parseRanges } from "@/lib/ranges";
 
-const button =
-  "rounded-lg px-3 py-2 text-sm font-medium disabled:opacity-40 pointer-coarse:min-h-11";
-const primary = `${button} bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900`;
-const secondary = `${button} border border-stone-300 bg-white hover:border-stone-500 dark:border-stone-700 dark:bg-stone-900`;
-const field = "mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-base lg:text-sm dark:border-stone-700 dark:bg-stone-900";
+const button = "rounded-lg px-3 py-2 text-sm font-medium disabled:opacity-40 pointer-coarse:min-h-11";
+const primary = `${button} bg-ink text-surface`;
+const secondary = `${button} border border-control bg-surface text-ink hover:bg-tint`;
+const field =
+  "mt-1 w-full rounded-lg border border-control bg-surface px-3 py-2 text-base text-ink placeholder:text-muted lg:text-sm";
 
 /** The place in a text box nearest to the pointer, counted in characters. */
 function caretAt(field, clientX) {
@@ -29,7 +29,6 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
     setTypedName(next);
     saveName(next);
   };
-  const [mode, setMode] = useState("every");
   const [ranges, setRanges] = useState("");
   const [error, setError] = useState("");
   const input = useRef(null);
@@ -56,7 +55,8 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
     });
   }
 
-  function split() {
+  /** "every" makes one file per finished page; "ranges" follows the ranges typed in. */
+  function split(mode) {
     let groups;
     try {
       groups =
@@ -102,8 +102,8 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
 
   return (
     <>
-      <section className="space-y-2">
-        <h2 className="font-medium">Export</h2>
+      <section className="space-y-3 p-4">
+        <h2 className="font-semibold">Export</h2>
         {/* The outer box keeps the spacing, so that the inner one can reach past it. */}
         <div>
           <div
@@ -118,7 +118,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
               <input
                 id="export-name"
                 ref={input}
-                className={`${field} pr-11 ${dragging ? "border-dashed border-sky-600 ring-2 ring-sky-500/50 dark:border-sky-500" : ""}`}
+                className={`${field} pr-11 ${dragging ? "border-dashed border-accent ring-2 ring-accent/40" : ""}`}
                 value={name}
                 placeholder="merged"
                 spellCheck={false}
@@ -128,7 +128,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
                 <button
                   type="button"
                   // Out of the way of a drop on the right end of the box.
-                  className={`${dragging ? "invisible" : ""} absolute bottom-0 right-0 top-1 flex w-11 items-center justify-center text-lg text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100`}
+                  className={`${dragging ? "invisible" : ""} absolute bottom-0 right-0 top-1 flex w-11 items-center justify-center text-lg text-muted hover:text-ink`}
                   aria-label="Clear file name"
                   title="Clear"
                   onClick={() => {
@@ -142,12 +142,12 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Add to the file name">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Add to the file name">
           {Object.entries(SNIPPETS).map(([snippet, label]) => (
             <button
               key={snippet}
               type="button"
-              className="cursor-grab rounded-md border border-stone-300 bg-white px-2 py-1 text-xs hover:border-stone-500 pointer-coarse:min-h-11 dark:border-stone-700 dark:bg-stone-900"
+              className="cursor-grab rounded-lg border border-control px-2 py-1 text-xs font-medium hover:bg-tint pointer-coarse:min-h-11"
               title={`Click or drag to add ${snippet}`}
               // Dropping it on the text box puts it where the pointer is.
               draggable
@@ -164,79 +164,82 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
           ))}
         </div>
         {first && (
-          <p className="text-sm text-stone-600 dark:text-stone-400">
+          <p className="text-sm text-muted">
             Saves as <span className="break-all">{filled()}</span>. The pattern is remembered on this device.
           </p>
         )}
+        <div className="space-y-2">
+          <button
+            type="button"
+            className={`${primary} w-full`}
+            disabled={disabled}
+            onClick={() => onExport([{ name: filled(), pages }])}
+          >
+            Export as one PDF
+          </button>
+          <button
+            type="button"
+            className={`${secondary} w-full`}
+            disabled={busy || chosen.length === 0}
+            onClick={() =>
+              onExport([{ name: `${splitBaseName(chosen, files, filled())}-selected.pdf`, pages: chosen }])
+            }
+          >
+            Export selected as one PDF ({chosen.length})
+          </button>
+          {chosen.length > 0 && (
+            <button type="button" className={`${secondary} w-full`} disabled={busy} onClick={onPreview}>
+              Preview selected ({chosen.length})
+            </button>
+          )}
+          <p role="status" className="text-sm text-muted empty:hidden">
+            {progress}
+          </p>
+          {failure && (
+            <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-2 text-sm text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
+              {failure}
+            </p>
+          )}
+        </div>
       </section>
 
-      <section className="space-y-2">
-        <h2 className="font-medium">Split into files</h2>
-        <label className="block text-sm">
-          Split by
-          <select className={field} value={mode} onChange={(event) => setMode(event.target.value)}>
-            <option value="every">Every page</option>
-            <option value="ranges">Page ranges</option>
-          </select>
-        </label>
-        {mode === "ranges" && (
-          <label className="block text-sm">
-            Ranges, one file each
-            <input
-              className={field}
-              placeholder="1-3, 4-7"
-              value={ranges}
-              onChange={(event) => {
-                setRanges(event.target.value);
-                setError("");
-              }}
-            />
-          </label>
-        )}
+      <section className="space-y-2 p-4">
+        <h2 className="text-sm font-medium">Split into a ZIP by page range</h2>
+        <form
+          className="flex gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            split("ranges");
+          }}
+        >
+          <input
+            aria-label="Page ranges, one file each"
+            className={`${field} !mt-0 min-w-0 flex-1`}
+            placeholder="1-3, 4-7"
+            value={ranges}
+            onChange={(event) => {
+              setRanges(event.target.value);
+              setError("");
+            }}
+          />
+          <button type="submit" className={secondary} disabled={disabled}>
+            Split
+          </button>
+        </form>
         {error && (
           <p role="alert" className="text-sm text-red-700 dark:text-red-400">
             {error}
           </p>
         )}
-        <button type="button" className={`${secondary} w-full`} disabled={disabled} onClick={split}>
-          Split
+        <button
+          type="button"
+          className="rounded-lg text-xs font-semibold text-accent hover:underline disabled:opacity-40 pointer-coarse:min-h-11"
+          disabled={disabled}
+          onClick={() => split("every")}
+        >
+          Split every page
         </button>
       </section>
-
-      {/* Pinned to the bottom of the panel, so that exporting never needs scrolling. */}
-      <div className="sticky bottom-0 z-10 space-y-2 border-t border-stone-200 bg-stone-50 pt-3 max-lg:pb-4 max-lg:dark:bg-stone-900 dark:border-stone-800 dark:bg-stone-950 [@media(max-height:500px)]:static">
-        {chosen.length > 0 && (
-          <button type="button" className={`${secondary} w-full`} disabled={busy} onClick={onPreview}>
-            Preview selected ({chosen.length})
-          </button>
-        )}
-        <button
-          type="button"
-          className={`${primary} w-full`}
-          disabled={disabled}
-          onClick={() => onExport([{ name: filled(), pages }])}
-        >
-          Export as one PDF
-        </button>
-        <button
-          type="button"
-          className={`${secondary} w-full`}
-          disabled={busy || chosen.length === 0}
-          onClick={() =>
-            onExport([{ name: `${splitBaseName(chosen, files, filled())}-selected.pdf`, pages: chosen }])
-          }
-        >
-          Export selected as one PDF ({chosen.length})
-        </button>
-        <p role="status" className="text-sm text-stone-600 empty:hidden dark:text-stone-400">
-          {progress}
-        </p>
-        {failure && (
-          <p role="alert" className="text-sm text-red-700 dark:text-red-400">
-            {failure}
-          </p>
-        )}
-      </div>
     </>
   );
 }

@@ -4,7 +4,7 @@ export default function PerPageSelect({ label, value, disabled, onChange, classN
     <select
       aria-label={label}
       title={label}
-      className={`rounded-lg border border-stone-300 bg-white px-1 py-1 text-base disabled:opacity-40 pointer-coarse:min-h-11 lg:text-xs dark:border-stone-700 dark:bg-stone-900 ${className}`}
+      className={`rounded-lg border border-control bg-surface px-1 py-1 text-base text-ink disabled:opacity-40 pointer-coarse:min-h-11 lg:text-xs ${className}`}
       value={value}
       disabled={disabled}
       onChange={(event) => onChange(event.target.value || undefined)}

@@ -1,0 +1,5 @@
+@keyframes mk-tail{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-16deg)}}
+@keyframes mk-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}
+.mk-tail{transform-origin:138px 168px;animation:mk-tail 2.4s ease-in-out infinite}
+.mk-head{animation:mk-bob 2.4s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.mk-tail,.mk-head{animation:none}}

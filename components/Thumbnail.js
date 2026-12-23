@@ -73,7 +73,7 @@ export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like
         alt={alt}
         draggable={false}
         onLoad={measure}
-        className="max-h-full max-w-full shadow-sm"
+        className="max-h-full max-w-full"
         style={{ transform: `rotate(${rotation}deg)` }}
       />
     );
@@ -83,7 +83,7 @@ export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like
     const { box } = sheet;
     content = (
       <div
-        className={`relative shadow-sm ring-1 ring-stone-300 ${width > height ? "w-full" : "h-full"}`}
+        className={`relative ring-1 ring-stone-300 ${width > height ? "w-full" : "h-full"}`}
         style={{ aspectRatio: `${width} / ${height}` }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}

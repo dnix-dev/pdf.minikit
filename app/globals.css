@@ -5,10 +5,65 @@
 
 :root {
   color-scheme: light;
+  --page: #e8e6ee;
+  --surface: #ffffff;
+  --ink: #211e2b;
+  --muted: #565163;
+  --line: #d3d0dc;
+  --control: #8d879d;
+  --accent: #5b45b0;
+  --tint: #efecfa;
+  --sheet-shadow: 0 1px 2px rgba(33, 30, 43, 0.12), 0 16px 40px rgba(33, 30, 43, 0.08);
 }
 
 :root.dark {
   color-scheme: dark;
+  --page: #15141a;
+  --surface: #1f1d27;
+  --ink: #f1f0f5;
+  --muted: #b4b0c2;
+  --line: #3a3746;
+  --control: #77718a;
+  --accent: #b4a2f5;
+  --tint: #2a2542;
+  --sheet-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 16px 40px rgba(0, 0, 0, 0.35);
+}
+
+/* Tokens as Tailwind colours: bg-page, bg-surface, text-ink, text-muted, border-line,
+   border-control, text-accent, bg-tint. They follow the theme class on <html>. */
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-control: var(--control);
+  --color-accent: var(--accent);
+  --color-tint: var(--tint);
+  --shadow-sheet: var(--sheet-shadow);
+  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+  /* Corners are 4px everywhere. */
+  --radius-sm: 4px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+  --radius-2xl: 4px;
+}
+
+/* the cat's canvas is wider than the cat and can reach past the edge of the page when it looks over the end of the ledge; it never makes the page scroll sideways */
+html {
+  overflow-x: clip;
+}
+
+body {
+  background: var(--page);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* Phones, landscape phones and heavily zoomed windows. */

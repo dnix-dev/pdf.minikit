@@ -1,6 +1,27 @@
+import localFont from "next/font/local";
 import { CSP } from "@/lib/csp";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
+
+// Bundled with the app, so nothing is requested from another site.
+const plex = localFont({
+  variable: "--font-plex",
+  display: "swap",
+  src: [
+    { path: "./fonts/ibm-plex-sans-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/ibm-plex-sans-latin-500-normal.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/ibm-plex-sans-latin-600-normal.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/ibm-plex-sans-latin-700-normal.woff2", weight: "700", style: "normal" },
+  ],
+});
+const bricolage = localFont({
+  variable: "--font-bricolage",
+  display: "swap",
+  src: [
+    { path: "./fonts/bricolage-grotesque-latin-600-normal.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/bricolage-grotesque-latin-700-normal.woff2", weight: "700", style: "normal" },
+  ],
+});
 
 export const metadata = {
   title: "PDF minikit",
@@ -9,15 +30,15 @@ export const metadata = {
 
 export const viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fafaf9" },
-    { media: "(prefers-color-scheme: dark)", color: "#0c0a09" },
+    { media: "(prefers-color-scheme: light)", color: "#e8e6ee" },
+    { media: "(prefers-color-scheme: dark)", color: "#15141a" },
   ],
 };
 
 export default function RootLayout({ children }) {
   return (
     // The theme script sets a class on <html> before React loads.
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning className={`${plex.variable} ${bricolage.variable}`}>
       <head>
         {/* Development needs eval and a websocket, so the policy is for builds only. */}
         {process.env.NODE_ENV === "production" && (
@@ -25,7 +46,7 @@ export default function RootLayout({ children }) {
         )}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body className="min-h-screen bg-stone-50 text-stone-900 antialiased dark:bg-stone-950 dark:text-stone-100">
+      <body className="min-h-screen bg-page font-sans text-ink antialiased">
         {children}
       </body>
     </html>

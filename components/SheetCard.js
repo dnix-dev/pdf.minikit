@@ -52,7 +52,7 @@ export function SheetPicture({ sheet, fileOf, options, likes }) {
   return (
     <div className="flex aspect-square items-center justify-center bg-white p-1">
       <div
-        className={`relative overflow-hidden shadow-sm ring-1 ring-stone-300 ${paper[0] > paper[1] ? "w-full" : "h-full"}`}
+        className={`relative overflow-hidden ring-1 ring-[#dddbe4] ${paper[0] > paper[1] ? "w-full" : "h-full"}`}
         style={{ aspectRatio: `${paper[0]} / ${paper[1]}` }}
       >
         {sheet.map((page, slot) => (
@@ -84,16 +84,14 @@ export default function SheetCard({ sheet, number, fileOf, options, likes, selec
       }}
       {...drag.listeners}
       data-tile={ids.join(" ")}
-      style={{ transform: CSS.Translate.toString(drag.transform), borderLeftColor: fileOf(sheet[0]).colour }}
-      className={`group relative select-none rounded border border-l-4 bg-white dark:bg-stone-900 ${
-        chosen
-          ? "border-stone-900 ring-2 ring-stone-900 dark:border-stone-100 dark:ring-stone-100"
-          : "border-stone-200 dark:border-stone-700"
-      } ${drag.isDragging ? "z-10 opacity-70 shadow-lg" : ""} ${target ? "outline-2 outline-offset-2 outline-stone-900 dark:outline-stone-100" : ""}`}
+      style={{ transform: CSS.Translate.toString(drag.transform) }}
+      className={`group relative select-none rounded-lg border p-1.5 pb-2 ${
+        chosen ? "border-accent bg-tint ring-2 ring-accent" : "border-line bg-surface"
+      } ${drag.isDragging ? "z-10 opacity-70 shadow-sheet" : ""} ${target ? "outline-2 outline-offset-2 outline-accent" : ""}`}
     >
       <button
         type="button"
-        className="absolute -left-4 top-1/3 z-10 size-6 rounded-full border border-stone-300 bg-white text-sm leading-none hover:border-stone-900 dark:border-stone-600 dark:bg-stone-800 disabled:hidden"
+        className="absolute -left-4 top-1/3 z-10 size-6 rounded-full border border-control bg-surface text-sm leading-none opacity-0 hover:border-accent hover:text-accent focus-visible:opacity-100 group-hover:opacity-100 disabled:hidden pointer-coarse:size-8 pointer-coarse:opacity-100"
         disabled={disabled}
         aria-label={`Insert files before ${what}`}
         title="Insert files here"
@@ -117,12 +115,20 @@ export default function SheetCard({ sheet, number, fileOf, options, likes, selec
           })
         }
       >
+        <span className="block overflow-hidden rounded border border-[#dddbe4] bg-white">
         <SheetPicture sheet={sheet} fileOf={fileOf} options={options} likes={likes} />
+        </span>
       </button>
+      {/* Selection is shown by the outline, the fill and this check mark. */}
+      {chosen && (
+        <span aria-hidden className="pointer-events-none absolute left-2 top-2 z-10 flex size-5 items-center justify-center rounded bg-accent text-surface">
+          <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m3.5 8.5 3 3 6-7" /></svg>
+        </span>
+      )}
       {/* Shown on hover and focus, and always on touch screens. */}
       <button
         type="button"
-        className="absolute right-1 top-1 z-10 flex size-7 items-center justify-center rounded-md border border-stone-300 bg-white text-stone-900 opacity-0 shadow focus-visible:opacity-100 group-hover:opacity-100 disabled:hidden pointer-coarse:size-11 pointer-coarse:opacity-100 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
+        className="absolute right-2 top-2 z-10 flex size-7 items-center justify-center rounded-lg border border-control bg-surface text-ink opacity-0 focus-visible:opacity-100 group-hover:opacity-100 disabled:hidden pointer-coarse:size-11 pointer-coarse:opacity-100"
         disabled={disabled}
         aria-label={`Preview ${what}`}
         title="Preview"
@@ -138,7 +144,7 @@ export default function SheetCard({ sheet, number, fileOf, options, likes, selec
       {chosen && (
         <button
           type="button"
-          className="absolute bottom-8 right-1 z-10 flex size-7 items-center justify-center rounded-md bg-stone-900 text-white shadow pointer-coarse:size-11 dark:bg-stone-100 dark:text-stone-900"
+          className="absolute bottom-9 right-2 z-10 flex size-7 items-center justify-center rounded-lg bg-ink text-surface pointer-coarse:size-11"
           aria-label={`Show the images on ${what}`}
           title="Show the images on this page"
           onMouseDown={(event) => event.stopPropagation()}
@@ -150,15 +156,18 @@ export default function SheetCard({ sheet, number, fileOf, options, likes, selec
           </svg>
         </button>
       )}
-      <div className="flex items-center justify-between border-t border-stone-200 px-2 text-xs dark:border-stone-700">
-        <span className="py-1">{number}</span>
+      <div className="mt-1.5 flex items-center justify-between gap-1.5 px-0.5 text-xs font-medium">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: fileOf(sheet[0]).colour }} />
+          <span className="truncate">Page {number}</span>
+        </span>
         <button
           type="button"
           ref={drag.setActivatorNodeRef}
           {...drag.attributes}
           disabled={disabled}
           aria-label={`Move output ${what}`}
-          className="cursor-grab px-2 py-1 text-stone-500 pointer-coarse:px-3 pointer-coarse:py-2 dark:text-stone-400"
+          className="cursor-grab rounded px-1.5 text-muted hover:text-ink pointer-coarse:px-3 pointer-coarse:py-2"
         >
           ⠿
         </button>

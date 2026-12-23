@@ -24,22 +24,20 @@ export default function ThemeSelect() {
   }, [theme]);
 
   return (
-    <label className="flex items-center gap-2 text-sm">
-      Theme
-      <select
-        className="rounded-lg border border-stone-300 bg-white px-2 py-1 text-base pointer-coarse:min-h-11 lg:text-sm dark:border-stone-700 dark:bg-stone-900"
-        value={theme}
-        onChange={(event) => {
-          const next = event.target.value;
-          setTheme(next);
-          saveTheme(next);
-          applyTheme(next);
-        }}
-      >
-        <option value="system">System</option>
-        <option value="light">Light</option>
-        <option value="dark">Dark</option>
-      </select>
-    </label>
+    <select
+      aria-label="Theme"
+      className="h-9 rounded-lg border border-control bg-transparent px-2 text-base font-medium text-ink pointer-coarse:min-h-11 lg:text-sm"
+      value={theme}
+      onChange={(event) => {
+        const next = event.target.value;
+        setTheme(next);
+        saveTheme(next);
+        applyTheme(next);
+      }}
+    >
+      <option value="system">System</option>
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+    </select>
   );
 }

@@ -19,9 +19,9 @@ export default function SheetFrame({ id, number, columns, perPage, disabled, onP
         drop.setNodeRef(node);
       }}
       aria-label={`Output page ${number}`}
-      className={`rounded-lg border-2 bg-stone-100 p-2 dark:bg-stone-900/50 ${
-        target ? "border-stone-900 dark:border-stone-100" : "border-stone-300 dark:border-stone-700"
-      } ${drag.isDragging ? "relative z-20 opacity-70 shadow-lg" : ""}`}
+      className={`rounded-lg border bg-page p-2 ${
+        target ? "border-accent outline-2 outline-accent" : "border-control"
+      } ${drag.isDragging ? "relative z-20 opacity-70 shadow-sheet" : ""}`}
       style={{ gridColumn: `span ${columns}`, transform: CSS.Translate.toString(drag.transform) }}
     >
       <ol className="grid items-start gap-4" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
@@ -32,7 +32,7 @@ export default function SheetFrame({ id, number, columns, perPage, disabled, onP
           {number}
           <button
             type="button"
-            className="px-1 py-1 text-stone-500 hover:text-stone-900 pointer-coarse:min-h-11 pointer-coarse:px-2 dark:text-stone-400 dark:hover:text-stone-100"
+            className="px-1 py-1 text-muted hover:text-ink pointer-coarse:min-h-11 pointer-coarse:px-2"
             aria-label={`Close output page ${number}`}
             title="Show as one thumbnail"
             onClick={onClose}
@@ -57,7 +57,7 @@ export default function SheetFrame({ id, number, columns, perPage, disabled, onP
           disabled={disabled}
           aria-label={`Move output page ${number}`}
           title="Drag to move this page"
-          className="cursor-grab justify-self-end select-none px-1 py-1 text-stone-500 pointer-coarse:min-h-11 pointer-coarse:px-2 dark:text-stone-400"
+          className="cursor-grab justify-self-end select-none px-1 py-1 text-muted hover:text-ink pointer-coarse:min-h-11 pointer-coarse:px-2"
         >
           ⠿
         </button>

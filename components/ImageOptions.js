@@ -18,7 +18,7 @@ const MODES = {
 };
 
 const select =
-  "mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-base disabled:opacity-40 lg:text-sm dark:border-stone-700 dark:bg-stone-900";
+  "mt-1 w-full rounded-lg border border-control bg-surface px-3 py-2 text-base text-ink disabled:opacity-40 lg:text-sm";
 
 /** The number and unit under Margin, for a margin of the user's own. */
 function CustomMargin({ value, unit, disabled, onChange }) {
@@ -57,7 +57,7 @@ function CustomMargin({ value, unit, disabled, onChange }) {
           </select>
         </label>
       </div>
-      <p className="mt-1 text-stone-600 dark:text-stone-400">
+      <p className="mt-1 text-muted">
         About {convertMargin(value, unit, other)} {other}. Up to {max} {unit}.
       </p>
     </div>
@@ -96,7 +96,7 @@ export default function ImageOptions({ options, hasImages, hasPdf, pdfMargin, di
 
   return (
     <section className="space-y-2">
-      <h2 className="font-medium">Page layout</h2>
+      
       <label className="block text-sm">
         Page sizes
         <select
@@ -134,7 +134,7 @@ export default function ImageOptions({ options, hasImages, hasPdf, pdfMargin, di
               </select>
             </label>
             {key === "margin" && hasPdf && (
-            <p className="text-sm text-stone-600 dark:text-stone-400">
+            <p className="text-sm text-muted">
               {value === "pdf"
                 ? "Image pages copy your PDF’s margin. PDF pages stay as they are."
                 : "Adds space around what’s already on the page."}
@@ -152,7 +152,7 @@ export default function ImageOptions({ options, hasImages, hasPdf, pdfMargin, di
         );
       })}
       {following && hasImages && (
-        <p className="text-sm text-stone-600 dark:text-stone-400">
+        <p className="text-sm text-muted">
           Each image page takes its size from the PDF page before it.
         </p>
       )}

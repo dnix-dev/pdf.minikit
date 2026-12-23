@@ -15,16 +15,16 @@ export default function MoveTo({ total, disabled, onMove, className }) {
   }
 
   return (
-    <form className="flex items-center gap-2" onSubmit={submit}>
-      <label className="flex items-center gap-2 text-sm">
-        Move to page
+    <form className="flex items-center gap-1" onSubmit={submit}>
+      <label className="flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-control pl-2.5 text-xs font-medium pointer-coarse:min-h-11">
+        Move to #
         <input
           type="number"
           inputMode="numeric"
           min="1"
           max={total}
           placeholder={`1–${total}`}
-          className="w-20 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-base disabled:opacity-40 lg:text-sm dark:border-stone-700 dark:bg-stone-900"
+          className="h-full w-20 rounded-r-lg bg-transparent px-1.5 text-base text-ink disabled:opacity-40 lg:text-xs"
           value={typed}
           disabled={disabled}
           onChange={(event) => setTyped(event.target.value)}

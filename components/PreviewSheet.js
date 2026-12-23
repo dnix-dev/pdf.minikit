@@ -127,7 +127,7 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
     const natural = meta.page.getViewport({ scale: 1, rotation });
     viewport = meta.page.getViewport({ scale: width / natural.width, rotation });
   }
-  const outline = chosen ? "outline-2 outline-stone-900" : "outline-1 outline-dashed outline-stone-400";
+  const outline = chosen ? "outline-2 outline-[#5b45b0]" : "outline-1 outline-dashed outline-[#8d879d]";
 
   return (
     <>
@@ -156,12 +156,12 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
           <span
             key={mark.key}
             data-mark={mark.active ? "active" : "match"}
-            className={`absolute mix-blend-multiply ${mark.active ? "bg-orange-400" : "bg-yellow-200"}`}
+            className={`absolute mix-blend-multiply ${mark.active ? "bg-[#f2b73d]" : "bg-[#eee3b8]"}`}
             style={mark.style}
           />
         ))}
         {state !== "ready" && (
-          <span className="absolute inset-0 flex items-center justify-center text-sm text-stone-500">
+          <span className="absolute inset-0 flex items-center justify-center text-sm text-[#565163]">
             {state === "failed" ? "No preview" : "Loading…"}
           </span>
         )}
@@ -185,7 +185,7 @@ export default function PreviewSheet({ id, label, frame, items, fileOf, chosen, 
   }, [scroller]);
 
   return (
-    <div ref={element} data-page={id} role="group" aria-label={label} className="relative shrink-0 bg-white shadow" style={frame}>
+    <div ref={element} data-page={id} role="group" aria-label={label} className="relative shrink-0 rounded-sm bg-white" style={frame}>
       {items.map((item) => (
         <PreviewItem
           key={item.page.id}
