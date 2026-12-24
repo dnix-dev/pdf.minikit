@@ -33,7 +33,7 @@ import MoveTo from "./MoveTo";
 import PagePreview from "./PagePreview";
 import { blankPicture, fanOut, pictureViewport, stampForPicture, stampFromFile, transferredStamp, turnedPicture } from "@/lib/stamps";
 import PageTile, { FILE_DRAG } from "./PageTile";
-import { RedoIcon, RotateLeftIcon, RotateRightIcon, TrashIcon, UndoIcon } from "./PreviewIcons";
+import { PauseIcon, PlayIcon, RedoIcon, RotateLeftIcon, RotateRightIcon, TrashIcon, UndoIcon } from "./PreviewIcons";
 import ShapeSelect from "./ShapeSelect";
 import ThemeSelect from "./ThemeSelect";
 import useMarquee from "./useMarquee";
@@ -65,6 +65,8 @@ export default function Workspace() {
   const [dropping, setDropping] = useState(false);
   const dragDepth = useRef(0);
   const catControl = useRef(null);
+  // The pause button on the cat: it freezes where it is, and carries on from there.
+  const [catPaused, setCatPaused] = useState(false);
   // The action wheel round the cat (where the cat is, in page pixels).
   const [wheel, setWheel] = useState(null);
   const wheelOn = useRef(false);
@@ -790,9 +792,24 @@ export default function Workspace() {
               {/* The cat's ledge: always the same width (wider on big screens, so it has room to walk), at the right end of the row, so that selecting pages does not change it. The actions wrap in the room beside it. */}
               <div ref={catZone} aria-hidden className="relative h-0 w-72 shrink-0 min-[1280px]:w-96 max-[899px]:hidden">
                 {wide && zoneWidth >= 180 && (
-                  <Cat mode="roam" intro={false} size={0.7} onTap={() => openWheel(true)} onHover={() => openWheel(false)} controlRef={catControl} ledges={() => [ledgeB.current]} className="absolute inset-x-0 bottom-full z-10" />
+                  <Cat mode="roam" intro={false} size={0.7} paused={catPaused} onTap={() => openWheel(true)} onHover={() => openWheel(false)} controlRef={catControl} ledges={() => [ledgeB.current]} className="absolute inset-x-0 bottom-full z-10" />
                 )}
                 {wheel && <CatWheel anchor={wheel} pinned={wheel.pinned} hop={!!catControl.current?.canHop?.()} onPick={pickCatAction} onClose={closeWheel} />}
+                {wide && zoneWidth >= 180 && catWorks && (
+                  <button
+                    type="button"
+                    aria-pressed={catPaused}
+                    aria-label={catPaused ? "Let the cat move again" : "Pause the cat"}
+                    title={catPaused ? "Let the cat move again" : "Pause the cat"}
+                    onClick={() => {
+                      closeWheel();
+                      setCatPaused((p) => !p);
+                    }}
+                    className="pointer-events-auto absolute bottom-full right-1 z-20 mb-[72px] inline-flex size-7 items-center justify-center rounded-full border border-control bg-surface text-ink opacity-70 hover:bg-tint hover:opacity-100 focus-visible:opacity-100"
+                  >
+                    {catPaused ? <PlayIcon size={14} /> : <PauseIcon size={14} />}
+                  </button>
+                )}
               </div>
             </div>
 

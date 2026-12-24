@@ -72,3 +72,12 @@ export const MonitorIcon = make(
     <path d="M8 20h8M12 16v4" />
   </>,
 );
+
+export const PauseIcon = make(
+  <>
+    <rect x="6" y="5" width="4" height="14" rx="1" />
+    <rect x="14" y="5" width="4" height="14" rx="1" />
+  </>,
+);
+
+export const PlayIcon = make(<path d="M7 4.5v15l12-7.5Z" />);
