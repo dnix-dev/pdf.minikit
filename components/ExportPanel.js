@@ -3,17 +3,7 @@
 import { useRef, useState } from "react";
 import { fillName, savedName, saveName, SNIPPETS, splitBaseName } from "@/lib/names";
 import { parseRanges } from "@/lib/ranges";
-
-/**
- * A foldable section of the panel. On a wide screen the sections keep their order, a folded one
- * is just its heading, and the open ones share the height that is left, each scrolling inside itself.
- */
-export const SECTION =
-  "border-b border-line min-[900px]:shrink-0 min-[900px]:open:min-h-0 min-[900px]:open:flex-1 min-[900px]:open:overflow-y-auto";
-
-/** A section's heading, with its caret. It stays at the top of the section while the rest of it scrolls. */
-export const SUMMARY =
-  "cursor-pointer font-display text-lg font-bold pointer-coarse:min-h-11 pointer-coarse:leading-[2.75rem] px-4 pb-3 pt-4 min-[900px]:sticky min-[900px]:top-0 min-[900px]:z-10 min-[900px]:bg-surface";
+import FoldSection, { SUMMARY, useOpen } from "./FoldSection";
 
 const button = "rounded px-3 py-2 text-sm font-medium disabled:opacity-40 pointer-coarse:min-h-11";
 const primary = `${button} bg-ink text-surface`;
@@ -52,7 +42,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
   const [error, setError] = useState("");
   const input = useRef(null);
   // The name and its snippets start folded away, to leave room for the pages' tools.
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useOpen("export", false);
   // A snippet is being dragged, so the box shows where it can go.
   const [dragging, setDragging] = useState(false);
 
@@ -127,8 +117,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
     <>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden overscroll-contain bg-surface max-[899px]:overflow-visible">
         {children}
-        <details open className={SECTION}>
-          <summary className={SUMMARY}>Split into a ZIP</summary>
+        <FoldSection name="split" title="Split into a ZIP">
           <div className="space-y-2 px-4 pb-4">
             <h3 className="text-sm font-medium">By page range</h3>
             <form
@@ -166,7 +155,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
               Split every page
             </button>
           </div>
-        </details>
+        </FoldSection>
       </div>
 
       <section className="shrink-0 border-t border-line bg-surface max-[899px]:border-t-0">

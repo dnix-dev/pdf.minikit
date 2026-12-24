@@ -26,7 +26,8 @@ import { deletePages, insertPages, groupPages, movePage, moveTo, pagesOf, moveSt
 import Cat from "./Cat";
 import CatWheel from "./CatWheel";
 import Dropdown from "./Dropdown";
-import ExportPanel, { SECTION, SUMMARY } from "./ExportPanel";
+import ExportPanel from "./ExportPanel";
+import FoldSection from "./FoldSection";
 import ImageOptions from "./ImageOptions";
 import MoveTo from "./MoveTo";
 import PagePreview from "./PagePreview";
@@ -832,8 +833,7 @@ export default function Workspace() {
             className="flex flex-col bg-surface shadow-sheet min-[900px]:min-h-0 min-[900px]:w-72 min-[900px]:shrink-0 max-[899px]:contents"
           >
             <ExportPanel pages={pages} sheets={sheets} files={files} selected={selected} busy={busy} onPreview={previewSelected} onExport={exportFiles} progress={progress} failure={exportError}>
-              <details open className={SECTION}>
-                <summary className={SUMMARY}>Files ({files.length})</summary>
+              <FoldSection name="files" title={`Files (${files.length})`} defaultOpen>
                 <ul className="space-y-3 px-4 pb-4">
                   {files.map((item, index) => (
                     <li
@@ -871,10 +871,9 @@ export default function Workspace() {
                     </li>
                   ))}
                 </ul>
-              </details>
+              </FoldSection>
 
-              <details open className={SECTION}>
-                <summary className={SUMMARY}>Page layout</summary>
+              <FoldSection name="layout" title="Page layout">
                 <div className="px-4 pb-4">
                   <ImageOptions
                     options={imageOptions}
@@ -886,7 +885,7 @@ export default function Workspace() {
                     onChange={(next) => setChoices(next.margin === margin ? { ...next, margin: choices.margin } : next)}
                   />
                 </div>
-              </details>
+              </FoldSection>
             </ExportPanel>
           </aside>
         </div>

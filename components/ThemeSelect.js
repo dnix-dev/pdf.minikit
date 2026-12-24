@@ -1,8 +1,14 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useState } from "react";
-import Dropdown from "./Dropdown";
+import { MonitorIcon, MoonIcon, SunIcon } from "./PreviewIcons";
 import { applyTheme, saveTheme, storedTheme } from "@/lib/theme";
+
+const CHOICES = [
+  { value: "system", label: "System theme", Icon: MonitorIcon },
+  { value: "light", label: "Light theme", Icon: SunIcon },
+  { value: "dark", label: "Dark theme", Icon: MoonIcon },
+];
 
 export default function ThemeSelect() {
   const [theme, setTheme] = useState("system");
@@ -25,20 +31,25 @@ export default function ThemeSelect() {
   }, [theme]);
 
   return (
-    <Dropdown
-      ariaLabel="Theme"
-      className="h-9 rounded-lg border border-control bg-transparent px-2 text-base font-medium text-ink pointer-coarse:min-h-11 lg:text-sm"
-      value={theme}
-      options={[
-        { value: "system", label: "System" },
-        { value: "light", label: "Light" },
-        { value: "dark", label: "Dark" },
-      ]}
-      onChange={(next) => {
-        setTheme(next);
-        saveTheme(next);
-        applyTheme(next);
-      }}
-    />
+    <div role="radiogroup" aria-label="Theme" className="flex h-9 shrink-0 items-stretch divide-x divide-line overflow-hidden rounded-lg border border-control pointer-coarse:h-11">
+      {CHOICES.map(({ value, label, Icon }) => (
+        <button
+          key={value}
+          type="button"
+          role="radio"
+          aria-checked={theme === value}
+          aria-label={label}
+          title={label}
+          className={`flex w-9 items-center justify-center pointer-coarse:w-11 ${theme === value ? "bg-tint text-accent" : "text-muted hover:bg-tint hover:text-ink"}`}
+          onClick={() => {
+            setTheme(value);
+            saveTheme(value);
+            applyTheme(value);
+          }}
+        >
+          <Icon size={16} />
+        </button>
+      ))}
+    </div>
   );
 }
