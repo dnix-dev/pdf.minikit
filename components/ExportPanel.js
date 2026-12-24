@@ -48,6 +48,8 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
   const [dragging, setDragging] = useState(false);
 
   const chosen = pages.filter((page) => selected.has(page.id));
+  // With every page chosen, exporting the chosen pages is exporting the whole file.
+  const everything = chosen.length > 0 && chosen.length === pages.length;
   const disabled = busy || pages.length === 0;
   const first = pages.length > 0 && files.find((file) => file.id === pages[0].fileId);
   // Filled in when used, so that the time is the time of the export.
@@ -262,18 +264,20 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
         </button>
         {chosen.length > 0 && (
           <>
-            <button
-              type="button"
-              className={`${secondary} h-11 w-full`}
-              disabled={busy}
-              onClick={() =>
-                onExport([{ name: `${splitBaseName(chosen, files, filled())}-selected.pdf`, pages: chosen }])
-              }
-            >
-              Export selected ({chosen.length})
-            </button>
+            {!everything && (
+              <button
+                type="button"
+                className={`${secondary} h-11 w-full`}
+                disabled={busy}
+                onClick={() =>
+                  onExport([{ name: `${splitBaseName(chosen, files, filled())}-selected.pdf`, pages: chosen }])
+                }
+              >
+                Export selected ({chosen.length})
+              </button>
+            )}
             <button type="button" className="w-full rounded px-2 py-1 text-sm font-semibold text-accent hover:underline disabled:opacity-40 pointer-coarse:min-h-11" disabled={busy} onClick={onPreview}>
-              Preview selected ({chosen.length})
+              {everything ? "Preview all" : "Preview selected"} ({chosen.length})
             </button>
           </>
         )}
