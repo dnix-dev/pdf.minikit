@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { pdfInset } from "@/lib/margins";
+import { clearThumb, lightThumb } from "@/lib/thumbs";
 import { pictureViewport } from "@/lib/stamps";
 import { guidesFor } from "@/lib/snap";
 import Guides from "./Guides";
@@ -34,7 +35,7 @@ const release = (canvas) => {
 };
 
 /** One image or PDF page where it sits on the output page. */
-function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, chosen, onChoose, movable, touchMoving, onPlace, onStamps, marks, selectedStamp, onSelectStamp }) {
+function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, chosen, onChoose, movable, touchMoving, onPlace, onStamps, onTransferStamp, onMovePicture, marks, selectedStamp, onSelectStamp }) {
   const holder = useRef(null);
   const [state, setState] = useState("loading");
   const { width, height } = box;
@@ -47,7 +48,10 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
     free,
     enabled: (event) => movable && (event.pointerType !== "touch" || touchMoving),
     onStart: () => onChoose(page.id),
-    onEnd: (end) =>
+    onEnd: (end, event) => {
+      // Let go over another page's thumbnail in the list: the picture goes onto that page.
+      const thumb = onMovePicture && clearThumb(event);
+      if (thumb && thumb.dataset.thumb !== page.id) return onMovePicture(page.id, thumb.dataset.thumb);
       // Saved as fractions of the cell, so it holds at any zoom and page size.
       onPlace(page.id, {
         cx: (end.left - cell.left + end.width / 2) / cell.width,
@@ -55,8 +59,20 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
         // Measured against the fitted size, so an earlier, larger setting cannot linger.
         scale: end.width / fitted.width,
         stretch: end.height / end.width / (fitted.height / fitted.width),
-      }),
+      });
+    },
   });
+  // While the picture is dragged, the thumbnail under the pointer lights up.
+  const dragBind = () => {
+    const own = bind();
+    return {
+      ...own,
+      onPointerMove: (event) => {
+        if (onMovePicture && event.buttons) lightThumb(event);
+        own.onPointerMove(event);
+      },
+    };
+  };
 
   // A PDF page's own margin, measured once an image has been added to it.
   const [inset, setInset] = useState([0, 0]);
@@ -144,6 +160,7 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
       onSelect={onSelectStamp}
       onChange={(next) => onStamps(page.id, page.stamps.map((other) => (other.id === next.id ? next : other)))}
       onRemove={() => onStamps(page.id, page.stamps.filter((other) => other.id !== stamp.id))}
+      onTransfer={onTransferStamp && ((toId) => onTransferStamp(page.id, stamp, toId))}
     />
   );
 
@@ -154,7 +171,7 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
         data-item={page.id}
         className={`absolute ${grabbable && movable ? `group cursor-move select-none ${outline}` : ""} ${grabbable && touchMoving ? "touch-none" : ""}`}
         style={shown}
-        {...(grabbable ? bind() : {})}
+        {...(grabbable ? dragBind() : {})}
       >
         {/* Added images marked behind sit under the page, which is blended over them so that its white lets them show. */}
         {!image && stamps.filter((stamp) => stamp.behind).map(pdfStamp)}
@@ -217,6 +234,7 @@ export default function PreviewSheet({ id, label, frame, items, fileOf, chosen, 
                 onSelect={rest.onSelectStamp}
                 onChange={(next) => rest.onStamps(page.id, page.stamps.map((other) => (other.id === next.id ? next : other)))}
                 onRemove={() => rest.onStamps(page.id, page.stamps.filter((other) => other.id !== stamp.id))}
+                onTransfer={rest.onTransferStamp && ((toId) => rest.onTransferStamp(page.id, stamp, toId))}
               />
             ))
         : [],

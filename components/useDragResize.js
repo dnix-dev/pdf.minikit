@@ -6,7 +6,7 @@ import { resizeBox, snapMove, snapResize } from "@/lib/snap";
 const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
 
 /**
- * Dragging and resizing a box inside `bounds`. `onEnd` gets the final box.
+ * Dragging and resizing a box inside `bounds`. `onEnd` gets the final box, and the event that released it.
  * With `free`, width and height change separately. The box snaps to `guides` unless Alt
  * is held; `hit` is non-null while dragging and names the lines caught.
  * Returns the box to show and the pointer handlers for the body (no argument) or for a handle, given its direction.
@@ -40,7 +40,7 @@ export default function useDragResize({ box, bounds, guides, free, enabled, onSt
     const last = draft.current;
     draft.current = null;
     if (!last) return;
-    onEnd(last);
+    onEnd(last, event);
     preview(null);
   }
 

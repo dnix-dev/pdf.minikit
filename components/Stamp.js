@@ -3,12 +3,13 @@
 import { useEffect, useState } from "react";
 import { stampBox } from "@/lib/stamps";
 import { guidesFor } from "@/lib/snap";
+import { clearThumb, lightThumb } from "@/lib/thumbs";
 import Guides from "./Guides";
 import ResizeHandles from "./ResizeHandles";
 import useDragResize from "./useDragResize";
 
 /** One added image on a PDF page in the preview: drag it, resize it or remove it. */
-export default function Stamp({ stamp, viewport, movable, free, inset, selected = false, onSelect, onChange, onRemove }) {
+export default function Stamp({ stamp, viewport, movable, free, inset, selected = false, onSelect, onChange, onRemove, onTransfer }) {
   const [src, setSrc] = useState(null);
   const box = stampBox(stamp, viewport);
 
@@ -34,7 +35,11 @@ export default function Stamp({ stamp, viewport, movable, free, inset, selected 
     free,
     enabled: () => movable,
     onStart: () => onSelect?.(stamp.id),
-    onEnd(end) {
+    onEnd(end, event) {
+      // Let go over another page's thumbnail in the list: the image goes to that page, as it was.
+      const thumb = onTransfer && clearThumb(event);
+      // The thumbnail of its own page is no move; the image is just dropped there.
+      if (thumb && onTransfer(thumb.dataset.thumb)) return;
       const [cx, cy] = viewport.convertToPdfPoint(end.left + end.width / 2, end.top + end.height / 2);
       // On a quarter-turned stamp, the width on screen is the image's height.
       const changed = [end.width / box.width, end.height / box.height];
@@ -51,6 +56,11 @@ export default function Stamp({ stamp, viewport, movable, free, inset, selected 
       onPointerDown: (event) => {
         event.stopPropagation();
         own.onPointerDown(event);
+      },
+      onPointerMove: (event) => {
+        // Dragging the whole image, not a handle: show which thumbnail it would go to.
+        if (!handle && onTransfer && event.buttons) lightThumb(event);
+        own.onPointerMove(event);
       },
     };
   };

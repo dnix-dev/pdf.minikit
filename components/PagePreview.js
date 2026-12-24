@@ -235,20 +235,20 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   }
 
   // Takes this page's picture off it and onto another page as an added image. The page stays, with a white picture.
-  async function movePictureTo(id) {
+  async function movePictureTo(id, from = current) {
     const target = pageOf(id);
-    const meta = metas.current.get(keyOf(current));
-    const sheet = sheets.find(holds(current.id));
+    const meta = metas.current.get(keyOf(from));
+    const sheet = sheets.find(holds(from.id));
     const to = target && viewportOf(target);
     if (!target || !meta || !sheet || !to) return;
-    const sideways = current.rotation % 180 !== 0;
+    const sideways = from.rotation % 180 !== 0;
     const [width, height] = sideways ? [meta.height, meta.width] : [meta.width, meta.height];
-    const { page: [pageWidth, pageHeight], box } = sheetFor(width, height, true, layoutFor(sheet[0], layout), likes.get(current.id), current.place);
+    const { page: [pageWidth, pageHeight], box } = sheetFor(width, height, true, layoutFor(sheet[0], layout), likes.get(from.id), from.place);
     try {
       // On its page, in thousandths of the page's width, as an added image is kept.
       const placed = {
         id: crypto.randomUUID(),
-        file: await turnedPicture(fileOf(current).file, current.rotation),
+        file: await turnedPicture(fileOf(from).file, from.rotation),
         cx: ((box.x + box.width / 2) / pageWidth) * 1000,
         cy: (1 - (box.y + box.height / 2) / pageHeight) * 1000,
         width: (box.width / pageWidth) * 1000,
@@ -256,23 +256,28 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
         turn: 0,
       };
       const moved = transferredStamp(placed, pictureViewport(pageWidth, pageHeight), to);
-      await onMovePicture(current.id, target.id, moved, await blankPicture(width, height));
+      await onMovePicture(from.id, target.id, moved, await blankPicture(width, height));
       say(`Picture moved to page ${number(target.id)}`);
       setSelectedStamp(moved.id);
-      onCurrent(target.id);
+      if (from.id === current.id) onCurrent(target.id);
     } catch {
       setAddError("The picture could not be moved.");
     }
   }
 
-  // Takes the picked image to another page, in the same place and size on it, and goes there.
-  function moveImageTo(id) {
-    const target = pageOf(id);
-    const [from, to] = [viewportOf(current), viewportOf(target)];
-    if (!picked || !target || !from || !to) return;
-    onMoveStamp(current.id, target.id, transferredStamp(picked, from, to));
+  // Takes an added image from `fromId`'s page to another page, in the same place and size on it.
+  function transferStamp(fromId, added, toId) {
+    const [source, target] = [pageOf(fromId), pageOf(toId)];
+    const [from, to] = [source && viewportOf(source), target && viewportOf(target)];
+    if (!source || !target || !from || !to || source.id === target.id) return false;
+    onMoveStamp(source.id, target.id, transferredStamp(added, from, to));
     say(`Image moved to page ${number(target.id)}`);
-    onCurrent(target.id);
+    return true;
+  }
+
+  // The drop-down: the picked image goes, and the preview follows it.
+  function moveImageTo(id) {
+    if (picked && transferStamp(current.id, picked, id)) onCurrent(id);
   }
 
   /** Whether choosing a position would move the current image at all. */
@@ -830,6 +835,8 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                         free={!locked}
                         onPlace={place}
                         onStamps={stamp}
+                        onTransferStamp={onMoveStamp && transferStamp}
+                        onMovePicture={onMovePicture && ((fromId, toId) => movePictureTo(toId, pageOf(fromId)))}
                         selectedStamp={selectedStamp}
                         onSelectStamp={setSelectedStamp}
                         scroller={scroller}

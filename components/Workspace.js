@@ -19,7 +19,7 @@ import { fileLetter } from "@/lib/letters";
 import { findDuplicate } from "@/lib/duplicates";
 import { IMAGE_ACCEPT, IMAGE_NAMES } from "@/lib/image-types";
 import { commit, createHistory, redo, undo } from "@/lib/history";
-import { DEFAULT_IMAGE_OPTIONS, layoutFor, references } from "@/lib/layout";
+import { DEFAULT_IMAGE_OPTIONS, layoutFor, references, sheetFor } from "@/lib/layout";
 import { loadFile, RejectedFile } from "@/lib/load-file";
 import { marginKey, pdfInset } from "@/lib/margins";
 import { revealWhenOpened } from "@/lib/reveal";
@@ -30,8 +30,8 @@ import ExportPanel from "./ExportPanel";
 import ImageOptions from "./ImageOptions";
 import MoveTo from "./MoveTo";
 import PagePreview from "./PagePreview";
-import { fanOut, stampForPicture, stampFromFile } from "@/lib/stamps";
-import PageTile from "./PageTile";
+import { blankPicture, fanOut, pictureViewport, stampForPicture, stampFromFile, transferredStamp, turnedPicture } from "@/lib/stamps";
+import PageTile, { FILE_DRAG } from "./PageTile";
 import { RedoIcon, RotateLeftIcon, RotateRightIcon, TrashIcon, UndoIcon } from "./PreviewIcons";
 import ShapeSelect from "./ShapeSelect";
 import ThemeSelect from "./ThemeSelect";
@@ -344,9 +344,85 @@ export default function Workspace() {
     else openPreview(id);
   }
 
-  // Puts an image on top of the selected page, a PDF page or a picture, then opens the preview to position it.
-  async function addImageToPage(list) {
+  /** A page as shown, the way an added image on it is measured. */
+  async function viewportOf(page) {
+    const file = fileOf(page);
+    if (file.kind === "pdf") {
+      const rendered = await file.rendered.getPage(page.index + 1);
+      return rendered.getViewport({ scale: 1, rotation: (rendered.rotate + page.rotation) % 360 });
+    }
+    const bitmap = await createImageBitmap(file.file, { imageOrientation: "from-image" });
+    const [width, height] = page.rotation % 180 ? [bitmap.height, bitmap.width] : [bitmap.width, bitmap.height];
+    bitmap.close();
+    return pictureViewport(...sheetFor(width, height, true, layoutFor(page, imageOptions), likes.get(page.id), page.place).page);
+  }
+
+  // The picture of a page goes onto another page as an added image; the page stays, with a white picture.
+  async function applyPictureMove(fromId, toId, stamp, blank) {
+    const item = await loadFile(blank);
+    const colour = COLOURS[colourIndex.current++ % COLOURS.length];
+    addedFiles.current = [...addedFiles.current, item];
+    changeStateInPreview((state) => ({
+      ...state,
+      files: [...state.files, { ...item, colour, blank: true }],
+      pages: moveStamp(state.pages, fromId, toId, stamp).map((page) => (page.id === fromId ? { ...page, fileId: item.id, rotation: 0 } : page)),
+    }));
+  }
+
+  // Takes the picture of the selected page to another page, as an added image, in the same place and size.
+  async function movePictureFrom(toId) {
     const page = stampTarget;
+    const target = pages.find((other) => other.id === toId);
+    if (!page || !target) return;
+    try {
+      const bitmap = await createImageBitmap(fileOf(page).file, { imageOrientation: "from-image" });
+      const [width, height] = page.rotation % 180 ? [bitmap.height, bitmap.width] : [bitmap.width, bitmap.height];
+      bitmap.close();
+      const { page: [pageWidth, pageHeight], box } = sheetFor(width, height, true, layoutFor(page, imageOptions), likes.get(page.id), page.place);
+      // On its page, in thousandths of the page's width, as an added image is kept.
+      const placed = {
+        id: crypto.randomUUID(),
+        file: await turnedPicture(fileOf(page).file, page.rotation),
+        cx: ((box.x + box.width / 2) / pageWidth) * 1000,
+        cy: (1 - (box.y + box.height / 2) / pageHeight) * 1000,
+        width: (box.width / pageWidth) * 1000,
+        height: (box.height / pageWidth) * 1000,
+        turn: 0,
+      };
+      const moved = transferredStamp(placed, pictureViewport(pageWidth, pageHeight), await viewportOf(target));
+      await applyPictureMove(page.id, target.id, moved, await blankPicture(width, height));
+    } catch {
+      setExportError("The picture could not be moved.");
+    }
+  }
+
+  // Takes every image added on the selected page to another page, in the same place and size on it.
+  async function moveImagesTo(toId) {
+    const from = stampTarget;
+    const target = pages.find((page) => page.id === toId);
+    if (!from?.stamps?.length || !target) return;
+    try {
+      const [source, to] = [await viewportOf(from), await viewportOf(target)];
+      const moved = from.stamps.map((stamp) => transferredStamp(stamp, source, to));
+      changePages((current) =>
+        stampPage(stampPage(current, from.id, []), target.id, [...(current.find((page) => page.id === target.id).stamps ?? []), ...moved]),
+      );
+    } catch {
+      setExportError("The images could not be moved.");
+    }
+  }
+
+  // A picture dragged from the Files list onto a page goes on that page as an added image.
+  function dropFileOn(pageId, fileId) {
+    const page = pages.find((other) => other.id === pageId);
+    const item = files.find((other) => other.id === fileId);
+    if (busy || !page || item?.kind !== "image") return;
+    addImagesTo(page, [item.file]);
+  }
+
+  // Puts an image on top of the selected page, a PDF page or a picture, then opens the preview to position it.
+  const addImageToPage = (list) => addImagesTo(stampTarget, list);
+  async function addImagesTo(page, list) {
     const onPicture = isImage(page);
     const made = [];
     const unread = [];
@@ -456,6 +532,7 @@ export default function Workspace() {
         onSelect={selectPage}
         onInsert={chooseInsert}
         onPreview={openPreview}
+        onDropFile={dropFileOn}
       />
     );
   }
@@ -663,6 +740,30 @@ export default function Workspace() {
                     >
                       Add image
                     </button>
+                    {/* The images added on the page if it has any, otherwise the page's own picture. */}
+                    {stampTarget && pages.length > 1 && (stampTarget.stamps?.length > 0 || (isImage(stampTarget) && !fileOf(stampTarget).blank)) && (
+                      <select
+                        aria-label="Move image to page"
+                        title={
+                          stampTarget.stamps?.length > 0
+                            ? "Move the images added on the selected page to another page"
+                            : "Move the selected page's picture to another page as an added image, leaving this page white"
+                        }
+                        className="h-10 rounded border border-control bg-surface px-2 text-sm font-medium text-ink disabled:opacity-40 pointer-coarse:min-h-11"
+                        value=""
+                        disabled={busy}
+                        onChange={(event) => event.target.value && (stampTarget.stamps?.length > 0 ? moveImagesTo : movePictureFrom)(event.target.value)}
+                      >
+                        <option value="">Move image to…</option>
+                        {pages.map((page, index) =>
+                          page.id === stampTarget.id ? null : (
+                            <option key={page.id} value={page.id}>
+                              Page {index + 1}
+                            </option>
+                          ),
+                        )}
+                      </select>
+                    )}
                     <MoveTo total={sheets.length} disabled={none} onMove={(position) => sendTo(selected, position)} />
                     <span aria-hidden className="px-1 text-sm font-semibold">
                       {selected.size} selected
@@ -742,7 +843,18 @@ export default function Workspace() {
                 <h2 className="mb-3 font-display text-xl font-bold leading-tight">Files ({files.length})</h2>
                 <ul className="space-y-3">
                   {files.map((item, index) => (
-                    <li key={item.id} aria-label={item.name} className="flex items-start gap-2 text-sm">
+                    <li
+                      key={item.id}
+                      aria-label={item.name}
+                      className={`flex items-start gap-2 text-sm ${item.kind === "image" && !busy ? "cursor-grab" : ""}`}
+                      // A picture can be dragged onto a page to put it there as an added image.
+                      draggable={item.kind === "image" && !busy}
+                      title={item.kind === "image" ? "Drag onto a page to add it there as an image" : undefined}
+                      onDragStart={(event) => {
+                        event.dataTransfer.setData(FILE_DRAG, item.id);
+                        event.dataTransfer.effectAllowed = "copy";
+                      }}
+                    >
                       <span aria-hidden className="mt-1.5 size-2 shrink-0 rounded-full" style={{ background: item.colour }} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">
@@ -810,19 +922,7 @@ export default function Workspace() {
           onPlace={(id, place) => changeInPreview((current) => placePage(current, id, place))}
           onStamps={(id, stamps) => changeInPreview((current) => stampPage(current, id, stamps))}
           onMoveStamp={(fromId, toId, stamp) => changeInPreview((current) => moveStamp(current, fromId, toId, stamp))}
-          // The picture of a page goes onto another page as an added image; the page stays, with a white picture.
-          onMovePicture={async (fromId, toId, stamp, blank) => {
-            const item = await loadFile(blank);
-            const colour = COLOURS[colourIndex.current++ % COLOURS.length];
-            addedFiles.current = [...addedFiles.current, item];
-            changeStateInPreview((state) => ({
-              ...state,
-              files: [...state.files, { ...item, colour, blank: true }],
-              pages: moveStamp(state.pages, fromId, toId, stamp).map((page) =>
-                page.id === fromId ? { ...page, fileId: item.id, rotation: 0 } : page,
-              ),
-            }));
-          }}
+          onMovePicture={applyPictureMove}
           onRotate={(id, degrees) => changeInPreview((current) => rotatePages(current, new Set([id]), degrees))}
           // A preview of selected pages is not the real order, so it cannot be changed there.
           onMove={

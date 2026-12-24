@@ -2,11 +2,17 @@
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { useState } from "react";
 import Thumbnail from "./Thumbnail";
 
-export default function PageTile({ page, file, number, pageNumber, letter, layout, like, place, selected, disabled, onSelect, onInsert, onPreview }) {
+/** What a file dragged from the Files list carries: its id. */
+export const FILE_DRAG = "application/x-minikit-file";
+
+export default function PageTile({ page, file, number, pageNumber, letter, layout, like, place, selected, disabled, onSelect, onInsert, onPreview, onDropFile }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging, isOver, active } =
     useSortable({ id: page.id, disabled });
+  // A file from the Files list is being dragged over this page.
+  const [fileOver, setFileOver] = useState(false);
   const { onKeyDown, ...pointerListeners } = listeners ?? {};
   // Screen readers need a unique name; images sharing a page are told apart by their order.
   const what = pageNumber ? `page ${pageNumber}` : `image ${number}`;
@@ -18,10 +24,24 @@ export default function PageTile({ page, file, number, pageNumber, letter, layou
       ref={setNodeRef}
       data-tile={page.id}
       {...pointerListeners}
+      onDragOver={(event) => {
+        if (!disabled && event.dataTransfer.types.includes(FILE_DRAG)) {
+          event.preventDefault();
+          setFileOver(true);
+        }
+      }}
+      onDragLeave={() => setFileOver(false)}
+      onDrop={(event) => {
+        setFileOver(false);
+        const id = event.dataTransfer.getData(FILE_DRAG);
+        if (!id) return;
+        event.preventDefault();
+        onDropFile(page.id, id);
+      }}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={`group relative select-none rounded border p-2 pb-2.5 ${
         selected ? "border-accent bg-tint ring-1 ring-accent" : "border-line bg-surface"
-      } ${isDragging ? "z-10 opacity-70 shadow-sheet" : ""} ${target ? "outline-2 outline-offset-2 outline-accent" : ""}`}
+      } ${isDragging ? "z-10 opacity-70 shadow-sheet" : ""} ${target || fileOver ? "outline-2 outline-offset-2 outline-accent" : ""}`}
     >
       <button
         type="button"
