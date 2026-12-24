@@ -31,7 +31,7 @@ export default function ThemeSelect() {
   }, [theme]);
 
   return (
-    <div role="radiogroup" aria-label="Theme" className="flex h-9 shrink-0 items-stretch divide-x divide-line overflow-hidden rounded-lg border border-control pointer-coarse:h-11">
+    <div role="radiogroup" aria-label="Theme" className="flex h-7 shrink-0 items-stretch divide-x divide-line overflow-hidden rounded-md border border-control pointer-coarse:h-11">
       {CHOICES.map(({ value, label, Icon }) => (
         <button
           key={value}
@@ -40,14 +40,14 @@ export default function ThemeSelect() {
           aria-checked={theme === value}
           aria-label={label}
           title={label}
-          className={`flex w-9 items-center justify-center pointer-coarse:w-11 ${theme === value ? "bg-tint text-accent" : "text-muted hover:bg-tint hover:text-ink"}`}
+          className={`flex w-7 items-center justify-center pointer-coarse:w-11 ${theme === value ? "bg-tint text-accent" : "text-muted hover:bg-tint hover:text-ink"}`}
           onClick={() => {
             setTheme(value);
             saveTheme(value);
             applyTheme(value);
           }}
         >
-          <Icon size={16} />
+          <Icon size={14} />
         </button>
       ))}
     </div>

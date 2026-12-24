@@ -104,6 +104,9 @@ export default function Workspace() {
   const sheetScroll = useRef(null);
   const [zoneWidth, setZoneWidth] = useState(0);
   const [wide, setWide] = useState(false);
+  // The home screen's cat is as tall as the room between the theme switch and the sheet allows, up to its full size.
+  const landing = useRef(null);
+  const [landingSize, setLandingSize] = useState(1);
   const [reading, setReading] = useState("");
   const [progress, setProgress] = useState("");
   const [exportError, setExportError] = useState("");
@@ -495,6 +498,22 @@ export default function Workspace() {
 
   const warnings = sizeWarnings(files, phone ? "phone" : "desktop");
   const hasWork = files.length > 0 || history.past.length > 0 || history.future.length > 0;
+  useEffect(() => {
+    if (hasWork) return;
+    const fit = () => {
+      const sheet = landing.current;
+      const switcher = document.querySelector('[role="radiogroup"][aria-label="Theme"]');
+      if (!sheet || !switcher) return;
+      // the cat stands on the sheet's top edge and is 128 units tall (a little less on small screens); it has to stay below the theme switch
+      const room = sheet.getBoundingClientRect().top - switcher.getBoundingClientRect().bottom - 6;
+      const full = 128 * (window.matchMedia("(max-width: 639px)").matches ? 0.9 : 1);
+      const size = Math.min(1, Math.max(0.5, Math.floor((room / full) * 20) / 20));
+      setLandingSize(size);
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [hasWork]);
 
   // Whether the side panel is beside the pages, and how much room the cat has beside the page actions.
   useEffect(() => {
@@ -594,9 +613,9 @@ export default function Workspace() {
 
       {!hasWork && (
         // The cat sits on the top edge of the sheet, so the sheet needs room above it.
-        <div className={`relative flex min-h-0 flex-1 ${catWorks ? "mt-20 lg:mt-[84px] [@media(max-height:640px)]:mt-[4.5rem] [@media(max-height:640px)]:lg:mt-[4.5rem]" : "mt-4"}`}>
+        <div ref={landing} className={`relative flex min-h-0 flex-1 ${catWorks ? "mt-20 lg:mt-[84px] [@media(max-height:640px)]:mt-[4.5rem] [@media(max-height:640px)]:lg:mt-[4.5rem]" : "mt-4"}`}>
           {/* As wide as the sheet, so the cat can walk along its edge and never past it. */}
-          <Cat mode="roam" onAvailable={setCatWorks} onTap={() => openWheel(true)} onHover={() => openWheel(false)} controlRef={catControl} className="absolute inset-x-0 bottom-full z-10" />
+          <Cat mode="roam" size={landingSize} onAvailable={setCatWorks} onTap={() => openWheel(true)} onHover={() => openWheel(false)} controlRef={catControl} className="absolute inset-x-0 bottom-full z-10" />
           {wheel && <CatWheel anchor={wheel} pinned={wheel.pinned} hop={!!catControl.current?.canHop?.()} onPick={pickCatAction} onClose={closeWheel} />}
           <div
             className={`@container relative flex flex-1 flex-col justify-center gap-5 bg-surface px-7 shadow-sheet lg:gap-7 lg:px-28 [@media(max-height:640px)]:gap-3 [@media(max-height:640px)]:lg:gap-3 ${
