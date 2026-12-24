@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import Dropdown from "./Dropdown";
 import { convertMargin, MARGIN_UNITS, marginNumber } from "@/lib/layout";
 
 const FIELDS = [
@@ -16,6 +17,7 @@ const MODES = {
 
 const select =
   "mt-1 w-full rounded-lg border border-control bg-surface px-3 py-2 text-base text-ink disabled:opacity-40 lg:text-sm";
+const choicesOf = (choices) => Object.entries(choices).map(([value, label]) => ({ value, label }));
 
 /** The number and unit under Margin, for a margin of the user's own. */
 function CustomMargin({ value, unit, disabled, onChange }) {
@@ -42,16 +44,17 @@ function CustomMargin({ value, unit, disabled, onChange }) {
         </label>
         <label>
           Unit
-          <select
+          <Dropdown
             className={select}
             value={unit}
             disabled={disabled}
+            options={[
+              { value: "mm", label: "mm" },
+              { value: "in", label: "inches" },
+            ]}
             // The number stays as typed; the unit says what it means.
-            onChange={(event) => onChange(marginNumber(value, event.target.value), event.target.value)}
-          >
-            <option value="mm">mm</option>
-            <option value="in">inches</option>
-          </select>
+            onChange={(next) => onChange(marginNumber(value, next), next)}
+          />
         </label>
       </div>
       <p className="mt-1 text-muted">
@@ -95,18 +98,13 @@ export default function ImageOptions({ options, hasImages, hasPdf, pdfMargin, di
       
       <label className="block text-sm">
         Page sizes
-        <select
+        <Dropdown
           className={select}
           value={mode}
           disabled={disabled}
-          onChange={(event) => onChange({ ...options, pages: event.target.value })}
-        >
-          {Object.entries(modes).map(([value, text]) => (
-            <option key={value} value={value}>
-              {text}
-            </option>
-          ))}
-        </select>
+          options={choicesOf(modes)}
+          onChange={(next) => onChange({ ...options, pages: next })}
+        />
       </label>
       {FIELDS.map(([key, label, every]) => {
         const choices = choicesFor(key, every);
@@ -116,18 +114,13 @@ export default function ImageOptions({ options, hasImages, hasPdf, pdfMargin, di
           <Fragment key={key}>
             <label className="block text-sm">
               {label}
-              <select
+              <Dropdown
                 className={select}
                 value={value}
                 disabled={disabled || (key === "orientation" && options.size === "original" && !all)}
-                onChange={(event) => onChange({ ...options, [key]: event.target.value })}
-              >
-                {Object.entries(choices).map(([value, text]) => (
-                  <option key={value} value={value}>
-                    {text}
-                  </option>
-                ))}
-              </select>
+                options={choicesOf(choices)}
+                onChange={(next) => onChange({ ...options, [key]: next })}
+              />
             </label>
             {key === "margin" && hasPdf && (
             <p className="text-sm text-muted">

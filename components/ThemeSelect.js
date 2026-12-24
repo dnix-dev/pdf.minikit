@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useState } from "react";
+import Dropdown from "./Dropdown";
 import { applyTheme, saveTheme, storedTheme } from "@/lib/theme";
 
 export default function ThemeSelect() {
@@ -24,20 +25,20 @@ export default function ThemeSelect() {
   }, [theme]);
 
   return (
-    <select
-      aria-label="Theme"
+    <Dropdown
+      ariaLabel="Theme"
       className="h-9 rounded-lg border border-control bg-transparent px-2 text-base font-medium text-ink pointer-coarse:min-h-11 lg:text-sm"
       value={theme}
-      onChange={(event) => {
-        const next = event.target.value;
+      options={[
+        { value: "system", label: "System" },
+        { value: "light", label: "Light" },
+        { value: "dark", label: "Dark" },
+      ]}
+      onChange={(next) => {
         setTheme(next);
         saveTheme(next);
         applyTheme(next);
       }}
-    >
-      <option value="system">System</option>
-      <option value="light">Light</option>
-      <option value="dark">Dark</option>
-    </select>
+    />
   );
 }

@@ -7,6 +7,7 @@ import { layoutFor, marginOf, sheetFor } from "@/lib/layout";
 import { groupPages } from "@/lib/pages";
 import { placeNotice, stampNotice } from "@/lib/notices";
 import { alignedStamp, canRestack, fanOut, pictureViewport, blankPicture, restack, stampForPicture, transferredStamp, turnedPicture, stampFromFile, stampSpare } from "@/lib/stamps";
+import Dropdown from "./Dropdown";
 import MoveTo from "./MoveTo";
 import PreviewSheet from "./PreviewSheet";
 import PreviewStrip from "./PreviewStrip";
@@ -904,22 +905,14 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                       {onMovePicture && sheets.length > 1 && (
                         <label className="mt-3 block text-sm font-medium text-ink">
                           Move picture to page
-                          <select
+                          <Dropdown
                             className="mt-1 h-10 w-full rounded border border-control bg-surface px-2 text-sm text-ink pointer-coarse:min-h-11"
                             value=""
-                            title="Puts this picture on that page as an added image, and leaves this page white"
+                            placeholder="Choose a page…" title="Puts this picture on that page as an added image, and leaves this page white"
                             disabled={disabled || !ready}
-                            onChange={(event) => event.target.value && movePictureTo(event.target.value)}
-                          >
-                            <option value="">Choose a page…</option>
-                            {sheets.map((sheet) =>
-                              sheet[0].id === current.id ? null : (
-                                <option key={sheet[0].id} value={sheet[0].id}>
-                                  Page {number(sheet[0].id)}
-                                </option>
-                              ),
-                            )}
-                          </select>
+                            options={sheets.filter((sheet) => sheet[0].id !== current.id).map((sheet) => ({ value: sheet[0].id, label: `Page ${number(sheet[0].id)}` }))}
+                            onChange={movePictureTo}
+                          />
                         </label>
                       )}
                       {stamps.length > 0 && pageLayer}
@@ -965,21 +958,14 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                       {onMoveStamp && sheets.length > 1 && (
                         <label className="mt-3 block text-sm font-medium text-ink">
                           Move image to page
-                          <select
+                          <Dropdown
                             className="mt-1 h-10 w-full rounded border border-control bg-surface px-2 text-sm text-ink pointer-coarse:min-h-11"
                             value=""
+                            placeholder="Choose a page…"
                             disabled={disabled || !ready}
-                            onChange={(event) => event.target.value && moveImageTo(event.target.value)}
-                          >
-                            <option value="">Choose a page…</option>
-                            {sheets.map((sheet) =>
-                              sheet[0].id === current.id ? null : (
-                                <option key={sheet[0].id} value={sheet[0].id}>
-                                  Page {number(sheet[0].id)}
-                                </option>
-                              ),
-                            )}
-                          </select>
+                            options={sheets.filter((sheet) => sheet[0].id !== current.id).map((sheet) => ({ value: sheet[0].id, label: `Page ${number(sheet[0].id)}` }))}
+                            onChange={moveImageTo}
+                          />
                         </label>
                       )}
                       <div className="mt-2 flex flex-col gap-2">

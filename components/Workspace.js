@@ -25,6 +25,7 @@ import { marginKey, pdfInset } from "@/lib/margins";
 import { deletePages, insertPages, groupPages, movePage, moveTo, pagesOf, moveStamp, placePage, rotatePages, select, shapePages, stampPage } from "@/lib/pages";
 import Cat from "./Cat";
 import CatWheel from "./CatWheel";
+import Dropdown from "./Dropdown";
 import ExportPanel, { SECTION, SUMMARY } from "./ExportPanel";
 import ImageOptions from "./ImageOptions";
 import MoveTo from "./MoveTo";
@@ -741,27 +742,20 @@ export default function Workspace() {
                     </button>
                     {/* The images added on the page if it has any, otherwise the page's own picture. */}
                     {stampTarget && pages.length > 1 && (stampTarget.stamps?.length > 0 || (isImage(stampTarget) && !fileOf(stampTarget).blank)) && (
-                      <select
-                        aria-label="Move image to page"
+                      <Dropdown
+                        ariaLabel="Move image to page"
                         title={
                           stampTarget.stamps?.length > 0
                             ? "Move the images added on the selected page to another page"
                             : "Move the selected page's picture to another page as an added image, leaving this page white"
                         }
-                        className="h-10 rounded border border-control bg-surface px-2 text-sm font-medium text-ink disabled:opacity-40 pointer-coarse:min-h-11"
+                        className="h-10 gap-2 rounded border border-control bg-surface px-3 text-sm font-medium text-ink disabled:opacity-40 pointer-coarse:min-h-11"
                         value=""
+                        placeholder="Move image to…"
                         disabled={busy}
-                        onChange={(event) => event.target.value && (stampTarget.stamps?.length > 0 ? moveImagesTo : movePictureFrom)(event.target.value)}
-                      >
-                        <option value="">Move image to…</option>
-                        {pages.map((page, index) =>
-                          page.id === stampTarget.id ? null : (
-                            <option key={page.id} value={page.id}>
-                              Page {index + 1}
-                            </option>
-                          ),
-                        )}
-                      </select>
+                        options={pages.filter((page) => page.id !== stampTarget.id).map((page) => ({ value: page.id, label: `Page ${pages.indexOf(page) + 1}` }))}
+                        onChange={stampTarget.stamps?.length > 0 ? moveImagesTo : movePictureFrom}
+                      />
                     )}
                     <MoveTo total={sheets.length} disabled={none} onMove={(position) => sendTo(selected, position)} />
                     <span aria-hidden className="px-1 text-sm font-semibold">
