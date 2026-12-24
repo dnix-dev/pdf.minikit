@@ -3,7 +3,6 @@
 import { useRef, useState } from "react";
 import { fillName, savedName, saveName, SNIPPETS, splitBaseName } from "@/lib/names";
 import { parseRanges } from "@/lib/ranges";
-import { ChevronDownIcon, ChevronUpIcon } from "./PreviewIcons";
 
 /**
  * A foldable section of the panel. On a wide screen the sections keep their order, a folded one
@@ -170,20 +169,20 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
         </details>
       </div>
 
-      <section className="shrink-0 space-y-3 border-t border-line bg-surface p-4 pb-0 max-[899px]:border-t-0 max-[899px]:pb-4">
-        <h2 className="font-display text-xl font-bold leading-tight">
-          <button
-            type="button"
-            className="-mx-1 flex w-[calc(100%+0.5rem)] items-center justify-between rounded px-1 text-left pointer-coarse:min-h-11"
-            aria-expanded={open}
+      <section className="shrink-0 border-t border-line bg-surface max-[899px]:border-t-0">
+        <details open={open}>
+          {/* Pressed, it follows the state here, so that the section can start folded. */}
+          <summary
+            className={SUMMARY}
             title={open ? "Hide the file name" : "Show the file name"}
-            onClick={() => setOpen(!open)}
+            onClick={(event) => {
+              event.preventDefault();
+              setOpen(!open);
+            }}
           >
             Export
-            {open ? <ChevronDownIcon size={18} /> : <ChevronUpIcon size={18} />}
-          </button>
-        </h2>
-        <div className={`space-y-3 ${open ? "" : "hidden"}`}>
+          </summary>
+          <div className="space-y-3 px-4 pb-3">
         {/* The outer box keeps the spacing, so that the inner one can reach past it. */}
         <div>
           <div
@@ -246,15 +245,16 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
               + {SHORT[label] ?? label}
             </button>
           ))}
+          </div>
         </div>
-        </div>
+        </details>
         {first && !disabled && (
-          <p className="text-sm text-muted">
+          <p className="px-4 pb-3 text-sm text-muted">
             Saves as <span className="break-all rounded bg-tint px-1 font-semibold text-ink">{filled()}</span>
           </p>
         )}
       </section>
-      <div className="shrink-0 space-y-2 bg-surface p-4 pt-3 max-[899px]:sticky max-[899px]:bottom-0 max-[899px]:z-10 max-[899px]:border-t max-[899px]:border-line">
+      <div className="shrink-0 space-y-3 bg-surface px-4 pb-4 max-[899px]:sticky max-[899px]:pt-3 max-[899px]:bottom-0 max-[899px]:z-10 max-[899px]:border-t max-[899px]:border-line">
         <p role="status" className="text-sm text-muted empty:hidden">
           {progress}
         </p>
