@@ -3,8 +3,18 @@
 import { useRef, useState } from "react";
 import { fillName, savedName, saveName, SNIPPETS, splitBaseName } from "@/lib/names";
 import { parseRanges } from "@/lib/ranges";
-import { revealWhenOpened } from "@/lib/reveal";
 import { ChevronDownIcon, ChevronUpIcon } from "./PreviewIcons";
+
+/**
+ * A foldable section of the panel. On a wide screen the sections keep their order, a folded one
+ * is just its heading, and the open ones share the height that is left, each scrolling inside itself.
+ */
+export const SECTION =
+  "border-b border-line min-[900px]:shrink-0 min-[900px]:open:min-h-0 min-[900px]:open:flex-1 min-[900px]:open:overflow-y-auto";
+
+/** A section's heading, with its caret. It stays at the top of the section while the rest of it scrolls. */
+export const SUMMARY =
+  "cursor-pointer font-display text-lg font-bold pointer-coarse:min-h-11 pointer-coarse:leading-[2.75rem] px-4 pb-3 pt-4 min-[900px]:sticky min-[900px]:top-0 min-[900px]:z-10 min-[900px]:bg-surface";
 
 const button = "rounded px-3 py-2 text-sm font-medium disabled:opacity-40 pointer-coarse:min-h-11";
 const primary = `${button} bg-ink text-surface`;
@@ -116,12 +126,11 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
 
   return (
     <>
-      <div className="min-h-0 flex-1 divide-y divide-line overflow-y-auto overflow-x-hidden overscroll-contain bg-surface max-[899px]:overflow-visible">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden overscroll-contain bg-surface max-[899px]:overflow-visible">
         {children}
-        {/* Closed to begin with, so that the panel stays short. */}
-        <details open className="p-4">
-          <summary onClick={revealWhenOpened} className="cursor-pointer font-display text-lg font-bold pointer-coarse:min-h-11 pointer-coarse:leading-[2.75rem]">Split into a ZIP</summary>
-          <div className="space-y-2 pt-3">
+        <details open className={SECTION}>
+          <summary className={SUMMARY}>Split into a ZIP</summary>
+          <div className="space-y-2 px-4 pb-4">
             <h3 className="text-sm font-medium">By page range</h3>
             <form
               className="flex gap-2"
@@ -238,12 +247,12 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
             </button>
           ))}
         </div>
-        {first && (
+        </div>
+        {first && !disabled && (
           <p className="text-sm text-muted">
             Saves as <span className="break-all rounded bg-tint px-1 font-semibold text-ink">{filled()}</span>
           </p>
         )}
-        </div>
       </section>
       <div className="shrink-0 space-y-2 bg-surface p-4 pt-3 max-[899px]:sticky max-[899px]:bottom-0 max-[899px]:z-10 max-[899px]:border-t max-[899px]:border-line">
         <p role="status" className="text-sm text-muted empty:hidden">

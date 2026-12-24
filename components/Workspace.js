@@ -22,11 +22,10 @@ import { commit, createHistory, redo, undo } from "@/lib/history";
 import { DEFAULT_IMAGE_OPTIONS, layoutFor, references, sheetFor } from "@/lib/layout";
 import { loadFile, RejectedFile } from "@/lib/load-file";
 import { marginKey, pdfInset } from "@/lib/margins";
-import { revealWhenOpened } from "@/lib/reveal";
 import { deletePages, insertPages, groupPages, movePage, moveTo, pagesOf, moveStamp, placePage, rotatePages, select, shapePages, stampPage } from "@/lib/pages";
 import Cat from "./Cat";
 import CatWheel from "./CatWheel";
-import ExportPanel from "./ExportPanel";
+import ExportPanel, { SECTION, SUMMARY } from "./ExportPanel";
 import ImageOptions from "./ImageOptions";
 import MoveTo from "./MoveTo";
 import PagePreview from "./PagePreview";
@@ -839,9 +838,9 @@ export default function Workspace() {
             className="flex flex-col bg-surface shadow-sheet min-[900px]:min-h-0 min-[900px]:w-72 min-[900px]:shrink-0 max-[899px]:contents"
           >
             <ExportPanel pages={pages} sheets={sheets} files={files} selected={selected} busy={busy} onPreview={previewSelected} onExport={exportFiles} progress={progress} failure={exportError}>
-              <section className="p-4">
-                <h2 className="mb-3 font-display text-xl font-bold leading-tight">Files ({files.length})</h2>
-                <ul className="space-y-3">
+              <details open className={SECTION}>
+                <summary className={SUMMARY}>Files ({files.length})</summary>
+                <ul className="space-y-3 px-4 pb-4">
                   {files.map((item, index) => (
                     <li
                       key={item.id}
@@ -878,12 +877,11 @@ export default function Workspace() {
                     </li>
                   ))}
                 </ul>
-              </section>
+              </details>
 
-              {/* Closed to begin with, so that the panel stays short. */}
-              <details open className="p-4">
-                <summary onClick={revealWhenOpened} className="cursor-pointer font-display text-lg font-bold pointer-coarse:min-h-11 pointer-coarse:leading-[2.75rem]">Page layout</summary>
-                <div className="pt-3">
+              <details open className={SECTION}>
+                <summary className={SUMMARY}>Page layout</summary>
+                <div className="px-4 pb-4">
                   <ImageOptions
                     options={imageOptions}
                     hasImages={pages.some((page) => files.find((item) => item.id === page.fileId).kind === "image")}
