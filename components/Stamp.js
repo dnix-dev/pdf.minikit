@@ -59,7 +59,10 @@ export default function Stamp({ stamp, viewport, movable, free, inset, selected 
       },
       onPointerMove: (event) => {
         // Dragging the whole image, not a handle: show which thumbnail it would go to.
-        if (!handle && onTransfer && event.buttons) lightThumb(event);
+        if (!handle && onTransfer && event.buttons && src) {
+          const turned = box.angle % 180 !== 0;
+          lightThumb(event, { src, width: turned ? shown.height : shown.width, height: turned ? shown.width : shown.height, angle: box.angle });
+        }
         own.onPointerMove(event);
       },
     };

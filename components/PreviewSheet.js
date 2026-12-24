@@ -62,13 +62,24 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
       });
     },
   });
-  // While the picture is dragged, the thumbnail under the pointer lights up.
+  // While the picture is dragged, the thumbnail under the pointer lights up, and a copy of it follows the pointer.
+  const [pictureSrc, setPictureSrc] = useState(null);
+  useEffect(() => {
+    if (file.kind !== "image" || file.blank || !onMovePicture) return;
+    const url = URL.createObjectURL(file.file);
+    setPictureSrc(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file, onMovePicture]);
   const dragBind = () => {
     const own = bind();
     return {
       ...own,
       onPointerMove: (event) => {
-        if (onMovePicture && event.buttons) lightThumb(event);
+        if (onMovePicture && event.buttons && pictureSrc) {
+          // The picture as it sits in its box, turned the way the page has it.
+          const turned = page.rotation % 180 !== 0;
+          lightThumb(event, { src: pictureSrc, width: turned ? shown.height : shown.width, height: turned ? shown.width : shown.height, angle: page.rotation });
+        }
         own.onPointerMove(event);
       },
     };
