@@ -92,11 +92,13 @@ export default function Workspace() {
     else if (name === "walk") cat?.play?.("walk");
     else if (name === "sleep") cat?.play?.("bedtime");
     else if (name === "groom") cat?.play?.("lick");
+    else if (name === "hop") cat?.play?.("hop");
   }, [closeWheel]);
   // False when the browser has no WebGL: the cat is not drawn, and its room goes.
   const [catWorks, setCatWorks] = useState(true);
   // In the workspace the cat has the free space beside the page actions, and only when it fits there.
   const catZone = useRef(null);
+  const ledgeB = useRef(null);
   const sheetScroll = useRef(null);
   const [zoneWidth, setZoneWidth] = useState(0);
   const [wide, setWide] = useState(false);
@@ -593,7 +595,7 @@ export default function Workspace() {
         <div className={`relative flex min-h-0 flex-1 ${catWorks ? "mt-20 lg:mt-[84px] [@media(max-height:640px)]:mt-[4.5rem] [@media(max-height:640px)]:lg:mt-[4.5rem]" : "mt-4"}`}>
           {/* As wide as the sheet, so the cat can walk along its edge and never past it. */}
           <Cat mode="roam" onAvailable={setCatWorks} onTap={() => openWheel(true)} onHover={() => openWheel(false)} controlRef={catControl} className="absolute inset-x-0 bottom-full z-10" />
-          {wheel && <CatWheel anchor={wheel} pinned={wheel.pinned} onPick={pickCatAction} onClose={closeWheel} />}
+          {wheel && <CatWheel anchor={wheel} pinned={wheel.pinned} hop={!!catControl.current?.canHop?.()} onPick={pickCatAction} onClose={closeWheel} />}
           <div
             className={`@container relative flex flex-1 flex-col justify-center gap-5 bg-surface px-7 shadow-sheet lg:gap-7 lg:px-28 [@media(max-height:640px)]:gap-3 [@media(max-height:640px)]:lg:gap-3 ${
               dropping ? "outline-2 -outline-offset-8 outline-dashed outline-accent" : ""
@@ -695,7 +697,7 @@ export default function Workspace() {
         <div className="flex flex-col gap-5 min-[900px]:min-h-0 min-[900px]:flex-1 min-[900px]:flex-row">
           <section aria-label="Pages" className="flex min-w-0 flex-col min-[900px]:min-h-0 min-[900px]:flex-1">
             <div className="flex items-end gap-3">
-              <div role="toolbar" aria-label="Page actions" className="mb-3 flex min-w-0 flex-wrap items-center gap-2">
+              <div role="toolbar" aria-label="Page actions" className="mb-3 flex min-w-0 flex-1 flex-wrap items-center gap-2">
                 <div className={group}>
                   <button type="button" className={bare} aria-label="Undo" title="Undo" disabled={busy || history.past.length === 0} onClick={() => setHistory(undo)}>
                     <UndoIcon />
@@ -785,12 +787,12 @@ export default function Workspace() {
                   {selected.size} selected of {pageCount}
                 </span>
               </div>
-              {/* The free space beside the actions: the cat walks along the sheet's edge here, and only when it fits. */}
-              <div ref={catZone} aria-hidden className="relative h-0 min-w-0 flex-1 max-[899px]:hidden">
+              {/* The cat's ledge: always the same width (wider on big screens, so it has room to walk), at the right end of the row, so that selecting pages does not change it. The actions wrap in the room beside it. */}
+              <div ref={catZone} aria-hidden className="relative h-0 w-72 shrink-0 min-[1280px]:w-96 max-[899px]:hidden">
                 {wide && zoneWidth >= 180 && (
-                  <Cat mode="roam" intro={false} onTap={() => openWheel(true)} onHover={() => openWheel(false)} controlRef={catControl} className="absolute inset-x-0 bottom-full z-10" />
+                  <Cat mode="roam" intro={false} size={0.7} onTap={() => openWheel(true)} onHover={() => openWheel(false)} controlRef={catControl} ledges={() => [ledgeB.current]} className="absolute inset-x-0 bottom-full z-10" />
                 )}
-                {wheel && <CatWheel anchor={wheel} pinned={wheel.pinned} onPick={pickCatAction} onClose={closeWheel} />}
+                {wheel && <CatWheel anchor={wheel} pinned={wheel.pinned} hop={!!catControl.current?.canHop?.()} onPick={pickCatAction} onClose={closeWheel} />}
               </div>
             </div>
 
@@ -830,8 +832,10 @@ export default function Workspace() {
           <aside
             id="panel"
             aria-label="Files and export"
-            className="flex flex-col bg-surface shadow-sheet min-[900px]:min-h-0 min-[900px]:w-72 min-[900px]:shrink-0 max-[899px]:contents"
+            className="flex flex-col bg-surface shadow-sheet min-[900px]:relative min-[900px]:min-h-0 min-[900px]:w-72 min-[900px]:shrink-0 max-[899px]:contents"
           >
+            {/* A second ledge for the cat, on the top edge of this panel: it can leap across to it and back. */}
+            {hasWork && wide && <div ref={ledgeB} aria-hidden className="pointer-events-none absolute bottom-full left-0 z-10 w-48 max-[899px]:hidden" style={{ height: 90 }} />}
             <ExportPanel pages={pages} sheets={sheets} files={files} selected={selected} busy={busy} onPreview={previewSelected} onExport={exportFiles} progress={progress} failure={exportError}>
               <FoldSection name="files" title={`Files (${files.length})`} defaultOpen>
                 <ul className="space-y-3 px-4 pb-4">

@@ -15,20 +15,23 @@ import { useEffect, useRef, useState } from "react";
  */
 
 // Each wedge: the angle of its middle (degrees, 0 = right, 90 = down) and its arrow key.
-const ITEMS = [
-  { id: "run", label: "Run", angle: -90, key: "ArrowUp" },
-  { id: "walk", label: "Walk", angle: 0, key: "ArrowRight" },
-  { id: "sleep", label: "Sleep", angle: 90, key: "ArrowDown" },
-  { id: "groom", label: "Groom", angle: 180, key: "ArrowLeft" },
+const BASE = [
+  { id: "run", label: "Run", key: "ArrowUp" },
+  { id: "walk", label: "Walk", key: "ArrowRight" },
+  { id: "sleep", label: "Sleep", key: "ArrowDown" },
+  { id: "groom", label: "Groom", key: "ArrowLeft" },
 ];
 
-const SPAN = 41; // half the angle of a wedge, so there is a small gap between wedges
+// With a second ledge in reach there is a fifth wedge, the hop, so the five share the ring (and the key is H).
+const HOP = { id: "hop", label: "Hop", key: "h" };
+const ANGLES = { 4: [-90, 0, 90, 180], 5: [-90, -18, 54, 126, 198] };
+const spanOf = (count) => (count > 4 ? 33 : 41); // half the angle of a wedge, so there is a small gap between wedges
 const rad = (deg) => (deg * Math.PI) / 180;
 
 /** The outline of one ring segment centred on `angle`, between the radii `ri` and `ro`, round the point (c, c). */
-function wedgePath(angle, ri, ro, c) {
-  const a1 = rad(angle - SPAN);
-  const a2 = rad(angle + SPAN);
+function wedgePath(angle, ri, ro, c, span) {
+  const a1 = rad(angle - span);
+  const a2 = rad(angle + span);
   const p = (r, a) => `${(c + r * Math.cos(a)).toFixed(2)} ${(c + r * Math.sin(a)).toFixed(2)}`;
   return `M ${p(ro, a1)} A ${ro} ${ro} 0 0 1 ${p(ro, a2)} L ${p(ri, a2)} A ${ri} ${ri} 0 0 0 ${p(ri, a1)} Z`;
 }
@@ -69,6 +72,16 @@ function Icon({ id, x, y, size }) {
       </svg>
     );
   }
+  if (id === "hop") {
+    // an arc from one ledge to another, with an arrow head
+    return (
+      <svg {...common}>
+        <path d="M3 19h4M17 19h4" />
+        <path d="M5 17C6 6 18 6 19 15" />
+        <path d="m15.5 12.5 3.5 2.5 2-3.8" />
+      </svg>
+    );
+  }
   // groom: a brush with a handle and bristles
   return (
     <svg {...common}>
@@ -79,8 +92,11 @@ function Icon({ id, x, y, size }) {
   );
 }
 
-export default function CatWheel({ anchor, pinned, onPick, onClose }) {
+export default function CatWheel({ anchor, pinned, hop = false, onPick, onClose }) {
   const refs = useRef({});
+  const list = hop ? [...BASE, HOP] : BASE;
+  const items = list.map((it, i) => ({ ...it, angle: ANGLES[list.length][i] }));
+  const span = spanOf(items.length);
   const [active, setActive] = useState(null);
 
   const scale = anchor.scale || 1;
@@ -137,32 +153,32 @@ export default function CatWheel({ anchor, pinned, onPick, onClose }) {
       onClose(true);
       return;
     }
-    const here = ITEMS.findIndex((it) => refs.current[it.id] === document.activeElement);
+    const here = items.findIndex((it) => refs.current[it.id] === document.activeElement);
     if (e.key === "Enter" || e.key === " ") {
       if (here >= 0) {
         e.preventDefault();
-        onPick(ITEMS[here].id);
+        onPick(items[here].id);
       }
       return;
     }
-    let to = ITEMS.find((it) => it.key === e.key);
-    if (e.key === "Tab") to = ITEMS[(Math.max(here, 0) + (e.shiftKey ? ITEMS.length - 1 : 1)) % ITEMS.length];
-    else if (e.key === "Home") to = ITEMS[0];
-    else if (e.key === "End") to = ITEMS[ITEMS.length - 1];
+    let to = items.find((it) => it.key === e.key);
+    if (e.key === "Tab") to = items[(Math.max(here, 0) + (e.shiftKey ? items.length - 1 : 1)) % items.length];
+    else if (e.key === "Home") to = items[0];
+    else if (e.key === "End") to = items[items.length - 1];
     if (to) {
       e.preventDefault();
       refs.current[to.id]?.focus();
     }
   }
 
-  const shown = ITEMS.find((it) => it.id === active);
+  const shown = items.find((it) => it.id === active);
   const mid = (ri + ro) / 2;
 
   return (
     <div data-cat-wheel className="pointer-events-none fixed inset-0 z-50">
       <div className="cat-wheel absolute" style={{ left: cx - ro, top: cy - ro, width: size, height: size, pointerEvents: "none" }}>
         <svg role="menu" aria-label="Cat actions" viewBox={`0 0 ${size} ${size}`} width={size} height={size} onKeyDown={onKeyDown} className="overflow-visible" style={{ pointerEvents: "none" }}>
-          {ITEMS.map((it) => (
+          {items.map((it) => (
             <g
               key={it.id}
               ref={(el) => {
@@ -181,7 +197,7 @@ export default function CatWheel({ anchor, pinned, onPick, onClose }) {
               onBlur={() => setActive((a) => (a === it.id ? null : a))}
             >
               <title>{it.label}</title>
-              <path d={wedgePath(it.angle, ri, ro, ro)} />
+              <path d={wedgePath(it.angle, ri, ro, ro, span)} />
               <Icon id={it.id} x={ro + mid * Math.cos(rad(it.angle))} y={ro + mid * Math.sin(rad(it.angle))} size={28 * Math.max(scale, 0.85)} />
             </g>
           ))}
