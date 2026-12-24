@@ -30,7 +30,7 @@ import ImageOptions from "./ImageOptions";
 import MoveTo from "./MoveTo";
 import PagePreview from "./PagePreview";
 import PerPageSelect from "./PerPageSelect";
-import { stampFromFile } from "@/lib/stamps";
+import { fanOut, stampForPicture, stampFromFile } from "@/lib/stamps";
 import PageTile from "./PageTile";
 import { RedoIcon, RotateLeftIcon, RotateRightIcon, TrashIcon, UndoIcon } from "./PreviewIcons";
 import ShapeSelect from "./ShapeSelect";
@@ -400,16 +400,34 @@ export default function Workspace() {
     else openPreview(id);
   }
 
-  // Puts an image on top of the selected page, then opens the preview to position it.
-  async function addImageToPage(picked) {
+  // Puts an image on top of the selected page, a PDF page or a picture, then opens the preview to position it.
+  async function addImageToPage(list) {
     const page = stampTarget;
-    try {
-      const pdfPage = await fileOf(page).rendered.getPage(page.index + 1);
-      const added = await stampFromFile(picked, pdfPage, page.rotation);
+    const onPicture = isImage(page);
+    const made = [];
+    const unread = [];
+    for (const picked of list) {
+      try {
+        if (onPicture) {
+          // A picture takes the image on the picture as it is shown, so measure it turned.
+          const bitmap = await createImageBitmap(fileOf(page).file, { imageOrientation: "from-image" });
+          const [width, height] = page.rotation % 180 ? [bitmap.height, bitmap.width] : [bitmap.width, bitmap.height];
+          bitmap.close();
+          made.push(await stampForPicture(picked, width, height));
+        } else {
+          const pdfPage = await fileOf(page).rendered.getPage(page.index + 1);
+          made.push(await stampFromFile(picked, pdfPage, page.rotation));
+        }
+      } catch {
+        unread.push(picked);
+      }
+    }
+    if (made.length > 0) {
       openPreview(page.id);
-      changeInPreview((current) => stampPage(current, page.id, [...(page.stamps ?? []), added]));
-    } catch {
-      setRejected([{ id: crypto.randomUUID(), name: picked.name, message: "This image could not be read." }]);
+      changeInPreview((current) => stampPage(current, page.id, [...(page.stamps ?? []), ...fanOut(made, onPicture)]));
+    }
+    if (unread.length > 0) {
+      setRejected(unread.map((picked) => ({ id: crypto.randomUUID(), name: picked.name, message: "This image could not be read." })));
     }
   }
 
@@ -509,7 +527,7 @@ export default function Workspace() {
 
   const changePerPage = (ids, perPage) => changePages((current) => setPerPage(current, isImage, ids, perPage));
   const onlyPage = selected.size === 1 ? pages.find((page) => selected.has(page.id)) : undefined;
-  const stampTarget = onlyPage && !isImage(onlyPage) ? onlyPage : undefined;
+  const stampTarget = onlyPage;
   const chosenImages = pages.filter((page) => selected.has(page.id) && isImage(page));
   const counts = new Set(chosenImages.map((page) => page.perPage ?? ""));
   const chosenSheets = sheets.filter((sheet) => isImage(sheet[0]) && sheet.some((page) => selected.has(page.id))).length;
@@ -714,7 +732,7 @@ export default function Workspace() {
                       type="button"
                       className={ctl}
                       disabled={busy || !stampTarget}
-                      title="Add an image on top of one selected PDF page"
+                      title="Add an image on top of one selected page"
                       onClick={() => stampInput.current.click()}
                     >
                       Add image
@@ -745,10 +763,12 @@ export default function Workspace() {
                   type="file"
                   hidden
                   data-testid="toolbar-stamp-input"
+                  multiple
                   accept={IMAGE_ACCEPT}
                   onChange={(event) => {
-                    if (event.target.files[0]) addImageToPage(event.target.files[0]);
+                    const picked = Array.from(event.target.files);
                     event.target.value = "";
+                    if (picked.length > 0 && stampTarget) addImageToPage(picked);
                   }}
                 />
                 {/* Always present, so that screen readers hear the count change. */}
@@ -931,13 +951,31 @@ export default function Workspace() {
           }
           problems={[
             ...rejected.map((entry) => `${entry.name}: ${entry.message}`),
-            ...repeats.map((entry) => `${entry.file.name} is already added. Close the preview to add it again.`),
+            ...repeats.map((entry) => ({
+              text: `${entry.file.name} is already added.`,
+              actions: [
+                {
+                  label: "Add anyway",
+                  run: () => {
+                    setRepeats((current) => current.filter((other) => other !== entry));
+                    addFiles([entry.file], entry.beforeId, true);
+                  },
+                },
+                { label: "Dismiss", run: () => setRepeats((current) => current.filter((other) => other !== entry)) },
+              ],
+            })),
           ]}
           onMoveTo={
             previewOnly
               ? undefined
               : (id, position) => changeInPreview((current) => moveTo(current, isImage, imageOptions.perPage, new Set([id]), position))
           }
+          // A preview of only the selected pages is a view, so a page deleted there goes from the workspace too.
+          onDelete={(ids, nextId) => {
+            changeInPreview((current) => deletePages(current, ids, sheets));
+            setSelected((current) => new Set([...current].filter((id) => !ids.has(id))));
+            setPreviewId(nextId);
+          }}
           onClose={() => setPreviewId(null)}
         />
       )}

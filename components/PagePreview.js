@@ -6,7 +6,7 @@ import { IMAGE_ACCEPT } from "@/lib/image-types";
 import { layoutFor, sheetFor } from "@/lib/layout";
 import { groupPages } from "@/lib/pages";
 import { placeNotice, stampNotice } from "@/lib/notices";
-import { stampFromFile } from "@/lib/stamps";
+import { alignedStamp, canRestack, fanOut, pictureViewport, restack, stampForPicture, stampFromFile, stampSpare } from "@/lib/stamps";
 import MoveTo from "./MoveTo";
 import PreviewSheet from "./PreviewSheet";
 import PreviewStrip from "./PreviewStrip";
@@ -18,6 +18,7 @@ import {
   RedoIcon,
   RotateLeftIcon,
   RotateRightIcon,
+  TrashIcon,
   UndoIcon,
 } from "./PreviewIcons";
 import ShapeSelect from "./ShapeSelect";
@@ -62,14 +63,15 @@ const heading = "font-display text-xl font-bold leading-tight text-ink";
  * `cells` hold each one's name, whether it is the current place and whether it would move the picture.
  * The arrow keys move between them, and Tab goes in and out as one stop.
  */
-function AlignPad({ cells, onPick }) {
+function AlignPad({ cells, columns, onPick }) {
   const refs = useRef([]);
   const [roving, setRoving] = useState(null);
   const pressed = cells.findIndex((cell) => cell.pressed);
-  const stop = roving ?? (pressed >= 0 ? pressed : 4);
+  const stop = Math.min(roving ?? (pressed >= 0 ? pressed : Math.floor(cells.length / 2)), cells.length - 1);
 
   function onKeyDown(event, index) {
-    const [row, column] = [Math.floor(index / 3), index % 3];
+    const rows = cells.length / columns;
+    const [row, column] = [Math.floor(index / columns), index % columns];
     const next = {
       ArrowLeft: [row, column - 1],
       ArrowRight: [row, column + 1],
@@ -78,14 +80,14 @@ function AlignPad({ cells, onPick }) {
     }[event.key];
     if (!next) return;
     event.preventDefault();
-    if (next[0] < 0 || next[0] > 2 || next[1] < 0 || next[1] > 2) return;
-    const target = next[0] * 3 + next[1];
+    if (next[0] < 0 || next[0] >= rows || next[1] < 0 || next[1] >= columns) return;
+    const target = next[0] * columns + next[1];
     setRoving(target);
     refs.current[target]?.focus();
   }
 
   return (
-    <div role="group" aria-label="Align picture" data-pad className="grid shrink-0 grid-cols-3 rounded border border-control bg-surface p-1">
+    <div role="group" aria-label="Align picture" data-pad style={{ gridTemplateColumns: `repeat(${columns}, auto)` }} className="grid w-fit shrink-0 rounded border border-control bg-surface p-1">
       {cells.map((cell, index) => (
         <button
           key={cell.label}
@@ -131,7 +133,7 @@ async function measurePage(file, page) {
  * A scrolling view of `pages` in a modal, with zoom and text search.
  * `currentId` is the page in view; `onCurrent` reports when it changes.
  */
-export default function PagePreview({ pages, files, layout, likes, currentId, number, note, disabled, onCurrent, canUndo, canRedo, onUndo, onRedo, onShape, onPlace, onStamps, onRotate, onMove, onMoveTo, onAddPages, problems = [], onClose }) {
+export default function PagePreview({ pages, files, layout, likes, currentId, number, note, disabled, onCurrent, canUndo, canRedo, onUndo, onRedo, onShape, onPlace, onStamps, onRotate, onMove, onMoveTo, onDelete, onAddPages, problems = [], onClose }) {
   const dialog = useRef(null);
   const scroller = useRef(null);
   const findInput = useRef(null);
@@ -184,6 +186,11 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     say(stampNotice(pageOf(id).stamps ?? [], next));
     onStamps(id, next);
   }
+  // Removes the whole output page in view; the preview moves on to the next one, or the one before.
+  function removePage() {
+    const next = sheets[at + 1] ?? sheets[at - 1];
+    onDelete(new Set(sheets[at].map((page) => page.id)), next?.[0].id ?? null);
+  }
   function shape(id, orientation) {
     onShape(id, orientation);
     say("Page orientation changed");
@@ -206,6 +213,17 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   const at = Math.max(0, sheets.findIndex(holds(currentId)));
   const current = pages.find((page) => page.id === currentId) ?? pages[0];
 
+  /** The size of the output page the current picture is on, in the units the layout uses. */
+  function pageOfPicture() {
+    const meta = metas.current.get(keyOf(current));
+    const sheet = sheets.find(holds(current.id));
+    if (!meta || !sheet) return null;
+    const sideways = current.rotation % 180 !== 0;
+    const [width, height] = sideways ? [meta.height, meta.width] : [meta.width, meta.height];
+    const slot = sheet.findIndex((page) => page.id === current.id);
+    return sheetFor(width, height, true, layoutFor(sheet[0], layout), likes.get(current.id), current.place, slot)?.page ?? null;
+  }
+
   /** Whether choosing a position would move the current image at all. */
   function moves(setting, dragged, value) {
     const meta = metas.current.get(keyOf(current));
@@ -219,6 +237,21 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     const now = where(current.place);
     const next = where({ ...current.place, [setting]: value, [dragged]: undefined });
     return !now || !next || Math.abs(now.x - next.x) > 0.5 || Math.abs(now.y - next.y) > 0.5;
+  }
+  /** Whether the current image has any spare room along an axis: its two ends would sit apart. */
+  function room(setting, dragged, first, last) {
+    const meta = metas.current.get(keyOf(current));
+    const sheet = sheets.find(holds(current.id));
+    if (!meta || !sheet) return true;
+    const sideways = current.rotation % 180 !== 0;
+    const [width, height] = sideways ? [meta.height, meta.width] : [meta.width, meta.height];
+    const shaped = layoutFor(sheet[0], layout);
+    const slot = sheet.findIndex((page) => page.id === current.id);
+    const where = (value) =>
+      sheetFor(width, height, true, shaped, likes.get(current.id), { ...current.place, [setting]: value, [dragged]: undefined }, slot)?.box;
+    const [one, other] = [where(first), where(last)];
+    if (!one || !other) return true;
+    return Math.abs(one.x - other.x) > 0.5 || Math.abs(one.y - other.y) > 0.5;
   }
   const listKey = pages.map((page) => page.id).join();
   const ready = area && measured === listKey;
@@ -439,16 +472,31 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     setTyped(null);
   }
 
-  async function addImage(picked) {
+  // Any number of images can be picked at once; each goes on the page, the last one selected.
+  async function addImages(list) {
     setAddError("");
     const meta = metas.current.get(keyOf(current));
-    try {
-      const added = await stampFromFile(picked, meta.page, current.rotation);
-      stamp(current.id, [...(current.stamps ?? []), added]);
-      setSelectedStamp(added.id);
-    } catch {
-      setAddError(`${picked.name}: this image could not be read.`);
+    const onPicture = fileOf(current).kind === "image";
+    const made = [];
+    const unread = [];
+    for (const picked of list) {
+      try {
+        // Both go on the output page, in the middle of it, as their own thing.
+        made.push(
+          onPicture
+            ? await stampForPicture(picked, ...(pageOfPicture() ?? [meta.width, meta.height]))
+            : await stampFromFile(picked, meta.page, current.rotation),
+        );
+      } catch {
+        unread.push(picked.name);
+      }
     }
+    if (made.length > 0) {
+      const added = fanOut(made, onPicture);
+      stamp(current.id, [...(current.stamps ?? []), ...added]);
+      setSelectedStamp(added[added.length - 1].id);
+    }
+    if (unread.length > 0) setAddError(`${unread.join(", ")}: ${unread.length === 1 ? "this image" : "these images"} could not be read.`);
   }
 
   const step = (by) => matches.length > 0 && setActive((active + by + matches.length) % matches.length);
@@ -497,30 +545,92 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   );
 
   const isImage = fileOf(current).kind === "image";
-  const isPdf = fileOf(current).kind === "pdf";
   const stamps = current.stamps ?? [];
-  const picked = isPdf ? stamps.find((added) => added.id === selectedStamp) : undefined;
+  const picked = stamps.find((added) => added.id === selectedStamp);
   const pageNumber = shared ? at + 1 : number(currentId);
   // This page's own choice, named so it does not hide the place() function.
   const own = current.place;
   const chosenOf = (setting, dragged) => own?.[setting] ?? (own?.[dragged] === undefined ? layout[setting] : null);
   const [chosenRow, chosenColumn] = [chosenOf("position", "cy"), chosenOf("align", "cx")];
+  // An axis with no spare room (a picture as wide as the page, say) drops out of the pad, so a
+  // full-width picture gets only top, middle and bottom, and a full-height one left, centre and right.
+  const roomY = isImage ? room("position", "cy", "top", "bottom") : true;
+  const roomX = isImage ? room("align", "cx", "left", "right") : true;
+  const padRows = roomY || !roomX ? ROWS : [null];
+  const padColumns = roomX || !roomY ? COLUMNS : [null];
   // A place is open when it would move the picture along either axis.
-  const cells = ROWS.flatMap(([row, rowName]) =>
-    COLUMNS.map(([column, columnName]) => ({
-      row,
-      column,
-      label: `Align ${rowName} ${columnName}`,
-      pressed: isImage && chosenRow === row && chosenColumn === column,
-      enabled: !disabled && isImage && (moves("position", "cy", row) || moves("align", "cx", column)),
-    })),
+  const cells = padRows.flatMap((rowPair) =>
+    padColumns.map((columnPair) => {
+      const [row, rowName] = rowPair ?? [];
+      const [column, columnName] = columnPair ?? [];
+      return {
+        row,
+        column,
+        label: `Align ${[rowName, columnName].filter(Boolean).join(" ")}`,
+        pressed: isImage && (!row || chosenRow === row) && (!column || chosenColumn === column),
+        enabled: !disabled && isImage && ((row && moves("position", "cy", row)) || (column && moves("align", "cx", column))),
+      };
+    }),
   );
-  // One click is one change: both axes are set together, and a resize is kept.
-  const alignTo = ({ row, column }) => place(currentId, { ...own, position: row, cy: undefined, align: column, cx: undefined });
+  // One click is one change: the axes in the pad are set together, and a resize is kept.
+  const alignTo = ({ row, column }) =>
+    place(currentId, {
+      ...own,
+      ...(row ? { position: row, cy: undefined } : {}),
+      ...(column ? { align: column, cx: undefined } : {}),
+    });
+  // An added image has its own pad, which aligns it to its page and leaves the picture alone.
+  const stampView =
+    picked && isImage
+      ? pictureViewport(...(pageOfPicture() ?? [1, 1]))
+      : picked && metas.current.get(keyOf(current))?.page
+        ? metas.current.get(keyOf(current)).page.getViewport({ scale: 1, rotation: (metas.current.get(keyOf(current)).page.rotate + current.rotation) % 360 })
+        : null;
+  const spare = stampView ? stampSpare(picked, stampView) : { x: true, y: true };
+  const stampRows = spare.y || !spare.x ? ROWS : [null];
+  const stampColumns = spare.x || !spare.y ? COLUMNS : [null];
+  const stampCells = stampView
+    ? stampRows.flatMap((rowPair) =>
+        stampColumns.map((columnPair) => {
+          const [row, rowName] = rowPair ?? [];
+          const [column, columnName] = columnPair ?? [];
+          const target = alignedStamp(picked, stampView, row, column);
+          return {
+            label: `Align image ${[rowName, columnName].filter(Boolean).join(" ")}`,
+            pressed: !target.moves,
+            enabled: !disabled && target.moves,
+            target,
+          };
+        }),
+      )
+    : [];
+  const alignStampTo = ({ target }) =>
+    stamp(current.id, stamps.map((added) => (added.id === picked.id ? { ...added, cx: target.cx, cy: target.cy } : added)));
   function removePicked() {
     stamp(current.id, stamps.filter((added) => added.id !== picked.id));
     setSelectedStamp(null);
   }
+  // Added images are drawn in order, the last one on top. On a picture the picture itself is a layer
+  // too, which an image can go behind; so is a PDF page's own content.
+  const layerFor = (id) => ({
+    front: canRestack(stamps, id),
+    back: canRestack(stamps, id),
+  });
+  const restackBy = (id, toFront) => {
+    const next = restack(stamps, id, toFront);
+    if (next !== stamps) stamp(current.id, next);
+  };
+  // Draws the page itself, a picture or a PDF page's content, over or under the added images.
+  const pageLayer = (
+    <div className="mt-3 grid grid-cols-2 gap-2">
+      <button type="button" className={ctl} title="Draw the picture over the added images" disabled={disabled || !layerFor(null).front} onClick={() => restackBy(null, true)}>
+        To front
+      </button>
+      <button type="button" className={ctl} title="Draw the picture under the added images" disabled={disabled || !layerFor(null).back} onClick={() => restackBy(null, false)}>
+        To back
+      </button>
+    </div>
+  );
   const keepRatio = (
     <label className="flex items-center gap-2.5 text-sm text-ink pointer-coarse:min-h-11">
       <input type="checkbox" className="size-5 accent-accent" checked={locked} onChange={(event) => setLocked(event.target.checked)} />
@@ -596,11 +706,20 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
 
         {[addError, ...problems].filter(Boolean).length > 0 && (
           <div className="flex shrink-0 flex-col items-center gap-1.5 px-4 pt-2">
-            {[addError, ...problems].filter(Boolean).map((text) => (
-              <p key={text} role="alert" className="w-fit max-w-full rounded bg-surface px-3 py-1.5 text-center text-sm text-red-700 shadow-sheet dark:text-red-400">
-                {text}
-              </p>
-            ))}
+            {[addError, ...problems].filter(Boolean).map((problem) => {
+              // A problem is a message, or a message with buttons to act on it.
+              const { text, actions = [] } = typeof problem === "string" ? { text: problem } : problem;
+              return (
+                <p key={text} role="alert" className="flex w-fit max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded bg-surface px-3 py-1.5 text-center text-sm text-red-700 shadow-sheet dark:text-red-400">
+                  <span>{text}</span>
+                  {actions.map((action) => (
+                    <button key={action.label} type="button" disabled={disabled} className="font-medium underline disabled:opacity-40 pointer-coarse:min-h-11" onClick={action.run}>
+                      {action.label}
+                    </button>
+                  ))}
+                </p>
+              );
+            })}
           </div>
         )}
 
@@ -653,8 +772,12 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                         }
                         {...sizeOf(sheet)}
                         fileOf={fileOf}
-                        chosen={currentId}
-                        onChoose={(id) => id !== currentId && onCurrent(id)}
+                        chosen={picked ? null : currentId}
+                        // Pressing a picture picks the picture, so an added image is let go of.
+                        onChoose={(id) => {
+                          setSelectedStamp(null);
+                          if (id !== currentId) onCurrent(id);
+                        }}
                         movable={!disabled}
                         touchMoving={moving}
                         free={!locked}
@@ -701,14 +824,14 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
           >
             <div className="relative flex min-h-0 flex-1 flex-col">
               <div className="min-h-0 flex-1 overflow-y-auto rounded bg-surface p-4">
-                {isImage && (
+                {isImage && !picked && (
                   <>
                     <section aria-labelledby="preview-picture">
                       <h2 id="preview-picture" className={heading}>
                         Picture
                       </h2>
                       <div className="mt-3 flex items-start gap-4">
-                        <AlignPad cells={cells} onPick={alignTo} />
+                        <AlignPad cells={cells} columns={padColumns.length} onPick={alignTo} />
                         <div className="flex min-w-0 flex-col gap-3 pt-1">
                           {keepRatio}
                           <button
@@ -724,6 +847,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                           </button>
                         </div>
                       </div>
+                      {stamps.length > 0 && pageLayer}
                       <div className="mt-3 hidden pointer-coarse:block">
                         <button type="button" className={`${ctl} w-full`} aria-pressed={moving} onClick={() => setMoving(!moving)}>
                           Move image
@@ -739,8 +863,31 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                       <h2 id="preview-image" className={heading}>
                         Image
                       </h2>
-                      <div className="mt-3">{keepRatio}</div>
-                      <div className="mt-3 flex flex-col gap-2">
+                      <div className="mt-3 flex items-start gap-4">
+                        {stampCells.length > 0 && <AlignPad cells={stampCells} columns={stampColumns.length} onPick={alignStampTo} />}
+                        <div className="flex min-w-0 flex-col gap-3 pt-1">{keepRatio}</div>
+                      </div>
+                      <div className="mt-3 grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          className={ctl}
+                          title="Draw this image over the others"
+                          disabled={disabled || !layerFor(picked.id).front}
+                          onClick={() => restackBy(picked.id, true)}
+                        >
+                          To front
+                        </button>
+                        <button
+                          type="button"
+                          className={ctl}
+                          title="Draw this image under the others"
+                          disabled={disabled || !layerFor(picked.id).back}
+                          onClick={() => restackBy(picked.id, false)}
+                        >
+                          To back
+                        </button>
+                      </div>
+                      <div className="mt-2 flex flex-col gap-2">
                         <button type="button" className={`${ctl} w-full`} disabled={disabled} onClick={removePicked}>
                           Remove image
                         </button>
@@ -768,15 +915,33 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                   </div>
                   <ShapeSelect stacked value={sheets[at][0].orientation ?? ""} disabled={disabled} onChange={(orientation) => shape(currentId, orientation)} />
                   {onMoveTo && sheets.length > 1 && <MoveTo stacked total={sheets.length} disabled={disabled} className={ctl} onMove={send} />}
+                  {onDelete && (
+                    <button type="button" className={`${ctl} w-full`} title="Delete this page" disabled={disabled} onClick={removePage}>
+                      <TrashIcon size={16} />
+                      Delete page
+                    </button>
+                  )}
                 </section>
-                {isPdf && !picked && (
+                {/* A PDF page has no Picture section, so its layer buttons are on their own. */}
+                {!isImage && !picked && stamps.length > 0 && (
+                  <>
+                    <hr className="my-4 border-line" />
+                    <section aria-labelledby="preview-layer">
+                      <h2 id="preview-layer" className={heading}>
+                        Page layer
+                      </h2>
+                      {pageLayer}
+                    </section>
+                  </>
+                )}
+                {!picked && (
                   <>
                     <hr className="my-4 border-line" />
                     <button
                       type="button"
                       className={`${ctl} w-full font-semibold`}
                       disabled={disabled || !ready}
-                      title="Add an image on top of this PDF page"
+                      title={isImage ? "Add an image on top of this picture" : "Add an image on top of this PDF page"}
                       onClick={() => addInput.current.click()}
                     >
                       Add image
@@ -810,10 +975,12 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
           type="file"
           hidden
           data-testid="stamp-input"
+          multiple
           accept={IMAGE_ACCEPT}
           onChange={(event) => {
-            if (event.target.files[0]) addImage(event.target.files[0]);
+            const picked = Array.from(event.target.files);
             event.target.value = "";
+            if (picked.length > 0) addImages(picked);
           }}
         />
 

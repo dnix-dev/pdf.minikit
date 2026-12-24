@@ -5,6 +5,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { useEffect, useState } from "react";
 import { layoutFor, sheetFor } from "@/lib/layout";
 import { SHEET_PREFIX } from "./SheetFrame";
+import { StampLayer } from "./Thumbnail";
 
 /** One image where it goes on the finished page. */
 function Placed({ file, page, layout, like, slot, paper }) {
@@ -55,9 +56,20 @@ export function SheetPicture({ sheet, fileOf, options, likes }) {
         className={`relative overflow-hidden bg-white ring-1 ring-[#dddbe4] ${paper[0] > paper[1] ? "w-full" : "h-full"}`}
         style={{ aspectRatio: `${paper[0]} / ${paper[1]}` }}
       >
+        {sheet.some((page) => page.stamps?.some((stamp) => stamp.behind)) && (
+          <div className="absolute inset-0">
+            <StampLayer stamps={sheet.flatMap((page) => page.stamps ?? [])} aspect={paper[0] / paper[1]} under />
+          </div>
+        )}
         {sheet.map((page, slot) => (
           <Placed key={page.id} file={fileOf(page)} page={page} layout={layout} like={likes.get(page.id)} slot={slot} paper={paper} />
         ))}
+        {/* Images added on the pictures sit on the page, above all of them. */}
+        {sheet.some((page) => page.stamps?.length > 0) && (
+          <div className="absolute inset-0">
+            <StampLayer stamps={sheet.flatMap((page) => page.stamps ?? [])} aspect={paper[0] / paper[1]} />
+          </div>
+        )}
       </div>
     </div>
   );

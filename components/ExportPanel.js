@@ -222,7 +222,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
         </div>
         {first && (
           <p className="text-sm text-muted">
-            Saves as <span className="break-all">{filled()}</span>
+            Saves as <span className="break-all rounded bg-tint px-1 font-semibold text-ink">{filled()}</span>
           </p>
         )}
       </section>

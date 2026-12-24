@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { pdfInset } from "@/lib/margins";
+import { pictureViewport } from "@/lib/stamps";
 import { guidesFor } from "@/lib/snap";
 import Guides from "./Guides";
 import ResizeHandles from "./ResizeHandles";
@@ -59,7 +60,7 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
 
   // A PDF page's own margin, measured once an image has been added to it.
   const [inset, setInset] = useState([0, 0]);
-  const stamped = Boolean(page.stamps?.length);
+  const stamped = file.kind === "pdf" && Boolean(page.stamps?.length);
   useEffect(() => {
     let cancelled = false;
     if (stamped) pdfInset(file, page).then((found) => !cancelled && setInset(found));
@@ -121,13 +122,28 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
   const image = file.kind === "image";
   const stamps = page.stamps ?? [];
   // Added images are drawn in screen pixels, so they need the page's size at this zoom.
+  // A picture's added images are on the page, not the picture: they are drawn by the sheet.
   let viewport;
-  if (stamps.length > 0 && meta.page) {
+  if (!image && stamps.length > 0 && meta.page) {
     const rotation = (meta.page.rotate + page.rotation) % 360;
     const natural = meta.page.getViewport({ scale: 1, rotation });
     viewport = meta.page.getViewport({ scale: width / natural.width, rotation });
   }
   const outline = chosen ? "outline-2 outline-dashed outline-[#5b45b0]" : "outline-1 outline-dashed outline-[#8d879d]";
+  const pdfStamp = (stamp) => (
+    <Stamp
+      key={stamp.id}
+      stamp={stamp}
+      viewport={viewport}
+      movable={movable}
+      free={free}
+      inset={inset}
+      selected={selectedStamp === stamp.id}
+      onSelect={onSelectStamp}
+      onChange={(next) => onStamps(page.id, page.stamps.map((other) => (other.id === next.id ? next : other)))}
+      onRemove={() => onStamps(page.id, page.stamps.filter((other) => other.id !== stamp.id))}
+    />
+  );
 
   return (
     <>
@@ -138,22 +154,11 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
         style={shown}
         {...(image ? bind() : {})}
       >
-        <div ref={holder} className="size-full" />
+        {/* Added images marked behind sit under the page, which is blended over them so that its white lets them show. */}
+        {!image && stamps.filter((stamp) => stamp.behind).map(pdfStamp)}
+        <div ref={holder} className={`size-full ${!image && stamps.some((stamp) => stamp.behind) ? "pointer-events-none mix-blend-multiply" : ""}`} />
         {image && movable && <ResizeHandles bind={bind} />}
-        {stamps.map((stamp) => (
-          <Stamp
-            key={stamp.id}
-            stamp={stamp}
-            viewport={viewport}
-            movable={movable}
-            free={free}
-            inset={inset}
-            selected={selectedStamp === stamp.id}
-            onSelect={onSelectStamp}
-            onChange={(next) => onStamps(page.id, page.stamps.map((other) => (other.id === next.id ? next : other)))}
-            onRemove={() => onStamps(page.id, page.stamps.filter((other) => other.id !== stamp.id))}
-          />
-        ))}
+        {!image && stamps.filter((stamp) => !stamp.behind).map(pdfStamp)}
         {highlights.map((mark) => (
           <span
             key={mark.key}
@@ -193,12 +198,35 @@ export default function PreviewSheet({ id, label, frame, items, fileOf, chosen, 
     return () => observer.disconnect();
   }, [scroller]);
 
+  const pictureStamps = (behind) =>
+    items.flatMap(({ page }) =>
+      fileOf(page).kind === "image"
+        ? (page.stamps ?? [])
+            .filter((stamp) => Boolean(stamp.behind) === behind)
+            .map((stamp) => (
+              <Stamp
+                key={stamp.id}
+                stamp={stamp}
+                viewport={pictureViewport(frame.width, frame.height)}
+                movable={rest.movable}
+                free={rest.free}
+                inset={[0, 0]}
+                selected={rest.selectedStamp === stamp.id}
+                onSelect={rest.onSelectStamp}
+                onChange={(next) => rest.onStamps(page.id, page.stamps.map((other) => (other.id === next.id ? next : other)))}
+                onRemove={() => rest.onStamps(page.id, page.stamps.filter((other) => other.id !== stamp.id))}
+              />
+            ))
+        : [],
+    );
+
   return (
     <div ref={element} data-page={id} role="group" aria-label={label} className="relative shrink-0 rounded-sm bg-white shadow-sheet" style={frame}>
       {/* Crop marks round the corners, as on the home page's drop sheet. */}
       {CORNERS.map((corner) => (
         <span key={corner} aria-hidden="true" className={`pointer-events-none absolute size-5 border-control ${corner}`} />
       ))}
+      {pictureStamps(true)}
       {items.map((item) => (
         <PreviewItem
           key={item.page.id}
@@ -210,6 +238,7 @@ export default function PreviewSheet({ id, label, frame, items, fileOf, chosen, 
           marks={marks}
         />
       ))}
+      {pictureStamps(false)}
     </div>
   );
 }

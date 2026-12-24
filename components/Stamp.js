@@ -43,6 +43,18 @@ export default function Stamp({ stamp, viewport, movable, free, inset, selected 
     },
   });
 
+  // On a picture, a press here must not also move the picture the image sits on.
+  const bindHere = (handle) => {
+    const own = bind(handle);
+    return {
+      ...own,
+      onPointerDown: (event) => {
+        event.stopPropagation();
+        own.onPointerDown(event);
+      },
+    };
+  };
+
   // The image is turned inside its box, so a quarter turn swaps its sides.
   const sideways = box.angle % 180 !== 0;
   const inner = sideways ? [shown.height, shown.width] : [shown.width, shown.height];
@@ -54,7 +66,7 @@ export default function Stamp({ stamp, viewport, movable, free, inset, selected 
         data-stamp={stamp.id}
         className={`group absolute ${movable ? `cursor-move touch-none select-none outline-dashed ${selected ? "outline-2 outline-[#5b45b0]" : "outline-1 outline-[#8d879d]"}` : ""}`}
         style={{ left: shown.left, top: shown.top, width: shown.width, height: shown.height }}
-        {...bind()}
+        {...bindHere()}
       >
         {src && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -80,7 +92,7 @@ export default function Stamp({ stamp, viewport, movable, free, inset, selected 
               ×
             </button>
             {/* The remove button has the top right corner. */}
-            <ResizeHandles bind={bind} skip="1,-1" shown={selected} />
+            <ResizeHandles bind={bindHere} skip="1,-1" shown={selected} />
           </>
         )}
       </div>
