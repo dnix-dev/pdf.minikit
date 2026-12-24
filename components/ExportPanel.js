@@ -3,6 +3,8 @@
 import { useRef, useState } from "react";
 import { fillName, savedName, saveName, SNIPPETS, splitBaseName } from "@/lib/names";
 import { parseRanges } from "@/lib/ranges";
+import { revealWhenOpened } from "@/lib/reveal";
+import { ChevronDownIcon, ChevronUpIcon } from "./PreviewIcons";
 
 const button = "rounded px-3 py-2 text-sm font-medium disabled:opacity-40 pointer-coarse:min-h-11";
 const primary = `${button} bg-ink text-surface`;
@@ -40,6 +42,8 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
   const [ranges, setRanges] = useState("");
   const [error, setError] = useState("");
   const input = useRef(null);
+  // The name and its snippets start folded away, to leave room for the pages' tools.
+  const [open, setOpen] = useState(false);
   // A snippet is being dragged, so the box shows where it can go.
   const [dragging, setDragging] = useState(false);
 
@@ -113,8 +117,8 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
       <div className="min-h-0 flex-1 divide-y divide-line overflow-y-auto overflow-x-hidden overscroll-contain bg-surface max-[899px]:overflow-visible">
         {children}
         {/* Closed to begin with, so that the panel stays short. */}
-        <details className="p-4">
-          <summary className="cursor-pointer font-display text-lg font-bold pointer-coarse:min-h-11 pointer-coarse:leading-[2.75rem]">Split into a ZIP</summary>
+        <details open className="p-4">
+          <summary onClick={revealWhenOpened} className="cursor-pointer font-display text-lg font-bold pointer-coarse:min-h-11 pointer-coarse:leading-[2.75rem]">Split into a ZIP</summary>
           <div className="space-y-2 pt-3">
             <h3 className="text-sm font-medium">By page range</h3>
             <form
@@ -156,7 +160,19 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
       </div>
 
       <section className="shrink-0 space-y-3 border-t border-line bg-surface p-4 pb-0 max-[899px]:border-t-0 max-[899px]:pb-4">
-        <h2 className="font-display text-xl font-bold leading-tight">Export</h2>
+        <h2 className="font-display text-xl font-bold leading-tight">
+          <button
+            type="button"
+            className="-mx-1 flex w-[calc(100%+0.5rem)] items-center justify-between rounded px-1 text-left pointer-coarse:min-h-11"
+            aria-expanded={open}
+            title={open ? "Hide the file name" : "Show the file name"}
+            onClick={() => setOpen(!open)}
+          >
+            Export
+            {open ? <ChevronDownIcon size={18} /> : <ChevronUpIcon size={18} />}
+          </button>
+        </h2>
+        <div className={`space-y-3 ${open ? "" : "hidden"}`}>
         {/* The outer box keeps the spacing, so that the inner one can reach past it. */}
         <div>
           <div
@@ -225,6 +241,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
             Saves as <span className="break-all rounded bg-tint px-1 font-semibold text-ink">{filled()}</span>
           </p>
         )}
+        </div>
       </section>
       <div className="shrink-0 space-y-2 bg-surface p-4 pt-3 max-[899px]:sticky max-[899px]:bottom-0 max-[899px]:z-10 max-[899px]:border-t max-[899px]:border-line">
         <p role="status" className="text-sm text-muted empty:hidden">

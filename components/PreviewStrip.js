@@ -5,7 +5,6 @@ import { SortableContext, sortableKeyboardCoordinates, useSortable } from "@dnd-
 import { CSS } from "@dnd-kit/utilities";
 import { useEffect, useRef } from "react";
 import { layoutFor } from "@/lib/layout";
-import { SheetPicture } from "./SheetCard";
 import Thumbnail from "./Thumbnail";
 
 // The strip is a column from this width up, and a row below it.
@@ -27,7 +26,6 @@ function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: !sortable });
   const first = sheet[0];
   const file = fileOf(first);
-  const shared = file.kind === "image" && (sheet.length > 1 || Number(first.perPage ?? options.perPage) > 1);
 
   return (
     <li
@@ -45,19 +43,15 @@ function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick
         className="block w-full select-none overflow-hidden rounded border border-[#dddbe4] bg-white aria-[current]:border-accent aria-[current]:ring-2 aria-[current]:ring-accent"
         onClick={onPick}
       >
-        {shared ? (
-          <SheetPicture sheet={sheet} fileOf={fileOf} options={options} likes={likes} />
-        ) : (
-          <Thumbnail
-            item={file}
-            pageNumber={first.index + 1}
-            rotation={first.rotation}
-            layout={{ ...layoutFor(first, options), turn: first.orientation }}
-            like={likes.get(first.id)}
-            place={first.place}
-            stamps={first.stamps}
-          />
-        )}
+        <Thumbnail
+          item={file}
+          pageNumber={first.index + 1}
+          rotation={first.rotation}
+          layout={{ ...layoutFor(first, options), turn: first.orientation }}
+          like={likes.get(first.id)}
+          place={first.place}
+          stamps={first.stamps}
+        />
       </button>
       <p className={`mt-1 text-center text-sm ${current ? "font-semibold text-accent" : "font-medium text-muted"}`}>{number}</p>
     </li>

@@ -120,6 +120,8 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
   }
 
   const image = file.kind === "image";
+  // A white page left by a moved picture has nothing to grab or resize.
+  const grabbable = image && !file.blank;
   const stamps = page.stamps ?? [];
   // Added images are drawn in screen pixels, so they need the page's size at this zoom.
   // A picture's added images are on the page, not the picture: they are drawn by the sheet.
@@ -150,14 +152,14 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
       {hit && <Guides guides={guides} hit={hit} bounds={cell} />}
       <div
         data-item={page.id}
-        className={`absolute ${image && movable ? `group cursor-move select-none ${outline}` : ""} ${image && touchMoving ? "touch-none" : ""}`}
+        className={`absolute ${grabbable && movable ? `group cursor-move select-none ${outline}` : ""} ${grabbable && touchMoving ? "touch-none" : ""}`}
         style={shown}
-        {...(image ? bind() : {})}
+        {...(grabbable ? bind() : {})}
       >
         {/* Added images marked behind sit under the page, which is blended over them so that its white lets them show. */}
         {!image && stamps.filter((stamp) => stamp.behind).map(pdfStamp)}
         <div ref={holder} className={`size-full ${!image && stamps.some((stamp) => stamp.behind) ? "pointer-events-none mix-blend-multiply" : ""}`} />
-        {image && movable && <ResizeHandles bind={bind} />}
+        {grabbable && movable && <ResizeHandles bind={bind} />}
         {!image && stamps.filter((stamp) => !stamp.behind).map(pdfStamp)}
         {highlights.map((mark) => (
           <span

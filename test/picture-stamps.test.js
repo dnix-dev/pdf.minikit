@@ -47,18 +47,20 @@ test("several added images are fanned out so none hides another", async () => {
   assert.deepEqual([onPage.cx, onPage.cy], [560, 440]);
 });
 
-test("an added image aligns to its page, with a gap from the edge", async () => {
+test("an added image aligns to its page, a page margin from the edge", async () => {
   const { alignedStamp, stampSpare } = await import("../lib/stamps.js");
   const page = pictureViewport(1000, 500);
   const stamp = { cx: 500, cy: 500, width: 200, height: 100, turn: 0 };
-  const gap = 500 * 0.04;
-  const topLeft = alignedStamp(stamp, page, "top", "left");
+  // The page margin, as a picture keeps it: none puts it against the edge.
+  const gap = 20;
+  const topLeft = alignedStamp(stamp, page, "top", "left", gap);
+  near(alignedStamp(stamp, page, "top", "left").cx, 100);
   near(topLeft.cx, ((gap + 100) / 1000) * 1000);
   near(topLeft.cy, ((gap + 50) / 500) * 1000);
   assert.equal(topLeft.moves, true);
   // Centre of a centred image changes nothing, and a left-out axis is kept.
   assert.equal(alignedStamp(stamp, page, "center", "center").moves, false);
-  const keptAcross = alignedStamp(stamp, page, "top", undefined);
+  const keptAcross = alignedStamp(stamp, page, "top", undefined, gap);
   near(keptAcross.cx, 500);
   assert.equal(stampSpare(stamp, page).x, true);
   // One as wide as the page has no room across.
@@ -79,4 +81,13 @@ test("an added image can go behind the page and the page can come back over it",
   assert.equal(restack(behind, null, false)[0].behind, false);
   assert.equal(restack(behind, "a", true)[0].behind, false);
   assert.equal(restack(behind, null, true), behind);
+});
+
+test("an image moved to another page keeps its place and share of the page", async () => {
+  const { transferredStamp } = await import("../lib/stamps.js");
+  // A quarter of a landscape picture's width, in the middle, moved to a taller one.
+  const stamp = { id: "a", cx: 500, cy: 500, width: 250, height: 125, turn: 0 };
+  const moved = transferredStamp(stamp, pictureViewport(400, 200), pictureViewport(300, 600));
+  assert.deepEqual([moved.cx, moved.cy, moved.width, moved.height, moved.turn], [500, 500, 250, 125, 0]);
+  assert.equal(moved.id, "a");
 });

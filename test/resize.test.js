@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { degrees, PDFDocument } from "pdf-lib";
 import { convertMargin, DEFAULT_IMAGE_OPTIONS, PAGE_SIZES, references, sheetFor } from "../lib/layout.js";
 import { insetOf } from "../lib/margins.js";
-import { rotatePages, setPerPage, shapePages, deletePages, groupPages, moveGroup, movePage } from "../lib/pages.js";
+import { rotatePages, shapePages, deletePages, movePage } from "../lib/pages.js";
 import { stampPlacement } from "../lib/stamp-pdf.js";
 import { resizePage } from "../lib/resize.js";
 
@@ -122,46 +122,14 @@ test("a tall image can sit left or right, on one axis at a time", () => {
   assert.deepEqual(dragged, { width: 200, height: 400, x: 0, y: 400 });
 });
 
-test("images that follow one another share pages, and PDF pages break the run", () => {
-  const pages = ["i1", "i2", "i3", "p1", "i4"].map((id) => ({ id }));
-  const groups = groupPages(pages, (page) => page.id[0] === "i", "2");
-  assert.deepEqual(groups.map((group) => group.map((page) => page.id).join()), ["i1,i2", "i3", "p1", "i4"]);
-});
-
-test("a shared page gives each image its own cell", () => {
-  const options = { ...DEFAULT_IMAGE_OPTIONS, perPage: "4" };
-  const sheets = [0, 1, 2, 3].map((slot) => sheetFor(100, 100, true, options, null, undefined, slot));
-  const [width, height] = PAGE_SIZES.a4;
-  for (const { page, box, cell } of sheets) {
-    assert.deepEqual(page, PAGE_SIZES.a4);
-    close(cell.width, (width - 12) / 2);
-    close(cell.height, (height - 12) / 2);
-    assert.ok(box.x >= cell.x && box.y >= cell.y - 0.01 && box.x + box.width <= cell.x + cell.width + 0.01);
-  }
-  // Left to right, then down.
-  assert.ok(sheets[1].cell.x > sheets[0].cell.x && sheets[2].cell.y < sheets[0].cell.y);
-});
-
-const images = (page) => page.id[0] === "i";
-const grouped = (pages, perPage = "2") =>
-  groupPages(pages, images, perPage).map((group) => group.map((page) => page.id).join()).join(" ");
 const list = (...ids) => ids.map((id) => ({ id }));
 
-test("moving an output page keeps every group, even a part-filled one", () => {
-  const moved = moveGroup(list("i1", "i2", "i3"), images, "2", "i3", "i1");
-  assert.equal(grouped(moved), "i3 i1,i2");
-  // Another images-per-page setting groups afresh.
-  assert.equal(grouped(moved, "4"), "i3,i1,i2");
-  const past = moveGroup(list("i1", "i2", "p1", "i3"), images, "2", "i1", "p1");
-  assert.equal(grouped(past), "p1 i1,i2 i3");
-});
-
-test("moving or deleting one image leaves the kept groups in place", () => {
-  const pages = moveGroup(list("i1", "i2", "i3", "i4", "i5"), images, "2", "i5", "i1");
-  assert.equal(grouped(pages), "i5 i1,i2 i3,i4");
-  assert.equal(grouped(deletePages(pages, new Set(["i1"]), groupPages(pages, images, "2"))), "i5 i2 i3,i4");
-  assert.equal(grouped(movePage(pages, "i1", "i4", groupPages(pages, images, "2"))), "i5 i2 i3,i4 i1");
-  assert.equal(grouped(movePage(pages, "i4", "i1", groupPages(pages, images, "2"))), "i5 i4,i1 i2 i3");
+test("a page moves to where another is, and deleting leaves the rest in order", () => {
+  const pages = list("a", "b", "c", "d");
+  assert.deepEqual(movePage(pages, "a", "c").map((page) => page.id), ["b", "c", "a", "d"]);
+  assert.deepEqual(movePage(pages, "d", "b").map((page) => page.id), ["a", "d", "b", "c"]);
+  assert.equal(movePage(pages, "a", "a"), pages);
+  assert.deepEqual(deletePages(pages, new Set(["b", "c"])).map((page) => page.id), ["a", "d"]);
 });
 
 test("one page can be made portrait or landscape", async () => {
@@ -169,7 +137,6 @@ test("one page can be made portrait or landscape", async () => {
   const like = { page: [600, 800] };
   assert.deepEqual(sheetFor(100, 100, true, match, like).page, [800, 600]);
   assert.deepEqual(sheetFor(100, 100, true, { ...match, pages: "all" }).page, [...PAGE_SIZES.a4].reverse());
-  assert.deepEqual(sheetFor(100, 100, true, { ...match, perPage: "4" }, like).page, [800, 600]);
   const output = await PDFDocument.create();
   const page = output.addPage([600, 800]);
   resizePage(output, page, match);
@@ -178,19 +145,6 @@ test("one page can be made portrait or landscape", async () => {
   // Already that shape, so it is left alone.
   assert.equal(sheetFor(800, 600, false, match, { page: [800, 600] }), null);
   assert.deepEqual(shapePages([{ id: "a" }, { id: "b" }], new Set(["b"]), "portrait")[1].orientation, "portrait");
-});
-
-test("one page can hold its own number of images", () => {
-  const all = list("i1", "i2", "i3", "i4", "i5");
-  const two = setPerPage(all, images, new Set(["i1"]), "2");
-  assert.equal(grouped(two, "1"), "i1,i2 i3 i4 i5");
-  assert.equal(grouped(two, "4"), "i1,i2 i3,i4,i5");
-  // Four selected, two to a page, makes two pages.
-  assert.equal(grouped(setPerPage(all, images, new Set(["i1", "i2", "i3", "i4"]), "2"), "1"), "i1,i2 i3,i4 i5");
-  assert.equal(grouped(setPerPage(two, images, new Set(["i1", "i2"]), undefined), "1"), "i1 i2 i3 i4 i5");
-  // The setting stays with the page when its first image goes.
-  const groups = groupPages(two, images, "1");
-  assert.equal(grouped(deletePages(two, new Set(["i1"]), groups), "1"), "i2,i3 i4 i5");
 });
 
 test("an added image is centred where it was put, however it is turned", () => {

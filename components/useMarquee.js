@@ -67,7 +67,6 @@ export default function useMarquee({ enabled, selected, onSelect, scroller }) {
           const top = r.top + window.scrollY;
           if (left > next.left + next.width || left + r.width < next.left) continue;
           if (top > next.top + next.height || top + r.height < next.top) continue;
-          // A shared page's thumbnail stands for all the images on it.
           for (const id of tile.dataset.tile.split(" ")) if (!ids.delete(id)) ids.add(id);
         }
         latest.current.onSelect(ids);

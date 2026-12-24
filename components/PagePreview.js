@@ -3,10 +3,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { findMatches, matchBox } from "@/lib/find";
 import { IMAGE_ACCEPT } from "@/lib/image-types";
-import { layoutFor, sheetFor } from "@/lib/layout";
+import { layoutFor, marginOf, sheetFor } from "@/lib/layout";
 import { groupPages } from "@/lib/pages";
 import { placeNotice, stampNotice } from "@/lib/notices";
-import { alignedStamp, canRestack, fanOut, pictureViewport, restack, stampForPicture, stampFromFile, stampSpare } from "@/lib/stamps";
+import { alignedStamp, canRestack, fanOut, pictureViewport, blankPicture, restack, stampForPicture, transferredStamp, turnedPicture, stampFromFile, stampSpare } from "@/lib/stamps";
 import MoveTo from "./MoveTo";
 import PreviewSheet from "./PreviewSheet";
 import PreviewStrip from "./PreviewStrip";
@@ -133,7 +133,7 @@ async function measurePage(file, page) {
  * A scrolling view of `pages` in a modal, with zoom and text search.
  * `currentId` is the page in view; `onCurrent` reports when it changes.
  */
-export default function PagePreview({ pages, files, layout, likes, currentId, number, note, disabled, onCurrent, canUndo, canRedo, onUndo, onRedo, onShape, onPlace, onStamps, onRotate, onMove, onMoveTo, onDelete, onAddPages, problems = [], onClose }) {
+export default function PagePreview({ pages, files, layout, likes, currentId, number, note, disabled, onCurrent, canUndo, canRedo, onUndo, onRedo, onShape, onPlace, onStamps, onMoveStamp, onMovePicture, onRotate, onMove, onMoveTo, onDelete, onAddPages, problems = [], onClose }) {
   const dialog = useRef(null);
   const scroller = useRef(null);
   const findInput = useRef(null);
@@ -207,21 +207,72 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   }
 
   const fileOf = (page) => files.find((file) => file.id === page.fileId);
-  // What is scrolled through: the pages of the output, each holding one or more of `pages`.
-  const sheets = groupPages(pages, (page) => fileOf(page).kind === "image", layout.perPage);
+  // What is scrolled through: the pages of the output, each a list of one page.
+  const sheets = groupPages(pages);
   const holds = (id) => (sheet) => sheet.some((page) => page.id === id);
   const at = Math.max(0, sheets.findIndex(holds(currentId)));
   const current = pages.find((page) => page.id === currentId) ?? pages[0];
 
-  /** The size of the output page the current picture is on, in the units the layout uses. */
-  function pageOfPicture() {
+  /** The size of the output page a picture is on, in the units the layout uses. */
+  function pageOfPicture(page = current) {
+    const meta = metas.current.get(keyOf(page));
+    const sheet = sheets.find(holds(page.id));
+    if (!meta || !sheet) return null;
+    const sideways = page.rotation % 180 !== 0;
+    const [width, height] = sideways ? [meta.height, meta.width] : [meta.width, meta.height];
+    return sheetFor(width, height, true, layoutFor(sheet[0], layout), likes.get(page.id), page.place)?.page ?? null;
+  }
+
+  /** A page as shown, the way an added image on it is measured; null while its size is not known. */
+  function viewportOf(page) {
+    const meta = metas.current.get(keyOf(page));
+    if (!meta) return null;
+    if (fileOf(page).kind === "image") {
+      const size = pageOfPicture(page);
+      return size && pictureViewport(...size);
+    }
+    return meta.page.getViewport({ scale: 1, rotation: (meta.page.rotate + page.rotation) % 360 });
+  }
+
+  // Takes this page's picture off it and onto another page as an added image. The page stays, with a white picture.
+  async function movePictureTo(id) {
+    const target = pageOf(id);
     const meta = metas.current.get(keyOf(current));
     const sheet = sheets.find(holds(current.id));
-    if (!meta || !sheet) return null;
+    const to = target && viewportOf(target);
+    if (!target || !meta || !sheet || !to) return;
     const sideways = current.rotation % 180 !== 0;
     const [width, height] = sideways ? [meta.height, meta.width] : [meta.width, meta.height];
-    const slot = sheet.findIndex((page) => page.id === current.id);
-    return sheetFor(width, height, true, layoutFor(sheet[0], layout), likes.get(current.id), current.place, slot)?.page ?? null;
+    const { page: [pageWidth, pageHeight], box } = sheetFor(width, height, true, layoutFor(sheet[0], layout), likes.get(current.id), current.place);
+    try {
+      // On its page, in thousandths of the page's width, as an added image is kept.
+      const placed = {
+        id: crypto.randomUUID(),
+        file: await turnedPicture(fileOf(current).file, current.rotation),
+        cx: ((box.x + box.width / 2) / pageWidth) * 1000,
+        cy: (1 - (box.y + box.height / 2) / pageHeight) * 1000,
+        width: (box.width / pageWidth) * 1000,
+        height: (box.height / pageWidth) * 1000,
+        turn: 0,
+      };
+      const moved = transferredStamp(placed, pictureViewport(pageWidth, pageHeight), to);
+      await onMovePicture(current.id, target.id, moved, await blankPicture(width, height));
+      say(`Picture moved to page ${number(target.id)}`);
+      setSelectedStamp(moved.id);
+      onCurrent(target.id);
+    } catch {
+      setAddError("The picture could not be moved.");
+    }
+  }
+
+  // Takes the picked image to another page, in the same place and size on it, and goes there.
+  function moveImageTo(id) {
+    const target = pageOf(id);
+    const [from, to] = [viewportOf(current), viewportOf(target)];
+    if (!picked || !target || !from || !to) return;
+    onMoveStamp(current.id, target.id, transferredStamp(picked, from, to));
+    say(`Image moved to page ${number(target.id)}`);
+    onCurrent(target.id);
   }
 
   /** Whether choosing a position would move the current image at all. */
@@ -232,8 +283,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     const sideways = current.rotation % 180 !== 0;
     const [width, height] = sideways ? [meta.height, meta.width] : [meta.width, meta.height];
     const shaped = layoutFor(sheet[0], layout);
-    const slot = sheet.findIndex((page) => page.id === current.id);
-    const where = (own) => sheetFor(width, height, true, shaped, likes.get(current.id), own, slot)?.box;
+    const where = (own) => sheetFor(width, height, true, shaped, likes.get(current.id), own)?.box;
     const now = where(current.place);
     const next = where({ ...current.place, [setting]: value, [dragged]: undefined });
     return !now || !next || Math.abs(now.x - next.x) > 0.5 || Math.abs(now.y - next.y) > 0.5;
@@ -246,18 +296,16 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     const sideways = current.rotation % 180 !== 0;
     const [width, height] = sideways ? [meta.height, meta.width] : [meta.width, meta.height];
     const shaped = layoutFor(sheet[0], layout);
-    const slot = sheet.findIndex((page) => page.id === current.id);
     const where = (value) =>
-      sheetFor(width, height, true, shaped, likes.get(current.id), { ...current.place, [setting]: value, [dragged]: undefined }, slot)?.box;
+      sheetFor(width, height, true, shaped, likes.get(current.id), { ...current.place, [setting]: value, [dragged]: undefined })?.box;
     const [one, other] = [where(first), where(last)];
     if (!one || !other) return true;
     return Math.abs(one.x - other.x) > 0.5 || Math.abs(one.y - other.y) > 0.5;
   }
-  const listKey = pages.map((page) => page.id).join();
+  // The file counts too: a page can be given another picture and keep its id.
+  const listKey = pages.map((page) => `${page.id}@${keyOf(page)}`).join();
   const ready = area && measured === listKey;
-  // With shared pages, a page is numbered as in the output, not by its thumbnail.
-  const shared = layout.perPage > 1 || sheets.length < pages.length;
-  const title = `Page ${shared ? at + 1 : number(currentId)}, from ${fileOf(current).name}`;
+  const title = `Page ${number(currentId)}, from ${fileOf(current).name}`;
 
   useEffect(() => {
     if (!dialog.current.open) dialog.current.showModal();
@@ -292,16 +340,16 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   /** The displayed sizes of a page and what is on it: at 100% the whole page fits in the view. */
   function sizeOf(sheet) {
     const shaped = layoutFor(sheet[0], layout);
-    const placed = sheet.map((page, slot) => {
+    const placed = sheet.map((page) => {
       const meta = metas.current.get(keyOf(page));
       const sideways = page.rotation % 180 !== 0;
       const width = sideways ? meta.height : meta.width;
       const height = sideways ? meta.width : meta.height;
       const isImage = fileOf(page).kind === "image";
-      const layedOut = sheetFor(width, height, isImage, shaped, likes.get(page.id), page.place, slot);
+      const layedOut = sheetFor(width, height, isImage, shaped, likes.get(page.id), page.place);
       const whole = { x: 0, y: 0, width, height };
       // How wide an image is before the user resizes it.
-      const fitted = isImage ? sheetFor(width, height, true, shaped, likes.get(page.id), undefined, slot).box : null;
+      const fitted = isImage ? sheetFor(width, height, true, shaped, likes.get(page.id), undefined).box : null;
       return { page, meta, layedOut, fitted, size: layedOut?.page ?? [width, height], box: layedOut?.box ?? whole };
     });
     const [pageWidth, pageHeight] = placed[0].size;
@@ -321,7 +369,8 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
         meta,
         fitted: fitted && { width: fitted.width * scale, height: fitted.height * scale },
         box: layedOut ? onScreen(box) : { left: 0, top: 0, ...frame },
-        cell: layedOut?.cell ? onScreen(layedOut.cell) : { left: 0, top: 0, ...frame },
+        // The whole page is the cell an image may move in.
+        cell: { left: 0, top: 0, ...frame },
         // Where the margin starts, for the guide lines.
         area: layedOut?.area ? onScreen(layedOut.area) : { left: 0, top: 0, ...frame },
       })),
@@ -547,7 +596,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   const isImage = fileOf(current).kind === "image";
   const stamps = current.stamps ?? [];
   const picked = stamps.find((added) => added.id === selectedStamp);
-  const pageNumber = shared ? at + 1 : number(currentId);
+  const pageNumber = number(currentId);
   // This page's own choice, named so it does not hide the place() function.
   const own = current.place;
   const chosenOf = (setting, dragged) => own?.[setting] ?? (own?.[dragged] === undefined ? layout[setting] : null);
@@ -586,7 +635,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
       : picked && metas.current.get(keyOf(current))?.page
         ? metas.current.get(keyOf(current)).page.getViewport({ scale: 1, rotation: (metas.current.get(keyOf(current)).page.rotate + current.rotation) % 360 })
         : null;
-  const spare = stampView ? stampSpare(picked, stampView) : { x: true, y: true };
+  const spare = stampView ? stampSpare(picked, stampView, marginOf(layout)) : { x: true, y: true };
   const stampRows = spare.y || !spare.x ? ROWS : [null];
   const stampColumns = spare.x || !spare.y ? COLUMNS : [null];
   const stampCells = stampView
@@ -594,7 +643,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
         stampColumns.map((columnPair) => {
           const [row, rowName] = rowPair ?? [];
           const [column, columnName] = columnPair ?? [];
-          const target = alignedStamp(picked, stampView, row, column);
+          const target = alignedStamp(picked, stampView, row, column, marginOf(layout));
           return {
             label: `Align image ${[rowName, columnName].filter(Boolean).join(" ")}`,
             pressed: !target.moves,
@@ -766,9 +815,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                         key={sheet[0].id}
                         id={sheet[0].id}
                         label={
-                          sheet.length > 1
-                            ? `Page ${index + 1}, ${sheet.length} images`
-                            : `Page ${shared ? index + 1 : number(sheet[0].id)}, from ${fileOf(sheet[0]).name}`
+                          `Page ${number(sheet[0].id)}, from ${fileOf(sheet[0]).name}`
                         }
                         {...sizeOf(sheet)}
                         fileOf={fileOf}
@@ -824,7 +871,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
           >
             <div className="relative flex min-h-0 flex-1 flex-col">
               <div className="min-h-0 flex-1 overflow-y-auto rounded bg-surface p-4">
-                {isImage && !picked && (
+                {isImage && !picked && !fileOf(current).blank && (
                   <>
                     <section aria-labelledby="preview-picture">
                       <h2 id="preview-picture" className={heading}>
@@ -847,6 +894,27 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                           </button>
                         </div>
                       </div>
+                      {onMovePicture && sheets.length > 1 && (
+                        <label className="mt-3 block text-sm font-medium text-ink">
+                          Move picture to page
+                          <select
+                            className="mt-1 h-10 w-full rounded border border-control bg-surface px-2 text-sm text-ink pointer-coarse:min-h-11"
+                            value=""
+                            title="Puts this picture on that page as an added image, and leaves this page white"
+                            disabled={disabled || !ready}
+                            onChange={(event) => event.target.value && movePictureTo(event.target.value)}
+                          >
+                            <option value="">Choose a page…</option>
+                            {sheets.map((sheet) =>
+                              sheet[0].id === current.id ? null : (
+                                <option key={sheet[0].id} value={sheet[0].id}>
+                                  Page {number(sheet[0].id)}
+                                </option>
+                              ),
+                            )}
+                          </select>
+                        </label>
+                      )}
                       {stamps.length > 0 && pageLayer}
                       <div className="mt-3 hidden pointer-coarse:block">
                         <button type="button" className={`${ctl} w-full`} aria-pressed={moving} onClick={() => setMoving(!moving)}>
@@ -887,6 +955,26 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                           To back
                         </button>
                       </div>
+                      {onMoveStamp && sheets.length > 1 && (
+                        <label className="mt-3 block text-sm font-medium text-ink">
+                          Move image to page
+                          <select
+                            className="mt-1 h-10 w-full rounded border border-control bg-surface px-2 text-sm text-ink pointer-coarse:min-h-11"
+                            value=""
+                            disabled={disabled || !ready}
+                            onChange={(event) => event.target.value && moveImageTo(event.target.value)}
+                          >
+                            <option value="">Choose a page…</option>
+                            {sheets.map((sheet) =>
+                              sheet[0].id === current.id ? null : (
+                                <option key={sheet[0].id} value={sheet[0].id}>
+                                  Page {number(sheet[0].id)}
+                                </option>
+                              ),
+                            )}
+                          </select>
+                        </label>
+                      )}
                       <div className="mt-2 flex flex-col gap-2">
                         <button type="button" className={`${ctl} w-full`} disabled={disabled} onClick={removePicked}>
                           Remove image

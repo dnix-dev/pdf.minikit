@@ -92,10 +92,9 @@ export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like
 
   const sideways = rotation % 180 !== 0;
   const shown = natural && (sideways ? [natural[1], natural[0]] : natural);
-  const bare = item.kind === "image" && layout.perPage > 1;
-  const sheet = shown && !bare && sheetFor(...shown, item.kind === "image", layout, like, place);
+  const sheet = shown && sheetFor(...shown, item.kind === "image", layout, like, place);
   // The page as it will come out: its own shape, or the sheet it is placed on.
-  const [pageWidth, pageHeight] = (sheet ? sheet.page : bare ? null : shown) ?? [];
+  const [pageWidth, pageHeight] = (sheet ? sheet.page : shown) ?? [];
   const alt = `${item.name}, page ${pageNumber}${pageWidth ? `, ${orientationOf(pageWidth, pageHeight)}` : ""}`;
   const measure = (event) => setNatural([event.target.naturalWidth, event.target.naturalHeight]);
 

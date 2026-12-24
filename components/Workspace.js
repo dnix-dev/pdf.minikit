@@ -19,23 +19,21 @@ import { fileLetter } from "@/lib/letters";
 import { findDuplicate } from "@/lib/duplicates";
 import { IMAGE_ACCEPT, IMAGE_NAMES } from "@/lib/image-types";
 import { commit, createHistory, redo, undo } from "@/lib/history";
-import { DEFAULT_IMAGE_OPTIONS, gridShape, layoutFor, references, sheetFor } from "@/lib/layout";
+import { DEFAULT_IMAGE_OPTIONS, layoutFor, references } from "@/lib/layout";
 import { loadFile, RejectedFile } from "@/lib/load-file";
 import { marginKey, pdfInset } from "@/lib/margins";
-import { deletePages, insertPages, groupPages, moveGroup, movePage, moveTo, pagesOf, placePage, rotatePages, select, setPerPage, shapePages, stampPage } from "@/lib/pages";
+import { revealWhenOpened } from "@/lib/reveal";
+import { deletePages, insertPages, groupPages, movePage, moveTo, pagesOf, moveStamp, placePage, rotatePages, select, shapePages, stampPage } from "@/lib/pages";
 import Cat from "./Cat";
 import CatWheel from "./CatWheel";
 import ExportPanel from "./ExportPanel";
 import ImageOptions from "./ImageOptions";
 import MoveTo from "./MoveTo";
 import PagePreview from "./PagePreview";
-import PerPageSelect from "./PerPageSelect";
 import { fanOut, stampForPicture, stampFromFile } from "@/lib/stamps";
 import PageTile from "./PageTile";
 import { RedoIcon, RotateLeftIcon, RotateRightIcon, TrashIcon, UndoIcon } from "./PreviewIcons";
 import ShapeSelect from "./ShapeSelect";
-import SheetCard from "./SheetCard";
-import SheetFrame, { SHEET_PREFIX } from "./SheetFrame";
 import ThemeSelect from "./ThemeSelect";
 import useMarquee from "./useMarquee";
 
@@ -187,57 +185,15 @@ export default function Workspace() {
   );
   // The pages of the output, each holding one thumbnail or several images.
   const isImage = (page) => fileOf(page).kind === "image";
-  const sheets = groupPages(pages, isImage, imageOptions.perPage);
-  const framed = (sheet) => isImage(sheet[0]) && (imageOptions.perPage > 1 || Boolean(sheet[0].perPage));
-
-  // Shared pages whose frame is open, showing each image. The rest are one thumbnail.
-  const [opened, setOpened] = useState(new Set());
-  const isOpen = (sheet) => sheet.some((page) => opened.has(page.id));
-  const closed = sheets.filter((sheet) => framed(sheet) && !isOpen(sheet));
-  const hidden = new Set(closed.flat().map((page) => page.id));
-  // Pages that were deleted or undone no longer count as selected. A closed page's images
-  // are selected together, so nothing is acted on that cannot be seen.
-  const picked = new Set(pages.filter((page) => selection.has(page.id)).map((page) => page.id));
-  for (const sheet of closed) {
-    if (sheet.some((page) => picked.has(page.id))) sheet.forEach((page) => picked.add(page.id));
-  }
-  const selected = new Set(pages.filter((page) => picked.has(page.id)).map((page) => page.id));
-
-  // A whole output page can only land on another one; a single image lands on a thumbnail.
-  function collisions(args) {
-    const whole = String(args.active.id).startsWith(SHEET_PREFIX);
-    const targets = whole
-      ? new Set(sheets.map((sheet) => (framed(sheet) ? `${SHEET_PREFIX}${sheet[0].id}` : sheet[0].id)))
-      : new Set([...pages.map((page) => page.id), ...closed.map((sheet) => `${SHEET_PREFIX}${sheet[0].id}`)]);
-    return closestCenter({
-      ...args,
-      droppableContainers: args.droppableContainers.filter((container) => targets.has(container.id)),
-    });
-  }
-
-  // An image dropped on a closed page goes to its near end.
-  function landing(fromId, toId) {
-    const sheet = closed.find((found) => found[0].id === toId);
-    if (!sheet) return toId;
-    const before = pages.findIndex((page) => page.id === fromId) < pages.indexOf(sheet[0]);
-    return (before ? sheet.at(-1) : sheet[0]).id;
-  }
+  const sheets = groupPages(pages);
+  // Pages that were deleted or undone no longer count as selected.
+  const selected = new Set(pages.filter((page) => selection.has(page.id)).map((page) => page.id));
 
   function dropped({ active, over }) {
     if (!over || active.id === over.id) return;
-    const bare = (id) => String(id).replace(SHEET_PREFIX, "");
-    changePages((current) =>
-      String(active.id).startsWith(SHEET_PREFIX)
-        ? moveGroup(current, isImage, imageOptions.perPage, bare(active.id), bare(over.id))
-        : movePage(current, active.id, landing(active.id, bare(over.id)), sheets),
-    );
+    changePages((current) => movePage(current, active.id, over.id));
   }
-  // Shared pages make the output shorter than the list of thumbnails, so both are counted.
-  const counted = (count, word) => `${count} ${count === 1 ? word : `${word}s`}`;
-  const pageCount =
-    sheets.length === pages.length
-      ? counted(pages.length, "page")
-      : `${counted(sheets.length, "page")} from ${counted(pages.length, "item")}`;
+  const pageCount = `${pages.length} ${pages.length === 1 ? "page" : "pages"}`;
   const previewIndex = pages.findIndex((page) => page.id === previewId);
   const previewPages = previewOnly ? pages.filter((page) => previewOnly.has(page.id)) : pages;
   const previewAt = previewPages.findIndex((page) => page.id === previewId);
@@ -331,7 +287,6 @@ export default function Workspace() {
       pages: deletePages(
         state.pages,
         new Set(state.pages.filter((page) => page.fileId === item.id).map((page) => page.id)),
-        sheets,
       ),
     }));
   }
@@ -342,27 +297,11 @@ export default function Workspace() {
   }
 
   function sendTo(ids, position) {
-    changePages((current) => moveTo(current, isImage, imageOptions.perPage, ids, position));
+    changePages((current) => moveTo(current, ids, position));
     // Shows where it went, once it is there.
     requestAnimationFrame(() =>
       document.querySelector(`[data-tile~="${[...ids][0]}"]`)?.scrollIntoView({ block: "center" }),
     );
-  }
-
-  // A closed page's thumbnail selects the way one page does, with all its images.
-  function selectSheet(ids, { toggle, range }) {
-    if (range && anchor.current) {
-      setSelected(new Set([...select(pages, selected, ids[0], anchor.current, { toggle, range }), ...ids]));
-      return;
-    }
-    const all = ids.every((id) => selected.has(id));
-    const next = new Set(toggle || (all && selected.size === ids.length) ? selected : []);
-    for (const id of ids) {
-      if (all && (toggle || selected.size === ids.length)) next.delete(id);
-      else next.add(id);
-    }
-    setSelected(next);
-    anchor.current = ids[0];
   }
 
   function openPreview(id) {
@@ -387,6 +326,11 @@ export default function Workspace() {
   function changeInPreview(next) {
     setUndone(0);
     changePages(next);
+  }
+  // The same, for a change that adds a file too: it gets the whole state.
+  function changeStateInPreview(next) {
+    setUndone(0);
+    change(next);
   }
 
   function stepHistory(by) {
@@ -432,7 +376,7 @@ export default function Workspace() {
   }
 
   function removeSelected() {
-    changePages((current) => deletePages(current, selected, sheets));
+    changePages((current) => deletePages(current, selected));
   }
 
   async function exportFiles(outputs) {
@@ -496,7 +440,7 @@ export default function Workspace() {
     "rounded px-1 text-sm font-semibold text-accent hover:underline disabled:opacity-40 pointer-coarse:min-h-11 pointer-coarse:px-2";
   const none = busy || selected.size === 0;
 
-  function tile(page, first) {
+  function tile(page) {
     return (
       <PageTile
         key={page.id}
@@ -504,9 +448,7 @@ export default function Workspace() {
         file={fileOf(page)}
         number={pages.indexOf(page) + 1}
         letter={fileLetter(files.indexOf(fileOf(page)))}
-        // The finished page it is on. Inside a frame, the frame already says so.
-        pageNumber={framed([first]) ? null : sheets.findIndex((sheet) => sheet[0] === page) + 1}
-        layout={{ ...layoutFor(first, imageOptions), turn: page.orientation }}
+        layout={{ ...layoutFor(page, imageOptions), turn: page.orientation }}
         like={likes.get(page.id)}
         place={page.place}
         selected={selected.has(page.id)}
@@ -518,26 +460,10 @@ export default function Workspace() {
     );
   }
 
-  // A shared page's frame has as many columns as the page itself.
-  const columnsOf = (page) => {
-    const layout = layoutFor(page, imageOptions);
-    if (layout.perPage < 2) return 1;
-    return gridShape(sheetFor(1, 1, true, layout, likes.get(page.id)).page, layout.perPage)[0];
-  };
-
-  const changePerPage = (ids, perPage) => changePages((current) => setPerPage(current, isImage, ids, perPage));
   const onlyPage = selected.size === 1 ? pages.find((page) => selected.has(page.id)) : undefined;
   const stampTarget = onlyPage;
-  const chosenImages = pages.filter((page) => selected.has(page.id) && isImage(page));
-  const counts = new Set(chosenImages.map((page) => page.perPage ?? ""));
-  const chosenSheets = sheets.filter((sheet) => isImage(sheet[0]) && sheet.some((page) => selected.has(page.id))).length;
-  const perPageLabel = chosenSheets === 1 ? "Images on selected page" : `Images on ${chosenSheets} selected pages`;
 
-  // Images that share a page change shape together.
-  function setShape(ids, orientation) {
-    const whole = sheets.filter((sheet) => sheet.some((page) => ids.has(page.id))).flat();
-    changePages((current) => shapePages(current, new Set(whole.map((page) => page.id)), orientation));
-  }
+  const setShape = (ids, orientation) => changePages((current) => shapePages(current, ids, orientation));
   const shapes = new Set(pages.filter((page) => selected.has(page.id)).map((page) => page.orientation ?? ""));
 
 
@@ -737,18 +663,6 @@ export default function Workspace() {
                     >
                       Add image
                     </button>
-                    {chosenImages.length > 0 && (
-                      <label className="flex h-10 items-center gap-2 whitespace-nowrap rounded border border-control bg-surface pl-3 text-sm font-medium pointer-coarse:min-h-11">
-                        {perPageLabel}
-                        <PerPageSelect
-                          label={perPageLabel}
-                          value={counts.size > 1 ? "" : [...counts][0]}
-                          disabled={none}
-                          onChange={(perPage) => changePerPage(selected, perPage)}
-                          className="h-full !rounded-l-none border-0 bg-transparent"
-                        />
-                      </label>
-                    )}
                     <MoveTo total={sheets.length} disabled={none} onMove={(position) => sendTo(selected, position)} />
                     <span aria-hidden className="px-1 text-sm font-semibold">
                       {selected.size} selected
@@ -794,49 +708,12 @@ export default function Workspace() {
                 <DndContext
                   id="pages"
                   sensors={sensors}
-                  collisionDetection={collisions}
+                  collisionDetection={closestCenter}
                   onDragEnd={dropped}
                 >
-                  <SortableContext items={pages.filter((page) => !hidden.has(page.id)).map((page) => page.id)} strategy={rectSortingStrategy}>
+                  <SortableContext items={pages.map((page) => page.id)} strategy={rectSortingStrategy}>
                     <ol className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] items-start gap-3 min-[900px]:gap-3.5">
-                      {sheets.map((sheet, index) =>
-                        framed(sheet) && !isOpen(sheet) ? (
-                          <SheetCard
-                            key={`sheet-${sheet[0].id}`}
-                            sheet={sheet}
-                            number={index + 1}
-                            fileOf={fileOf}
-                            options={imageOptions}
-                            likes={likes}
-                            selected={selected}
-                            disabled={busy}
-                            onSelect={selectSheet}
-                            onInsert={chooseInsert}
-                            onPreview={(ids) => {
-                              openPreview(ids[0]);
-                              setSelected(new Set(ids));
-                            }}
-                            onOpen={() => setOpened((current) => new Set([...current, ...sheet.map((page) => page.id)]))}
-                          />
-                        ) : framed(sheet) ? (
-                          <SheetFrame
-                            key={`sheet-${sheet[0].id}`}
-                            id={sheet[0].id}
-                            number={index + 1}
-                            columns={columnsOf(sheet[0])}
-                            perPage={sheet[0].perPage ?? ""}
-                            onPerPage={(perPage) => changePerPage(new Set(sheet.map((page) => page.id)), perPage)}
-                            disabled={busy}
-                            onClose={() =>
-                              setOpened((current) => new Set([...current].filter((id) => !sheet.some((page) => page.id === id))))
-                            }
-                          >
-                            {sheet.map((page) => tile(page, sheet[0]))}
-                          </SheetFrame>
-                        ) : (
-                          sheet.map((page) => tile(page, sheet[0]))
-                        ),
-                      )}
+                      {pages.map(tile)}
                       <li className="flex">
                         <button
                           type="button"
@@ -892,8 +769,8 @@ export default function Workspace() {
               </section>
 
               {/* Closed to begin with, so that the panel stays short. */}
-              <details className="p-4">
-                <summary className="cursor-pointer font-display text-lg font-bold pointer-coarse:min-h-11 pointer-coarse:leading-[2.75rem]">Page layout</summary>
+              <details open className="p-4">
+                <summary onClick={revealWhenOpened} className="cursor-pointer font-display text-lg font-bold pointer-coarse:min-h-11 pointer-coarse:leading-[2.75rem]">Page layout</summary>
                 <div className="pt-3">
                   <ImageOptions
                     options={imageOptions}
@@ -932,12 +809,26 @@ export default function Workspace() {
           }}
           onPlace={(id, place) => changeInPreview((current) => placePage(current, id, place))}
           onStamps={(id, stamps) => changeInPreview((current) => stampPage(current, id, stamps))}
+          onMoveStamp={(fromId, toId, stamp) => changeInPreview((current) => moveStamp(current, fromId, toId, stamp))}
+          // The picture of a page goes onto another page as an added image; the page stays, with a white picture.
+          onMovePicture={async (fromId, toId, stamp, blank) => {
+            const item = await loadFile(blank);
+            const colour = COLOURS[colourIndex.current++ % COLOURS.length];
+            addedFiles.current = [...addedFiles.current, item];
+            changeStateInPreview((state) => ({
+              ...state,
+              files: [...state.files, { ...item, colour, blank: true }],
+              pages: moveStamp(state.pages, fromId, toId, stamp).map((page) =>
+                page.id === fromId ? { ...page, fileId: item.id, rotation: 0 } : page,
+              ),
+            }));
+          }}
           onRotate={(id, degrees) => changeInPreview((current) => rotatePages(current, new Set([id]), degrees))}
           // A preview of selected pages is not the real order, so it cannot be changed there.
           onMove={
             previewOnly
               ? undefined
-              : (fromId, toId) => changeInPreview((current) => moveGroup(current, isImage, imageOptions.perPage, fromId, toId))
+              : (fromId, toId) => changeInPreview((current) => movePage(current, fromId, toId))
           }
           // New pages go after the page being looked at. A preview of only the selected
           // pages would not show them, so it cannot add any.
@@ -968,11 +859,11 @@ export default function Workspace() {
           onMoveTo={
             previewOnly
               ? undefined
-              : (id, position) => changeInPreview((current) => moveTo(current, isImage, imageOptions.perPage, new Set([id]), position))
+              : (id, position) => changeInPreview((current) => moveTo(current, new Set([id]), position))
           }
           // A preview of only the selected pages is a view, so a page deleted there goes from the workspace too.
           onDelete={(ids, nextId) => {
-            changeInPreview((current) => deletePages(current, ids, sheets));
+            changeInPreview((current) => deletePages(current, ids));
             setSelected((current) => new Set([...current].filter((id) => !ids.has(id))));
             setPreviewId(nextId);
           }}
