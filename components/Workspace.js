@@ -25,6 +25,7 @@ import { marginKey, pdfInset } from "@/lib/margins";
 import { deletePages, insertPages, groupPages, movePage, moveTo, pagesOf, moveStamp, placePage, rotatePages, select, shapePages, stampPage } from "@/lib/pages";
 import Cat from "./Cat";
 import CatTest from "./CatTest";
+import Tooltips from "./Tooltips";
 import CatWheel from "./CatWheel";
 import Dropdown from "./Dropdown";
 import ExportPanel from "./ExportPanel";
@@ -34,7 +35,7 @@ import MoveTo from "./MoveTo";
 import PagePreview from "./PagePreview";
 import { blankPicture, fanOut, pictureViewport, stampForPicture, stampFromFile, transferredStamp, turnedPicture } from "@/lib/stamps";
 import PageTile, { FILE_DRAG } from "./PageTile";
-import { PauseIcon, PlayIcon, RedoIcon, RotateLeftIcon, RotateRightIcon, TrashIcon, UndoIcon } from "./PreviewIcons";
+import { CloseIcon, ImageMoveIcon, ImagePlusIcon, PauseIcon, PlayIcon, RedoIcon, RotateLeftIcon, RotateRightIcon, TrashIcon, UndoIcon } from "./PreviewIcons";
 import ShapeSelect from "./ShapeSelect";
 import ThemeSelect from "./ThemeSelect";
 import useMarquee from "./useMarquee";
@@ -117,7 +118,7 @@ export default function Workspace() {
       if (control === layer || control.hidden || control.tagName === "INPUT" || control.tagName === "SPAN" || control.tagName === "FORM") continue;   // not the "Move to page" form
       const r = control.getBoundingClientRect();
       // only real buttons and bordered blocks are ledges, never plain text (the "Select all" and "Clear" links)
-      if (r.width < 56 || !(parseFloat(getComputedStyle(control).borderTopWidth) >= 1)) continue;
+      if (r.width < 40 || !(parseFloat(getComputedStyle(control).borderTopWidth) >= 1)) continue;
       let ledge = blockLedges.current.get(control);
       if (!ledge) {
         ledge = document.createElement("div");
@@ -622,6 +623,8 @@ export default function Workspace() {
 
 
   return (
+    <>
+    <Tooltips />
     <main
       className={`mx-auto flex w-full max-w-[100rem] flex-col gap-6 px-4 pb-0 lg:px-12 ${hasWork ? "min-h-dvh min-[900px]:h-dvh" : "h-dvh [@media(max-height:640px)]:gap-2"}`}
       // Only files are caught here, so that text can still be dropped into a text box.
@@ -719,7 +722,7 @@ export default function Workspace() {
                   <strong>{repeat.file.name}:</strong> not added, because this file is already here
                   {repeat.as !== repeat.file.name && ` as ${repeat.as}`}.
                 </span>
-                <button
+                <button title="Add this file again, as a second copy"
                   type="button"
                   className="underline disabled:opacity-40 pointer-coarse:min-h-11"
                   disabled={progress !== ""}
@@ -730,7 +733,7 @@ export default function Workspace() {
                 >
                   Add anyway
                 </button>
-                <button type="button" className="underline pointer-coarse:min-h-11" onClick={dismiss}>
+                <button title="Hide this message" type="button" className="underline pointer-coarse:min-h-11" onClick={dismiss}>
                   Dismiss
                 </button>
               </li>
@@ -774,7 +777,7 @@ export default function Workspace() {
         <div className="flex flex-col gap-5 min-[900px]:min-h-0 min-[900px]:flex-1 min-[900px]:flex-row">
           <section aria-label="Pages" className="flex min-w-0 flex-col min-[900px]:min-h-0 min-[900px]:flex-1">
             <div className="flex items-end gap-3">
-              <div ref={toolbar} role="toolbar" aria-label="Page actions" className="relative mb-3 flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              <div ref={toolbar} role="toolbar" aria-label="Page actions" className="relative mb-3 flex shrink-0 flex-nowrap items-center gap-2 [&>*]:shrink-0">
                 <div ref={ledgeLayer} aria-hidden className="pointer-events-none absolute inset-0 max-[899px]:hidden" />
                 <div className={group}>
                   <button type="button" className={bare} aria-label="Undo" title="Undo" disabled={busy || history.past.length === 0} onClick={() => setHistory(undo)}>
@@ -789,7 +792,7 @@ export default function Workspace() {
                     <span aria-hidden className="px-1 text-sm font-medium">
                       {pageCount}
                     </span>
-                    <button type="button" className={link} disabled={busy || pages.length === 0} onClick={() => setSelected(new Set(pages.map((page) => page.id)))}>
+                    <button title="Select every page" type="button" className={link} disabled={busy || pages.length === 0} onClick={() => setSelected(new Set(pages.map((page) => page.id)))}>
                       Select all
                     </button>
                   </>
@@ -802,25 +805,27 @@ export default function Workspace() {
                       <button type="button" className={bare} aria-label="Rotate right" title="Rotate right" disabled={none} onClick={() => changePages((current) => rotatePages(current, selected, 90))}>
                         <RotateRightIcon />
                       </button>
-                      <button type="button" className={bare} aria-label="Delete" title="Delete" disabled={none} onClick={removeSelected}>
+                      <button type="button" className={bare} aria-label={selected.size > 1 ? "Delete pages" : "Delete page"} title={selected.size > 1 ? "Delete pages" : "Delete page"} disabled={none} onClick={removeSelected}>
                         <TrashIcon />
                       </button>
                     </div>
                     <ShapeSelect
                       compact
+                      count={selected.size}
                       value={shapes.size > 1 ? null : ([...shapes][0] ?? "")}
                       disabled={none}
                       onChange={(orientation) => setShape(selected, orientation)}
                     />
                     <button
                       type="button"
-                      className={ctl}
+                      className={`${ctl} w-11 !px-0`}
                       data-cat-first
                       disabled={busy || !stampTarget}
-                      title="Add an image on top of one selected page"
+                      title={stampTarget ? "Add image to page" : "Select one page to add an image to it"}
+                      aria-label="Add image to page"
                       onClick={() => stampInput.current.click()}
                     >
-                      Add image
+                      <ImagePlusIcon size={18} />
                     </button>
                     {/* The images added on the page if it has any, otherwise the page's own picture. */}
                     {stampTarget && pages.length > 1 && (stampTarget.stamps?.length > 0 || (isImage(stampTarget) && !fileOf(stampTarget).blank)) && (
@@ -831,8 +836,9 @@ export default function Workspace() {
                             ? "Move the images added on the selected page to another page"
                             : "Move the selected page's picture to another page as an added image, leaving this page white"
                         }
-                        className="h-10 gap-2 rounded border border-control bg-surface px-3 text-sm font-medium text-ink disabled:opacity-40 pointer-coarse:min-h-11"
+                        className="h-10 w-11 rounded border border-control bg-surface px-0 text-ink hover:bg-tint disabled:opacity-40 disabled:hover:bg-surface pointer-coarse:min-h-11"
                         value=""
+                        icon={<ImageMoveIcon size={18} />}
                         placeholder="Move image to…"
                         disabled={busy}
                         options={pages.filter((page) => page.id !== stampTarget.id).map((page) => ({ value: page.id, label: `Page ${pages.indexOf(page) + 1}` }))}
@@ -843,8 +849,15 @@ export default function Workspace() {
                     <span aria-hidden className="px-1 text-sm font-semibold">
                       {selected.size} selected
                     </span>
-                    <button type="button" className={link} disabled={none} onClick={() => setSelected(new Set())}>
-                      Clear
+                    <button
+                      type="button"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded text-accent hover:bg-tint disabled:opacity-40 pointer-coarse:h-11 pointer-coarse:w-11"
+                      disabled={none}
+                      title="Clear the selection"
+                      aria-label="Clear selection"
+                      onClick={() => setSelected(new Set())}
+                    >
+                      <CloseIcon size={16} />
                     </button>
                   </>
                 )}
@@ -867,7 +880,7 @@ export default function Workspace() {
                 </span>
               </div>
               {/* The cat's ledge: always the same width (wider on big screens, so it has room to walk), at the right end of the row, so that selecting pages does not change it. The actions wrap in the room beside it. */}
-              <div ref={catZone} aria-hidden className="relative h-0 w-96 shrink-0 min-[1280px]:w-[34rem] max-[899px]:hidden">
+              <div ref={catZone} aria-hidden className="relative ml-auto h-0 w-72 min-w-0 shrink max-[899px]:hidden">
                 {wide && zoneWidth >= 180 && (
                   <Cat mode="roam" intro={false} size={0.7} paused={catPaused} onTap={() => openWheel(true)} onHover={() => openWheel(false)} controlRef={catControl} ledges={() => [ledgeB.current, ...syncLedges()]} className="absolute inset-x-0 bottom-full z-10" />
                 )}
@@ -906,7 +919,7 @@ export default function Workspace() {
                     <ol className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] items-start gap-3 min-[900px]:gap-3.5">
                       {pages.map(tile)}
                       <li className="flex">
-                        <button
+                        <button title="Add files after the last page"
                           type="button"
                           className="min-h-32 w-full rounded border border-dashed border-control text-sm font-medium text-muted hover:bg-tint hover:text-ink disabled:opacity-40 pointer-coarse:min-h-44"
                           disabled={busy}
@@ -1086,5 +1099,6 @@ export default function Workspace() {
         </div>
       </footer>
     </main>
+    </>
   );
 }

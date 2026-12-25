@@ -81,3 +81,33 @@ export const PauseIcon = make(
 );
 
 export const PlayIcon = make(<path d="M7 4.5v15l12-7.5Z" />);
+
+export const ImagePlusIcon = make(
+  <>
+    <path d="M21 12v6a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h7" />
+    <path d="M16 5h6M19 2v6" />
+    <circle cx="9" cy="9" r="1.6" />
+    <path d="m21 16-4.5-4.5L6 21" />
+  </>,
+);
+
+export const OrientationIcon = make(
+  <>
+    <rect x="3" y="7" width="14" height="10" rx="1.5" />
+    <rect x="9" y="3" width="10" height="14" rx="1.5" />
+  </>,
+);
+export const PortraitIcon = make(<rect x="6" y="3" width="12" height="18" rx="2" />);
+export const LandscapeIcon = make(<rect x="3" y="6" width="18" height="12" rx="2" />);
+export const ArrowRightIcon = make(<path d="M5 12h13M13 6l6 6-6 6" />);
+
+export const ImageMoveIcon = make(
+  <>
+    <rect x="3" y="4" width="13" height="13" rx="2" />
+    <circle cx="8" cy="9" r="1.3" />
+    <path d="m3 14 4-4 4 4 2-2 3 3" />
+    <path d="M14 21h7M18 18l3 3-3 3" />
+  </>,
+);
+
+export const CloseIcon = make(<path d="M6 6l12 12M18 6 6 18" />);

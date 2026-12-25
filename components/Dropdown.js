@@ -9,11 +9,12 @@ const ROW = 36;
 
 /**
  * A drop-down menu that is drawn by the page, not by the browser.
+ * `icon`, when given, is all the button shows (the menu still lists the labels).
  * `options` are `{ value, label, disabled? }`. `value` is the chosen one, or one that is not in the list to show
  * `placeholder` (a menu of actions has no chosen item). `className` styles the button that opens it.
  * Keys: arrows, Home, End, Enter or Space to choose, Escape to close, letters to jump.
  */
-export default function Dropdown({ value, options, onChange, placeholder = "", disabled = false, className = "", ariaLabel, title, menuClassName = "" }) {
+export default function Dropdown({ value, options, onChange, placeholder = "", disabled = false, className = "", ariaLabel, title, menuClassName = "", icon = null }) {
   const id = useId();
   const button = useRef(null);
   const menu = useRef(null);
@@ -119,16 +120,22 @@ export default function Dropdown({ value, options, onChange, placeholder = "", d
         aria-controls={open ? `${id}-list` : undefined}
         aria-activedescendant={open ? `${id}-${active}` : undefined}
         aria-label={ariaLabel}
-        title={title}
+        title={title ?? ariaLabel}
         disabled={disabled}
         className={`flex items-center justify-between gap-2 text-left ${className}`}
         onClick={() => (open ? close() : show())}
         onKeyDown={onKeyDown}
       >
-        <span className={`min-w-0 truncate ${chosen ? "" : "text-muted"}`}>{chosen ? chosen.label : placeholder}</span>
-        <span aria-hidden className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`}>
-          <ChevronDownIcon size={16} />
-        </span>
+        {icon ? (
+          <span aria-hidden className="mx-auto flex">{icon}</span>
+        ) : (
+          <>
+            <span className={`min-w-0 truncate ${chosen ? "" : "text-muted"}`}>{chosen ? chosen.label : placeholder}</span>
+            <span aria-hidden className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`}>
+              <ChevronDownIcon size={16} />
+            </span>
+          </>
+        )}
       </button>
       {open && place && createPortal(
         <ul

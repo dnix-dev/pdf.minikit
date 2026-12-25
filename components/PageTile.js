@@ -56,7 +56,7 @@ export default function PageTile({ page, file, number, pageNumber, letter, layou
       >
         +
       </button>
-      <button
+      <button title="Click to select, double-click to preview"
         type="button"
         className="block w-full touch-manipulation"
         aria-pressed={selected}
@@ -111,6 +111,7 @@ export default function PageTile({ page, file, number, pageNumber, letter, layou
           {...attributes}
           onKeyDown={onKeyDown}
           aria-label={`Move ${what}`}
+          title="Drag to move this page, or focus it and use the arrow keys"
           className="cursor-grab rounded px-1.5 text-muted hover:text-ink pointer-coarse:px-3 pointer-coarse:py-2"
         >
           ⠿

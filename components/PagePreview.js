@@ -750,7 +750,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
               Fit
             </button>
           </div>
-          <button
+          <button title="Close the preview"
             type="button"
             className="order-3 inline-flex h-10 items-center justify-center rounded bg-ink px-5 text-sm font-semibold text-surface hover:opacity-90 min-[900px]:order-none pointer-coarse:min-h-11"
             onClick={() => dialog.current.close()}
@@ -768,7 +768,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                 <p key={text} role="alert" className="flex w-fit max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded bg-surface px-3 py-1.5 text-center text-sm text-red-700 shadow-sheet dark:text-red-400">
                   <span>{text}</span>
                   {actions.map((action) => (
-                    <button key={action.label} type="button" disabled={disabled} className="font-medium underline disabled:opacity-40 pointer-coarse:min-h-11" onClick={action.run}>
+                    <button title={action.label} key={action.label} type="button" disabled={disabled} className="font-medium underline disabled:opacity-40 pointer-coarse:min-h-11" onClick={action.run}>
                       {action.label}
                     </button>
                   ))}
@@ -917,7 +917,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                       )}
                       {stamps.length > 0 && pageLayer}
                       <div className="mt-3 hidden pointer-coarse:block">
-                        <button type="button" className={`${ctl} w-full`} aria-pressed={moving} onClick={() => setMoving(!moving)}>
+                        <button title="Move the image with a touch: tap to switch it on, then drag" type="button" className={`${ctl} w-full`} aria-pressed={moving} onClick={() => setMoving(!moving)}>
                           Move image
                         </button>
                       </div>
@@ -969,10 +969,10 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                         </label>
                       )}
                       <div className="mt-2 flex flex-col gap-2">
-                        <button type="button" className={`${ctl} w-full`} disabled={disabled} onClick={removePicked}>
+                        <button title="Take the selected image off this page" type="button" className={`${ctl} w-full`} disabled={disabled} onClick={removePicked}>
                           Remove image
                         </button>
-                        <button type="button" className={`${ctl} w-full`} disabled={disabled || !ready} onClick={() => addInput.current.click()}>
+                        <button title="Add one more image on top of this page" type="button" className={`${ctl} w-full`} disabled={disabled || !ready} onClick={() => addInput.current.click()}>
                           Add another image
                         </button>
                       </div>
@@ -1071,7 +1071,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
             <p className="pointer-events-auto flex items-center gap-3 rounded bg-ink px-4 py-2 text-sm text-surface shadow-sheet">
               {notice.text}
               {canUndo && notice.text !== "Change undone" && (
-                <button type="button" className="font-medium underline pointer-coarse:min-h-11" onClick={takeBack}>
+                <button title="Undo the last change" type="button" className="font-medium underline pointer-coarse:min-h-11" onClick={takeBack}>
                   Undo
                 </button>
               )}

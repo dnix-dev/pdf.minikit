@@ -137,7 +137,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
                   setError("");
                 }}
               />
-              <button type="submit" className={secondary} disabled={disabled}>
+              <button title="Split the file into a ZIP, one PDF for each range typed above" type="submit" className={secondary} disabled={disabled}>
                 Split
               </button>
             </form>
@@ -146,7 +146,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
                 {error}
               </p>
             )}
-            <button
+            <button title="Put every page in its own PDF, in a ZIP"
               type="button"
               className="rounded text-xs font-semibold text-accent hover:underline disabled:opacity-40 pointer-coarse:min-h-11"
               disabled={disabled}
@@ -252,7 +252,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
             {failure}
           </p>
         )}
-        <button
+        <button title="Merge all the pages into one PDF and save it"
           type="button"
           className={`${primary} h-11 w-full`}
           disabled={disabled}
@@ -263,7 +263,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
         {chosen.length > 0 && (
           <>
             {!everything && (
-              <button
+              <button title="Save only the selected pages as a PDF"
                 type="button"
                 className={`${secondary} h-11 w-full`}
                 disabled={busy}
@@ -274,7 +274,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
                 Export selected ({chosen.length})
               </button>
             )}
-            <button type="button" className="w-full rounded px-2 py-1 text-sm font-semibold text-accent hover:underline disabled:opacity-40 pointer-coarse:min-h-11" disabled={busy} onClick={onPreview}>
+            <button title={everything ? "Look through all the pages in a large view" : "Look through the selected pages in a large view"} type="button" className="w-full rounded px-2 py-1 text-sm font-semibold text-accent hover:underline disabled:opacity-40 pointer-coarse:min-h-11" disabled={busy} onClick={onPreview}>
               {everything ? "Preview all" : "Preview selected"} ({chosen.length})
             </button>
           </>

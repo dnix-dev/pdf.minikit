@@ -35,7 +35,7 @@ function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={`w-20 shrink-0 transition-transform data-[over]:scale-105 data-[over]:rounded data-[over]:bg-tint data-[over]:outline data-[over]:outline-4 data-[over]:outline-offset-2 data-[over]:outline-accent scroll-my-3 scroll-mx-3 min-[900px]:w-full ${isDragging ? "relative z-10 opacity-70" : ""}`}
     >
-      <button
+      <button title={`Go to page ${number}`}
         type="button"
         {...(sortable ? attributes : {})}
         {...(sortable ? listeners : {})}
