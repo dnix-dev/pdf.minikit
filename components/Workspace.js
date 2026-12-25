@@ -113,12 +113,11 @@ export default function Workspace() {
     if (!bar || !layer) return [];
     const base = layer.getBoundingClientRect();
     const alive = new Set();
-    let order = 0;
     for (const control of bar.children) {
-      if (control === layer || control.hidden || control.tagName === "INPUT" || control.tagName === "SPAN" || control.tagName === "FORM") continue;   // not the "Move to page" form
+      // the cat's finish line on the toolbar: the "Select all" link, or the clear (x) icon once pages are selected. It runs up to it, and never past it
+      if (control === layer || control.hidden || !control.hasAttribute("data-cat-run")) continue;
       const r = control.getBoundingClientRect();
-      // only real buttons and bordered blocks are ledges, never plain text (the "Select all" and "Clear" links)
-      if (r.width < 40 || !(parseFloat(getComputedStyle(control).borderTopWidth) >= 1)) continue;
+      if (r.width < 20) continue;
       let ledge = blockLedges.current.get(control);
       if (!ledge) {
         ledge = document.createElement("div");
@@ -129,12 +128,7 @@ export default function Workspace() {
       ledge.style.left = `${r.left - base.left}px`;
       ledge.style.top = `${r.top - base.top - 90}px`;
       ledge.style.width = `${r.width}px`;
-      // the first block (Undo and Redo) is one the cat will go a long way to reach, when nothing nearer is in its way
-      if (order === 0) ledge.setAttribute("data-cat-far", "");
-      else ledge.removeAttribute("data-cat-far");
-      ledge.setAttribute("data-cat-order", String(order++));
-      if (control.hasAttribute("data-cat-first")) ledge.setAttribute("data-cat-first", "");
-      else ledge.removeAttribute("data-cat-first");
+      ledge.setAttribute("data-cat-run", "");
       alive.add(control);
     }
     for (const [control, ledge] of blockLedges.current) {
@@ -151,6 +145,8 @@ export default function Workspace() {
   // The home screen's cat is as tall as the room between the theme switch and the sheet allows, up to its full size.
   const landing = useRef(null);
   const [landingSize, setLandingSize] = useState(1);
+  // The cat at work is small enough to walk along the panel's ledge below the theme switch without touching it.
+  const [workSize, setWorkSize] = useState(0.7);
   const [reading, setReading] = useState("");
   const [progress, setProgress] = useState("");
   const [exportError, setExportError] = useState("");
@@ -548,9 +544,32 @@ export default function Workspace() {
   });
   useEffect(() => {
     if (!hasWork || !toolbar.current) return;
-    const observer = new ResizeObserver(() => syncLedges());
-    observer.observe(toolbar.current);
-    return () => observer.disconnect();
+    // The cat is aware of every block of the toolbar as it is now: a block that appears (Move to page after a page is picked), goes, or changes its width
+    // is a ledge, or stops being one, at once. The ledges' own changes (inside the layer) are not watched, or it would never stop.
+    const bar = toolbar.current;
+    let frame = 0;
+    const sync = (records) => {
+      if (records && records.every((record) => ledgeLayer.current?.contains(record.target))) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        watch();
+        syncLedges();
+      });
+    };
+    const sizes = new ResizeObserver(() => sync());
+    const watch = () => {
+      sizes.disconnect();
+      sizes.observe(bar);
+      for (const child of bar.children) sizes.observe(child);
+    };
+    const changes = new MutationObserver(sync);
+    changes.observe(bar, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "hidden", "class", "style"] });
+    watch();
+    return () => {
+      cancelAnimationFrame(frame);
+      sizes.disconnect();
+      changes.disconnect();
+    };
   }, [hasWork, syncLedges]);
   useEffect(() => {
     if (hasWork) return;
@@ -563,6 +582,20 @@ export default function Workspace() {
       const full = 128 * (window.matchMedia("(max-width: 639px)").matches ? 0.9 : 1);
       const size = Math.min(1, Math.max(0.5, Math.floor((room / full) * 20) / 20));
       setLandingSize(size);
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [hasWork]);
+  useEffect(() => {
+    if (!hasWork) return;
+    const fit = () => {
+      const ledge = ledgeB.current;
+      const switcher = document.querySelector('[role="radiogroup"][aria-label="Theme"]');
+      if (!ledge || !switcher) return;
+      // the cat stands on the panel's top edge and is 128 units tall; it fits between that edge and the theme switch, with its head a little behind the switch
+      const room = ledge.getBoundingClientRect().bottom - switcher.getBoundingClientRect().bottom + 16;   // a little of the cat goes behind the switch
+      setWorkSize(Math.min(0.7, Math.max(0.4, Math.floor((room / 128) * 20) / 20)));
     };
     fit();
     window.addEventListener("resize", fit);
@@ -626,7 +659,7 @@ export default function Workspace() {
     <>
     <Tooltips />
     <main
-      className={`mx-auto flex w-full max-w-[100rem] flex-col gap-6 px-4 pb-0 lg:px-12 ${hasWork ? "min-h-dvh min-[900px]:h-dvh" : "h-dvh [@media(max-height:640px)]:gap-2"}`}
+      className={`mx-auto flex w-full max-w-[100rem] flex-col px-4 pb-0 lg:px-12 ${hasWork ? "min-h-dvh gap-2 min-[900px]:h-dvh" : "h-dvh gap-6 [@media(max-height:640px)]:gap-2"}`}
       // Only files are caught here, so that text can still be dropped into a text box.
       onDragEnter={(event) => {
         if (!event.dataTransfer.types.includes("Files")) return;
@@ -792,7 +825,7 @@ export default function Workspace() {
                     <span aria-hidden className="px-1 text-sm font-medium">
                       {pageCount}
                     </span>
-                    <button title="Select every page" type="button" className={link} disabled={busy || pages.length === 0} onClick={() => setSelected(new Set(pages.map((page) => page.id)))}>
+                    <button data-cat-run title="Select every page" type="button" className={link} disabled={busy || pages.length === 0} onClick={() => setSelected(new Set(pages.map((page) => page.id)))}>
                       Select all
                     </button>
                   </>
@@ -819,7 +852,6 @@ export default function Workspace() {
                     <button
                       type="button"
                       className={`${ctl} w-11 !px-0`}
-                      data-cat-first
                       disabled={busy || !stampTarget}
                       title={stampTarget ? "Add image to page" : "Select one page to add an image to it"}
                       aria-label="Add image to page"
@@ -853,6 +885,7 @@ export default function Workspace() {
                       type="button"
                       className="inline-flex h-7 w-7 items-center justify-center rounded text-accent hover:bg-tint disabled:opacity-40 pointer-coarse:h-11 pointer-coarse:w-11"
                       disabled={none}
+                      data-cat-run
                       title="Clear the selection"
                       aria-label="Clear selection"
                       onClick={() => setSelected(new Set())}
@@ -882,7 +915,7 @@ export default function Workspace() {
               {/* The cat's ledge: always the same width (wider on big screens, so it has room to walk), at the right end of the row, so that selecting pages does not change it. The actions wrap in the room beside it. */}
               <div ref={catZone} aria-hidden className="relative ml-auto h-0 w-72 min-w-0 shrink max-[899px]:hidden">
                 {wide && zoneWidth >= 180 && (
-                  <Cat mode="roam" intro={false} size={0.7} paused={catPaused} onTap={() => openWheel(true)} onHover={() => openWheel(false)} controlRef={catControl} ledges={() => [ledgeB.current, ...syncLedges()]} className="absolute inset-x-0 bottom-full z-10" />
+                  <Cat mode="roam" intro={false} size={workSize} paused={catPaused} onTap={() => openWheel(true)} onHover={() => openWheel(false)} controlRef={catControl} ledges={() => [ledgeB.current, ...syncLedges()]} className="absolute inset-x-0 bottom-full z-10" />
                 )}
                 {wheel && <CatWheel anchor={wheel} pinned={wheel.pinned} hop={!!catControl.current?.canHop?.()} onPick={pickCatAction} onClose={closeWheel} />}
                 {wide && zoneWidth >= 180 && catWorks && (

@@ -8,7 +8,6 @@ const MOVES = [
   { label: "Run", hint: "Make the cat run to the end of its ledge and look over the edge", run: (cat) => cat.run() },
   { label: "Look down", hint: "Make the cat walk to the edge and look down", run: (cat) => cat.play("ledge") },
   { label: "Hop", hint: "Make the cat leap to another ledge", run: (cat) => cat.play("hop") },
-  { label: "Run-hop tour", hint: "Make the cat run and hop along every toolbar block, there and back, then on to the side panel", run: (cat) => cat.play("tour") },
   { label: "Sit", hint: "Make the cat sit", run: (cat) => cat.play("sit") },
   { label: "Lie", hint: "Make the cat lie down", run: (cat) => cat.play("lie") },
   { label: "Scratch", hint: "Make the cat scratch", run: (cat) => cat.play("scratch") },
