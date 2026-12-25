@@ -40,6 +40,8 @@ import ShapeSelect from "./ShapeSelect";
 import ThemeSelect from "./ThemeSelect";
 import useMarquee from "./useMarquee";
 
+// The action wheel round the cat is hidden for now: set this to true to bring it back.
+const CAT_WHEEL = false;
 const COLOURS = ["#2563eb", "#d97706", "#059669", "#db2777", "#7c3aed", "#0891b2"];
 
 const formatSize = (bytes) =>
@@ -74,6 +76,7 @@ export default function Workspace() {
   const wheelOn = useRef(false);
   // `pinned`: opened by a tap or a click (it stays until you choose or press somewhere else). Otherwise the mouse is resting on the cat.
   const openWheel = useCallback((pinned = true) => {
+    if (!CAT_WHEEL) return;
     if (wheelOn.current) {
       // already open from a hover: a click pins it
       if (pinned) setWheel((w) => (w ? { ...w, pinned: true } : w));
@@ -915,7 +918,7 @@ export default function Workspace() {
               {/* The cat's ledge: always the same width (wider on big screens, so it has room to walk), at the right end of the row, so that selecting pages does not change it. The actions wrap in the room beside it. */}
               <div ref={catZone} aria-hidden className="relative ml-auto h-0 w-72 min-w-0 shrink max-[899px]:hidden">
                 {wide && zoneWidth >= 180 && (
-                  <Cat mode="roam" intro={false} size={workSize} paused={catPaused} onTap={() => openWheel(true)} onHover={() => openWheel(false)} controlRef={catControl} ledges={() => [ledgeB.current, ...syncLedges()]} className="absolute inset-x-0 bottom-full z-10" />
+                  <Cat mode="roam" intro={false} size={workSize} ceiling={() => document.querySelector('[role="radiogroup"][aria-label="Theme"]')} paused={catPaused} onTap={() => openWheel(true)} onHover={() => openWheel(false)} controlRef={catControl} ledges={() => [ledgeB.current, ...syncLedges()]} className="absolute inset-x-0 bottom-full z-10" />
                 )}
                 {wheel && <CatWheel anchor={wheel} pinned={wheel.pinned} hop={!!catControl.current?.canHop?.()} onPick={pickCatAction} onClose={closeWheel} />}
                 {wide && zoneWidth >= 180 && catWorks && (
