@@ -25,6 +25,7 @@ import { marginKey, pdfInset } from "@/lib/margins";
 import { deletePages, insertPages, groupPages, movePage, moveTo, pagesOf, moveStamp, placePage, rotatePages, select, shapePages, stampPage } from "@/lib/pages";
 import Cat from "./Cat";
 import CatTest from "./CatTest";
+import Logo from "./Logo";
 import Tooltips from "./Tooltips";
 import CatWheel from "./CatWheel";
 import Dropdown from "./Dropdown";
@@ -697,7 +698,7 @@ export default function Workspace() {
       </div>
       <header className={`relative z-20 flex h-14 items-center justify-between gap-3 lg:h-[72px] ${hasWork ? "" : "[@media(max-height:640px)]:h-11 [@media(max-height:640px)]:lg:h-11"}`}>
         <div className="flex min-w-0 flex-1 items-center gap-4">
-          <h1 className="shrink-0 font-display text-xl font-bold lg:text-[22px]">PDF minikit</h1>
+          <h1 className="shrink-0"><span className="sr-only">PDF minikit</span><Logo className="h-8 lg:h-9" /></h1>
           <CatTest controlRef={catControl} />
         </div>
         <div className="flex shrink-0 items-center gap-4">

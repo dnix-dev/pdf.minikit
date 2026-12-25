@@ -10,7 +10,6 @@ const MOVES = [
   { label: "Hop", hint: "Make the cat leap to another ledge", run: (cat) => cat.play("hop") },
   { label: "Sit", hint: "Make the cat sit", run: (cat) => cat.play("sit") },
   { label: "Lie", hint: "Make the cat lie down", run: (cat) => cat.play("lie") },
-  { label: "Crouch", hint: "Make the cat crouch low, like it is stalking, with its rump wiggling", run: (cat) => cat.play("crouch") },
   { label: "Creep", hint: "Make the cat creep forward in a low crouch, as if stalking", run: (cat) => cat.play("creep") },
   { label: "Scratch", hint: "Make the cat scratch", run: (cat) => cat.play("scratch") },
   { label: "Stretch", hint: "Make the cat stretch", run: (cat) => cat.play("stretch") },
