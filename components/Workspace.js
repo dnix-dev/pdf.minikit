@@ -662,7 +662,7 @@ export default function Workspace() {
     <>
     <Tooltips />
     <main
-      className={`mx-auto flex w-full max-w-[100rem] flex-col px-4 pb-0 lg:px-12 ${hasWork ? "min-h-dvh gap-2 min-[900px]:h-dvh" : "h-dvh gap-6 [@media(max-height:640px)]:gap-2"}`}
+      className={`mx-auto flex w-full max-w-[100rem] flex-col px-4 pb-0 lg:px-12 ${hasWork ? "min-h-dvh gap-2 min-[900px]:h-dvh" : "h-dvh gap-4 [@media(max-height:640px)]:gap-2"}`}
       // Only files are caught here, so that text can still be dropped into a text box.
       onDragEnter={(event) => {
         if (!event.dataTransfer.types.includes("Files")) return;
@@ -708,7 +708,7 @@ export default function Workspace() {
 
       {!hasWork && (
         // The cat sits on the top edge of the sheet, so the sheet needs room above it.
-        <div ref={landing} className={`relative flex min-h-0 flex-1 ${catWorks ? "mt-20 lg:mt-[84px] [@media(max-height:640px)]:mt-[4.5rem] [@media(max-height:640px)]:lg:mt-[4.5rem]" : "mt-4"}`}>
+        <div ref={landing} className={`relative flex min-h-0 flex-1 ${catWorks ? "mt-[4.5rem] lg:mt-[4.5rem] [@media(max-height:640px)]:mt-[4.5rem] [@media(max-height:640px)]:lg:mt-[4.5rem]" : "mt-4"}`}>
           {/* As wide as the sheet, so the cat can walk along its edge and never past it. */}
           <Cat mode="roam" size={landingSize} onAvailable={setCatWorks} onTap={() => openWheel(true)} onHover={() => openWheel(false)} controlRef={catControl} className="absolute inset-x-0 bottom-full z-10" />
           {wheel && <CatWheel anchor={wheel} pinned={wheel.pinned} hop={!!catControl.current?.canHop?.()} onPick={pickCatAction} onClose={closeWheel} />}
