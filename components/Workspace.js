@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   closestCenter,
   DndContext,
@@ -24,6 +24,7 @@ import { loadFile, RejectedFile } from "@/lib/load-file";
 import { marginKey, pdfInset } from "@/lib/margins";
 import { deletePages, insertPages, groupPages, movePage, moveTo, pagesOf, moveStamp, placePage, rotatePages, select, shapePages, stampPage } from "@/lib/pages";
 import Cat from "./Cat";
+import CatTest from "./CatTest";
 import CatWheel from "./CatWheel";
 import Dropdown from "./Dropdown";
 import ExportPanel from "./ExportPanel";
@@ -101,6 +102,48 @@ export default function Workspace() {
   // In the workspace the cat has the free space beside the page actions, and only when it fits there.
   const catZone = useRef(null);
   const ledgeB = useRef(null);
+  // More ledges for the cat: the top edge of each block of the page actions (Undo, Add image, ...). They are empty boxes in a layer over the toolbar, kept on the blocks.
+  const toolbar = useRef(null);
+  const ledgeLayer = useRef(null);
+  const blockLedges = useRef(new Map());
+  const syncLedges = useCallback(() => {
+    const bar = toolbar.current;
+    const layer = ledgeLayer.current;
+    if (!bar || !layer) return [];
+    const base = layer.getBoundingClientRect();
+    const alive = new Set();
+    let order = 0;
+    for (const control of bar.children) {
+      if (control === layer || control.hidden || control.tagName === "INPUT" || control.tagName === "SPAN" || control.tagName === "FORM") continue;   // not the "Move to page" form
+      const r = control.getBoundingClientRect();
+      // only real buttons and bordered blocks are ledges, never plain text (the "Select all" and "Clear" links)
+      if (r.width < 56 || !(parseFloat(getComputedStyle(control).borderTopWidth) >= 1)) continue;
+      let ledge = blockLedges.current.get(control);
+      if (!ledge) {
+        ledge = document.createElement("div");
+        ledge.style.cssText = "position:absolute;height:90px;pointer-events:none;z-index:10";
+        layer.appendChild(ledge);
+        blockLedges.current.set(control, ledge);
+      }
+      ledge.style.left = `${r.left - base.left}px`;
+      ledge.style.top = `${r.top - base.top - 90}px`;
+      ledge.style.width = `${r.width}px`;
+      // the first block (Undo and Redo) is one the cat will go a long way to reach, when nothing nearer is in its way
+      if (order === 0) ledge.setAttribute("data-cat-far", "");
+      else ledge.removeAttribute("data-cat-far");
+      ledge.setAttribute("data-cat-order", String(order++));
+      if (control.hasAttribute("data-cat-first")) ledge.setAttribute("data-cat-first", "");
+      else ledge.removeAttribute("data-cat-first");
+      alive.add(control);
+    }
+    for (const [control, ledge] of blockLedges.current) {
+      if (alive.has(control)) continue;
+      ledge.style.display = "none";
+      blockLedges.current.delete(control);
+      ledge.remove();
+    }
+    return [...blockLedges.current.values()];
+  }, []);
   const sheetScroll = useRef(null);
   const [zoneWidth, setZoneWidth] = useState(0);
   const [wide, setWide] = useState(false);
@@ -498,6 +541,16 @@ export default function Workspace() {
 
   const warnings = sizeWarnings(files, phone ? "phone" : "desktop");
   const hasWork = files.length > 0 || history.past.length > 0 || history.future.length > 0;
+  useLayoutEffect(() => {
+    if (!hasWork) return;
+    syncLedges();
+  });
+  useEffect(() => {
+    if (!hasWork || !toolbar.current) return;
+    const observer = new ResizeObserver(() => syncLedges());
+    observer.observe(toolbar.current);
+    return () => observer.disconnect();
+  }, [hasWork, syncLedges]);
   useEffect(() => {
     if (hasWork) return;
     const fit = () => {
@@ -603,9 +656,12 @@ export default function Workspace() {
           </div>
         )}
       </div>
-      <header className={`flex h-14 items-center justify-between gap-3 lg:h-[72px] ${hasWork ? "" : "[@media(max-height:640px)]:h-11 [@media(max-height:640px)]:lg:h-11"}`}>
-        <h1 className="font-display text-xl font-bold lg:text-[22px]">PDF minikit</h1>
-        <div className="flex items-center gap-4">
+      <header className={`relative z-20 flex h-14 items-center justify-between gap-3 lg:h-[72px] ${hasWork ? "" : "[@media(max-height:640px)]:h-11 [@media(max-height:640px)]:lg:h-11"}`}>
+        <div className="flex min-w-0 flex-1 items-center gap-4">
+          <h1 className="shrink-0 font-display text-xl font-bold lg:text-[22px]">PDF minikit</h1>
+          <CatTest controlRef={catControl} />
+        </div>
+        <div className="flex shrink-0 items-center gap-4">
           {hasWork && <p className="text-xs text-muted lg:text-sm max-sm:hidden">Files never leave your device</p>}
           <ThemeSelect />
         </div>
@@ -718,7 +774,8 @@ export default function Workspace() {
         <div className="flex flex-col gap-5 min-[900px]:min-h-0 min-[900px]:flex-1 min-[900px]:flex-row">
           <section aria-label="Pages" className="flex min-w-0 flex-col min-[900px]:min-h-0 min-[900px]:flex-1">
             <div className="flex items-end gap-3">
-              <div role="toolbar" aria-label="Page actions" className="mb-3 flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              <div ref={toolbar} role="toolbar" aria-label="Page actions" className="relative mb-3 flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                <div ref={ledgeLayer} aria-hidden className="pointer-events-none absolute inset-0 max-[899px]:hidden" />
                 <div className={group}>
                   <button type="button" className={bare} aria-label="Undo" title="Undo" disabled={busy || history.past.length === 0} onClick={() => setHistory(undo)}>
                     <UndoIcon />
@@ -758,6 +815,7 @@ export default function Workspace() {
                     <button
                       type="button"
                       className={ctl}
+                      data-cat-first
                       disabled={busy || !stampTarget}
                       title="Add an image on top of one selected page"
                       onClick={() => stampInput.current.click()}
@@ -809,9 +867,9 @@ export default function Workspace() {
                 </span>
               </div>
               {/* The cat's ledge: always the same width (wider on big screens, so it has room to walk), at the right end of the row, so that selecting pages does not change it. The actions wrap in the room beside it. */}
-              <div ref={catZone} aria-hidden className="relative h-0 w-72 shrink-0 min-[1280px]:w-96 max-[899px]:hidden">
+              <div ref={catZone} aria-hidden className="relative h-0 w-96 shrink-0 min-[1280px]:w-[34rem] max-[899px]:hidden">
                 {wide && zoneWidth >= 180 && (
-                  <Cat mode="roam" intro={false} size={0.7} paused={catPaused} onTap={() => openWheel(true)} onHover={() => openWheel(false)} controlRef={catControl} ledges={() => [ledgeB.current]} className="absolute inset-x-0 bottom-full z-10" />
+                  <Cat mode="roam" intro={false} size={0.7} paused={catPaused} onTap={() => openWheel(true)} onHover={() => openWheel(false)} controlRef={catControl} ledges={() => [ledgeB.current, ...syncLedges()]} className="absolute inset-x-0 bottom-full z-10" />
                 )}
                 {wheel && <CatWheel anchor={wheel} pinned={wheel.pinned} hop={!!catControl.current?.canHop?.()} onPick={pickCatAction} onClose={closeWheel} />}
                 {wide && zoneWidth >= 180 && catWorks && (
@@ -870,8 +928,8 @@ export default function Workspace() {
             aria-label="Files and export"
             className="flex flex-col bg-surface shadow-sheet min-[900px]:relative min-[900px]:min-h-0 min-[900px]:w-72 min-[900px]:shrink-0 max-[899px]:contents"
           >
-            {/* A second ledge for the cat, on the top edge of this panel: it can leap across to it and back. */}
-            {hasWork && wide && <div ref={ledgeB} aria-hidden className="pointer-events-none absolute bottom-full left-0 z-10 w-48 max-[899px]:hidden" style={{ height: 90 }} />}
+            {/* A second ledge for the cat, along the whole top edge of this panel: it can leap across to it and back, and walk under the theme switch above. */}
+            {hasWork && wide && <div ref={ledgeB} aria-hidden className="pointer-events-none absolute inset-x-0 bottom-full z-10 max-[899px]:hidden" style={{ height: 90 }} />}
             <ExportPanel pages={pages} sheets={sheets} files={files} selected={selected} busy={busy} onPreview={previewSelected} onExport={exportFiles} progress={progress} failure={exportError}>
               <FoldSection name="files" title={`Files (${files.length})`} defaultOpen>
                 <ul className="space-y-3 px-4 pb-4">

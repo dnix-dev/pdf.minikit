@@ -31,7 +31,7 @@ export default function ThemeSelect() {
   }, [theme]);
 
   return (
-    <div role="radiogroup" aria-label="Theme" className="flex h-7 shrink-0 items-stretch divide-x divide-line overflow-hidden rounded-md border border-control pointer-coarse:h-11">
+    <div role="radiogroup" aria-label="Theme" className="relative z-20 flex h-7 shrink-0 items-stretch divide-x divide-line overflow-hidden rounded-md border border-control pointer-coarse:h-11">
       {CHOICES.map(({ value, label, Icon }) => (
         <button
           key={value}

@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 
 // A press on any of these keeps its own meaning, such as dragging a page to move it.
-const OWN = "[data-tile], button, a, input, select, textarea, label, dialog, aside, [role=alert], [role=status]";
+const OWN = "[data-tile], button, a, input, select, textarea, label, dialog, aside, [role=alert], [role=status], [data-cat-hit], [data-cat-wheel]";
 const EDGE = 40;
 
 /**
  * Finder-style selection: dragging from empty space draws a box, and `onSelect` gets the
  * ids of the `[data-tile]` elements it touches. With Ctrl, Cmd or Shift the box flips
- * what was already selected. A click on empty space clears. Mouse only, so that a finger
+ * what was already selected. A click on empty space does nothing. Mouse only, so that a finger
  * still scrolls. Returns the box in document coordinates, or null.
  * `scroller` is a ref to the element the pages scroll in, when they do not scroll the window.
  */
@@ -101,8 +101,8 @@ export default function useMarquee({ enabled, selected, onSelect, scroller }) {
         setBox(null);
       }
 
+      // A plain click on empty space leaves the selection as it is: pages are picked by clicking them, by Select all or by dragging a box
       function up() {
-        if (!dragging && !base) latest.current.onSelect(new Set());
         end();
       }
 
