@@ -25,6 +25,7 @@ export function useReducedMotion() {
  *
  * `size` scales the roaming cat (1 is the home screen's).
  * `intro={false}` skips the roaming cat's entrance jump, for a box that is not the home sheet.
+ * `routine` is "landing" (the calm one, in lib/cat-routine.js) or "work" (the livelier one for the workspace).
  * `ceiling` returns a box (the theme switch) with little room under it: the cat walking under it goes into a crouch.
  * `ledges` returns the other boxes (like this one, their bottom edge being a ledge) the roaming cat may hop to.
  * `controlRef` is filled with the cat's controls: `run()` (the run button) and, for testing, `play(name)`.
@@ -33,7 +34,7 @@ export function useReducedMotion() {
  * `onAvailable(false)` is called when WebGL is missing. Nothing is drawn then, and the
  * page works without the cat. The cat stops when this is removed.
  */
-export default function Cat({ mode = "wait", paused = false, intro = true, size = 1, className = "", onAvailable, onTap, onHover, ledges, ceiling, controlRef }) {
+export default function Cat({ mode = "wait", paused = false, intro = true, size = 1, routine = "landing", className = "", onAvailable, onTap, onHover, ledges, ceiling, controlRef }) {
   const box = useRef(null);
   const cat = useRef(null);
   const report = useRef(onAvailable);
@@ -60,7 +61,7 @@ export default function Cat({ mode = "wait", paused = false, intro = true, size 
   const scale = roam ? (small ? 0.9 : 1) * size : 0.46;
 
   useEffect(() => {
-    const made = createCat3D(box.current, { mode, scale, intro, onTap: () => tap.current?.(), onHover: () => hover.current?.(), ledges: () => others.current?.(), ceiling: () => low.current?.() });
+    const made = createCat3D(box.current, { mode, scale, intro, routine, onTap: () => tap.current?.(), onHover: () => hover.current?.(), ledges: () => others.current?.(), ceiling: () => low.current?.() });
     cat.current = made;
     if (controlRef) controlRef.current = made;
     report.current?.(!made.failed);
@@ -69,7 +70,7 @@ export default function Cat({ mode = "wait", paused = false, intro = true, size 
       cat.current = null;
       if (controlRef) controlRef.current = null;
     };
-  }, [mode, scale, intro, controlRef]);
+  }, [mode, scale, intro, routine, controlRef]);
 
   useEffect(() => {
     cat.current?.pause(paused);
