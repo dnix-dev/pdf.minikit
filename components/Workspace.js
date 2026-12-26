@@ -46,6 +46,7 @@ import ThemeSelect from "./ThemeSelect";
 import SchemeSelect from "./SchemeSelect";
 import useCatMode from "./useCatMode";
 import useMarquee from "./useMarquee";
+import { newId } from "@/lib/ids";
 
 // The action wheel round the cat is hidden for now: set this to true to bring it back.
 const CAT_WHEEL = false;
@@ -322,7 +323,7 @@ export default function Workspace() {
       try {
         const same = !allowRepeat && (await findDuplicate(file, addedFiles.current));
         if (same) {
-          setRepeats((current) => [...current, { id: crypto.randomUUID(), file, beforeId, as: same.name }]);
+          setRepeats((current) => [...current, { id: newId(), file, beforeId, as: same.name }]);
           continue;
         }
         const item = await loadFile(file);
@@ -335,7 +336,7 @@ export default function Workspace() {
         }));
       } catch (error) {
         const message = error instanceof RejectedFile ? error.message : "This file could not be read.";
-        setRejected((current) => [...current, { id: crypto.randomUUID(), name: file.name, message }]);
+        setRejected((current) => [...current, { id: newId(), name: file.name, message }]);
       }
     }
     setLoading((count) => count - 1);
@@ -442,7 +443,7 @@ export default function Workspace() {
       const { page: [pageWidth, pageHeight], box } = sheetFor(width, height, true, layoutFor(page, imageOptions), likes.get(page.id), page.place);
       // On its page, in thousandths of the page's width, as an added image is kept.
       const placed = {
-        id: crypto.randomUUID(),
+        id: newId(),
         file: await turnedPicture(fileOf(page).file, page.rotation),
         cx: ((box.x + box.width / 2) / pageWidth) * 1000,
         cy: (1 - (box.y + box.height / 2) / pageHeight) * 1000,
@@ -508,7 +509,7 @@ export default function Workspace() {
       changeInPreview((current) => stampPage(current, page.id, [...(page.stamps ?? []), ...fanOut(made, onPicture)]));
     }
     if (unread.length > 0) {
-      setRejected(unread.map((picked) => ({ id: crypto.randomUUID(), name: picked.name, message: "This image could not be read." })));
+      setRejected(unread.map((picked) => ({ id: newId(), name: picked.name, message: "This image could not be read." })));
     }
   }
 
