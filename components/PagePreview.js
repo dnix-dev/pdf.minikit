@@ -162,6 +162,9 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   const padding = useRef(PAD_Y);
   padding.current = presenting ? PAD_Y_FULL : PAD_Y;
   const presentingNow = useRef(false);
+  // Full screen pages are moved by dragging them, with the hand cursor.
+  const grab = useRef(null);
+  const [panning, setPanning] = useState(false);
   presentingNow.current = presenting;
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState([]);
@@ -464,6 +467,11 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     scrollTo(elementOf(currentId).offsetTop);
   }, [ready]);
 
+  // In full screen a page change, or going in and out of it, puts the view on the page in view.
+  useLayoutEffect(() => {
+    if (ready && started.current) scrollTo(elementOf(currentId).offsetTop);
+  }, [currentId, presenting]);
+
   // A resized window resizes the pages, so the page in view is brought back.
   useLayoutEffect(() => {
     if (ready && started.current) scrollTo(elementOf(currentId).offsetTop);
@@ -478,6 +486,29 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     ];
     setZoom(next);
   }
+  // The device's own zoom gestures: a pinch on a touch screen, and on a trackpad (which arrives as
+  // a wheel with Ctrl held) zoom the page in steps as fine as the fingers.
+  const zoomTo = useRef(null);
+  zoomTo.current = (next) => changeZoom(Math.min(Math.max(next, ZOOMS[0]), ZOOMS.at(-1)));
+  const zoomNow = useRef(1);
+  zoomNow.current = zoom;
+  useEffect(() => {
+    const view = scroller.current;
+    const onWheel = (event) => {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      const delta = Math.max(-12, Math.min(12, event.deltaY));
+      zoomTo.current(zoomNow.current * Math.exp(-delta * 0.02));
+    };
+    view.addEventListener("wheel", onWheel, { passive: false });
+    return () => view.removeEventListener("wheel", onWheel);
+  }, []);
+  const fingers = useRef(new Map());
+  const pinch = useRef(null);
+  const spread = () => {
+    const [a, b] = [...fingers.current.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y) || 1;
+  };
   const zoomIn = () => changeZoom(ZOOMS.find((step) => step > zoom));
   const zoomOut = () => changeZoom(ZOOMS.findLast((step) => step < zoom));
 
@@ -846,8 +877,45 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                 data-no-outline
                 onScroll={onScroll}
                 // A press anywhere but on an added image lets go of the one that was picked.
-                onPointerDown={(event) => !event.target.closest("[data-stamp]") && setSelectedStamp(null)}
-                className="relative min-h-0 min-w-0 flex-1 snap-y snap-mandatory overflow-auto overscroll-contain outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                onPointerDown={(event) => {
+                  if (!event.target.closest("[data-stamp]")) setSelectedStamp(null);
+                  const view = event.currentTarget;
+                  if (event.pointerType === "touch") {
+                    fingers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+                    if (fingers.current.size === 2) pinch.current = { spread: spread(), zoom };
+                    return;
+                  }
+                  if (!presenting || event.button !== 0 || event.target.closest("button, input, a")) return;
+                  grab.current = { x: event.clientX, y: event.clientY, left: view.scrollLeft, top: view.scrollTop };
+                  view.setPointerCapture(event.pointerId);
+                  setPanning(true);
+                }}
+                onPointerMove={(event) => {
+                  if (fingers.current.has(event.pointerId)) {
+                    fingers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+                    if (pinch.current && fingers.current.size === 2) zoomTo.current(pinch.current.zoom * (spread() / pinch.current.spread));
+                    return;
+                  }
+                  if (!grab.current) return;
+                  const view = event.currentTarget;
+                  view.scrollLeft = grab.current.left - (event.clientX - grab.current.x);
+                  view.scrollTop = grab.current.top - (event.clientY - grab.current.y);
+                }}
+                onPointerUp={(event) => {
+                  fingers.current.delete(event.pointerId);
+                  if (fingers.current.size < 2) pinch.current = null;
+                  grab.current = null;
+                  setPanning(false);
+                }}
+                onPointerCancel={(event) => {
+                  fingers.current.delete(event.pointerId);
+                  if (fingers.current.size < 2) pinch.current = null;
+                  grab.current = null;
+                  setPanning(false);
+                }}
+                // While dragging the page is free of its snap points; on letting go it settles on a page.
+                style={{ touchAction: "pan-x pan-y", ...(panning ? { scrollSnapType: "none" } : {}) }}
+                className={`relative min-h-0 min-w-0 flex-1 snap-y snap-mandatory overflow-auto overscroll-contain outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${presenting ? (panning ? "cursor-grabbing select-none" : "cursor-grab") : ""}`}
               >
                 {ready ? (
                   <div className="flex w-max min-w-full flex-col items-center" style={{ padding: `0 ${area.padX}px` }}>
@@ -857,10 +925,13 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                       <div
                         key={sheet[0].id}
                         data-slot={sheet[0].id}
+                        // In full screen only the page in view is there, so scrolling cannot reach another.
+                        hidden={presenting && !holds(currentId)(sheet)}
                         className="flex shrink-0 snap-start items-center justify-center"
                         style={{ minHeight: Math.max(area.height, size.frame.height) + 2 * area.padY }}
                       >
                       <PreviewSheet
+                        cropMarks={!presenting}
                         id={sheet[0].id}
                         label={
                           `Page ${number(sheet[0].id)}, from ${fileOf(sheet[0]).name}`
@@ -1149,7 +1220,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
           )}
         </div>
         {presenting && (
-          <div role="status" className="pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-center gap-1.5 px-4">
+          <div role="status" className="pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-start gap-1.5 px-5 min-[900px]:px-6">
             <p className="flex max-w-full items-center gap-3 rounded-full bg-ink/80 px-4 py-1.5 text-sm text-surface shadow-sheet">
               <span className="font-medium">
                 Page {number(currentId)} of {sheets.length}

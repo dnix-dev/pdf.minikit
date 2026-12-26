@@ -215,7 +215,7 @@ const CORNERS = [
 ];
 
 /** One output page of the scrolling preview. Its content is only drawn while near the visible area. */
-export default function PreviewSheet({ id, label, frame, items, fileOf, chosen, scroller, marks, ...rest }) {
+export default function PreviewSheet({ id, label, frame, items, fileOf, chosen, scroller, marks, cropMarks = true, ...rest }) {
   const element = useRef(null);
   const [near, setNear] = useState(false);
 
@@ -254,7 +254,7 @@ export default function PreviewSheet({ id, label, frame, items, fileOf, chosen, 
   return (
     <div ref={element} data-page={id} role="group" aria-label={label} className="relative shrink-0 rounded-sm bg-white shadow-sheet" style={frame}>
       {/* Crop marks round the corners, as on the home page's drop sheet. */}
-      {CORNERS.map((corner) => (
+      {cropMarks && CORNERS.map((corner) => (
         <span key={corner} aria-hidden="true" className={`pointer-events-none absolute size-5 border-control ${corner}`} />
       ))}
       {pictureStamps(true)}
