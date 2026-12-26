@@ -70,9 +70,10 @@ body {
   outline-offset: 2px;
 }
 
-/* Text and number fields draw no outline when they are focused. */
+/* Text and number fields, and views marked data-no-outline, draw no outline when focused. */
 input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus-visible,
-textarea:focus-visible {
+textarea:focus-visible,
+[data-no-outline]:focus-visible {
   outline: none;
 }
 

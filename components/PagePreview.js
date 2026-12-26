@@ -17,6 +17,8 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   ChevronUpIcon,
+  ExitFullscreenIcon,
+  FullscreenIcon,
   RedoIcon,
   RotateLeftIcon,
   RotateRightIcon,
@@ -47,6 +49,8 @@ const COLUMNS = [
 
 // Room round a page in the preview, for its crop marks and the page buttons.
 const PAD_Y = 30;
+// Full screen leaves room under the page for the line of facts.
+const PAD_Y_FULL = 84;
 const padXFor = (width) => (width >= 640 ? 72 : 20);
 
 // Buttons: bordered, on the surface. `bare` ones sit inside a bordered group.
@@ -152,6 +156,12 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   const [area, setArea] = useState(null);
   const [measured, setMeasured] = useState("");
   const [zoom, setZoom] = useState(1);
+  // Full screen shows the page with nothing but a line of facts; not every browser can do it.
+  const [presenting, setPresenting] = useState(false);
+  const [canPresent, setCanPresent] = useState(false);
+  const [hint, setHint] = useState(false);
+  const padding = useRef(PAD_Y);
+  padding.current = presenting ? PAD_Y_FULL : PAD_Y;
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -315,13 +325,36 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   const title = `Page ${number(currentId)}, from ${fileOf(current).name}`;
 
   useEffect(() => {
+    setCanPresent(Boolean(document.fullscreenEnabled && dialog.current.requestFullscreen));
+    const changed = () => setPresenting(document.fullscreenElement === dialog.current);
+    document.addEventListener("fullscreenchange", changed);
+    return () => {
+      document.removeEventListener("fullscreenchange", changed);
+      if (document.fullscreenElement === dialog.current) document.exitFullscreen?.();
+    };
+  }, []);
+
+  // The way out is shown for a few seconds when the page goes full screen.
+  useEffect(() => {
+    if (!presenting) return;
+    setHint(true);
+    const timer = setTimeout(() => setHint(false), 4000);
+    return () => clearTimeout(timer);
+  }, [presenting]);
+
+  function togglePresenting() {
+    if (document.fullscreenElement === dialog.current) document.exitFullscreen();
+    else dialog.current.requestFullscreen?.().catch(() => {});
+  }
+
+  useEffect(() => {
     if (!dialog.current.open) dialog.current.showModal();
     scroller.current.focus();
     // A page is fitted inside the view less the room for its crop marks and the page buttons.
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
       const padX = padXFor(width);
-      setArea({ width: Math.max(1, width - 2 * padX), height: Math.max(1, height - 2 * PAD_Y), padX, padY: PAD_Y });
+      setArea({ width: Math.max(1, width - 2 * padX), height: Math.max(1, height - 2 * padding.current), padX, padY: padding.current });
     });
     observer.observe(scroller.current);
     return () => observer.disconnect();
@@ -384,7 +417,8 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     };
   }
 
-  const elementOf = (id) => scroller.current.querySelector(`[data-page="${sheets.find(holds(id))[0].id}"]`);
+  // Each page has a slot as tall as the view (or the zoomed page), so one shows at a time.
+  const elementOf = (id) => scroller.current.querySelector(`[data-slot="${sheets.find(holds(id))[0].id}"]`);
 
   function scrollTo(top, left = scroller.current.scrollLeft) {
     const view = scroller.current;
@@ -397,7 +431,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   function goTo(index) {
     const sheet = sheets[index];
     if (!sheet || !ready) return;
-    scrollTo(elementOf(sheet[0].id).offsetTop - area.padY);
+    scrollTo(elementOf(sheet[0].id).offsetTop);
     if (!holds(currentId)(sheet)) onCurrent(sheet[0].id);
   }
 
@@ -412,10 +446,10 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     const bottom = top + view.clientHeight;
     let best;
     let most = 0;
-    for (const element of view.querySelectorAll("[data-page]")) {
+    for (const element of view.querySelectorAll("[data-slot]")) {
       const seen = Math.min(bottom, element.offsetTop + element.offsetHeight) - Math.max(top, element.offsetTop);
       const share = seen / Math.min(element.offsetHeight, view.clientHeight);
-      if (share > most + 0.01) [best, most] = [element.dataset.page, share];
+      if (share > most + 0.01) [best, most] = [element.dataset.slot, share];
     }
     // A page that holds the current image keeps it, rather than jumping to its first.
     if (best && best !== sheets[at][0].id) onCurrent(best);
@@ -432,19 +466,19 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   }
   // A new order, from a move or its undo, takes the view with the page it was on.
   useLayoutEffect(() => {
-    if (ready && started.current) scrollTo(elementOf(currentId).offsetTop - area.padY);
+    if (ready && started.current) scrollTo(elementOf(currentId).offsetTop);
   }, [ready, listKey]);
 
   // Opens at the page that was asked for.
   useLayoutEffect(() => {
     if (!ready || started.current) return;
     started.current = true;
-    scrollTo(elementOf(currentId).offsetTop - area.padY);
+    scrollTo(elementOf(currentId).offsetTop);
   }, [ready]);
 
   // A resized window resizes the pages, so the page in view is brought back.
   useLayoutEffect(() => {
-    if (ready && started.current) scrollTo(elementOf(currentId).offsetTop - area.padY);
+    if (ready && started.current) scrollTo(elementOf(currentId).offsetTop);
   }, [area]);
 
   function changeZoom(next) {
@@ -583,6 +617,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     const pans = view.scrollWidth > view.clientWidth;
     if (key === "arrowleft" && !pans) goTo(at - 1);
     else if (key === "arrowright" && !pans) goTo(at + 1);
+    else if (key === "f" && canPresent) togglePresenting();
     else if (key === "+" || key === "=") zoomIn();
     else if (key === "-") zoomOut();
     else if (key === "0") changeZoom(1);
@@ -703,10 +738,10 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
       onKeyDown={onKeyDown}
       // Only the backdrop reports the dialog itself as the target.
       onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}
-      className="m-auto h-[calc(100dvh-1.5rem)] max-h-none w-[calc(100vw-1.5rem)] max-w-[110rem] overflow-hidden rounded-[10px] bg-page p-0 text-ink shadow-sheet backdrop:bg-black/60 lg:h-[calc(100dvh-3rem)] lg:w-[calc(100vw-3rem)]"
+      className={`m-auto overflow-hidden bg-page p-0 text-ink shadow-sheet backdrop:bg-black/60 ${presenting ? "size-full max-h-none max-w-none rounded-none" : "h-[calc(100dvh-1.5rem)] max-h-none w-[calc(100vw-1.5rem)] max-w-[110rem] rounded-[10px] lg:h-[calc(100dvh-3rem)] lg:w-[calc(100vw-3rem)]"}`}
     >
       <div className="relative flex h-full flex-col">
-        <header className="flex min-h-16 shrink-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-line px-3 py-2 min-[900px]:gap-x-3 min-[900px]:px-5">
+        <header hidden={presenting} className="flex min-h-16 shrink-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-line px-3 py-2 min-[900px]:gap-x-3 min-[900px]:px-5">
           <p className="order-1 mr-auto flex min-w-0 items-baseline gap-3 min-[900px]:order-none" title={title}>
             <span className="font-display text-2xl font-bold leading-none">Preview</span>
             <span className="truncate text-sm text-muted">
@@ -751,6 +786,11 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
               Fit
             </button>
           </div>
+          {canPresent && (
+            <button type="button" className={`${ctl} w-10 px-0`} aria-label="Full screen" title="Full screen (F)" onClick={togglePresenting}>
+              <FullscreenIcon />
+            </button>
+          )}
           <button title="Close the preview"
             type="button"
             className="order-3 inline-flex h-10 items-center justify-center rounded bg-ink px-5 text-sm font-semibold text-surface hover:opacity-90 min-[900px]:order-none pointer-coarse:min-h-11"
@@ -760,7 +800,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
           </button>
         </header>
 
-        {[addError, ...problems].filter(Boolean).length > 0 && (
+        {!presenting && [addError, ...problems].filter(Boolean).length > 0 && (
           <div className="flex shrink-0 flex-col items-center gap-1.5 px-4 pt-2">
             {[addError, ...problems].filter(Boolean).map((problem) => {
               // A problem is a message, or a message with buttons to act on it.
@@ -779,8 +819,8 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
           </div>
         )}
 
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto min-[900px]:grid min-[900px]:grid-cols-[128px_minmax(0,1fr)_264px] min-[900px]:overflow-hidden">
-          <div className="flex shrink-0 items-center gap-2 border-b border-line px-2 min-[900px]:min-h-0 min-[900px]:flex-col min-[900px]:items-stretch min-[900px]:gap-0 min-[900px]:border-b-0 min-[900px]:border-r min-[900px]:px-0">
+        <div className={`flex min-h-0 flex-1 flex-col overflow-y-auto min-[900px]:grid min-[900px]:overflow-hidden ${presenting ? "min-[900px]:grid-cols-1" : "min-[900px]:grid-cols-[128px_minmax(0,1fr)_264px]"}`}>
+          <div hidden={presenting} className="flex shrink-0 items-center gap-2 border-b border-line px-2 min-[900px]:min-h-0 min-[900px]:flex-col min-[900px]:items-stretch min-[900px]:gap-0 min-[900px]:border-b-0 min-[900px]:border-r min-[900px]:px-0">
             <PreviewStrip
               sheets={sheets}
               at={at}
@@ -810,21 +850,29 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                 ref={scroller}
                 tabIndex={0}
                 aria-label="Pages"
+                data-no-outline
                 onScroll={onScroll}
                 // A press anywhere but on an added image lets go of the one that was picked.
                 onPointerDown={(event) => !event.target.closest("[data-stamp]") && setSelectedStamp(null)}
-                className="relative min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain outline-offset-[-2px] focus-visible:outline-offset-[-2px] [scrollbar-gutter:stable]"
+                className="relative min-h-0 min-w-0 flex-1 snap-y snap-mandatory overflow-auto overscroll-contain outline-none [scrollbar-gutter:stable]"
               >
                 {ready ? (
-                  <div className="flex w-max min-w-full flex-col items-center gap-14" style={{ padding: `${area.padY}px ${area.padX}px` }}>
-                    {sheets.map((sheet, index) => (
-                      <PreviewSheet
+                  <div className="flex w-max min-w-full flex-col items-center" style={{ padding: `0 ${area.padX}px` }}>
+                    {sheets.map((sheet, index) => {
+                      const size = sizeOf(sheet);
+                      return (
+                      <div
                         key={sheet[0].id}
+                        data-slot={sheet[0].id}
+                        className="flex shrink-0 snap-start items-center justify-center"
+                        style={{ minHeight: Math.max(area.height, size.frame.height) + 2 * area.padY }}
+                      >
+                      <PreviewSheet
                         id={sheet[0].id}
                         label={
                           `Page ${number(sheet[0].id)}, from ${fileOf(sheet[0]).name}`
                         }
-                        {...sizeOf(sheet)}
+                        {...size}
                         fileOf={fileOf}
                         chosen={picked ? null : currentId}
                         // Pressing a picture picks the picture, so an added image is let go of.
@@ -832,7 +880,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                           setSelectedStamp(null);
                           if (id !== currentId) onCurrent(id);
                         }}
-                        movable={!disabled}
+                        movable={!disabled && !presenting}
                         touchMoving={moving}
                         free={!locked}
                         onPlace={place}
@@ -846,7 +894,9 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                           .map((match, i) => ({ ...match, active: i === active }))
                           .filter((match) => match.pageId === sheet[0].id)}
                       />
-                    ))}
+                      </div>
+                      );
+                    })}
                   </div>
                 ) : (
                   <p role="status" className="p-4 text-center text-sm">
@@ -854,10 +904,10 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                   </p>
                 )}
               </div>
-              {button("Previous page", <ChevronLeftIcon size={22} />, at > 0, () => goTo(at - 1), `${round} left-2 min-[900px]:left-4`)}
-              {button("Next page", <ChevronRightIcon size={22} />, at < sheets.length - 1, () => goTo(at + 1), `${round} right-5 min-[900px]:right-6`)}
+              {!presenting && button("Previous page", <ChevronLeftIcon size={22} />, at > 0, () => goTo(at - 1), `${round} left-2 min-[900px]:left-4`)}
+              {!presenting && button("Next page", <ChevronRightIcon size={22} />, at < sheets.length - 1, () => goTo(at + 1), `${round} right-5 min-[900px]:right-6`)}
             </div>
-            <label className="flex h-14 shrink-0 items-center justify-center gap-2 whitespace-nowrap text-sm font-medium">
+            <label hidden={presenting} className="flex h-14 shrink-0 items-center justify-center gap-2 whitespace-nowrap text-sm font-medium">
               Page
               <input
                 type="text"
@@ -875,6 +925,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
           </div>
 
           <aside
+            hidden={presenting}
             aria-label="Page tools"
             className="flex min-h-0 shrink-0 flex-col px-3 pb-3 min-[900px]:p-4"
           >
@@ -1079,6 +1130,17 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
             </p>
           )}
         </div>
+        {presenting && (
+          <div role="status" className="pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-center gap-1.5 px-4">
+            <p className="flex max-w-full items-center gap-3 rounded-full bg-ink/80 px-4 py-1.5 text-sm text-surface shadow-sheet">
+              <span className="font-medium">
+                Page {number(currentId)} of {sheets.length}
+              </span>
+              <span className="truncate opacity-75">{fileOf(current).name}</span>
+            </p>
+            {hint && <p className="rounded-full bg-ink/80 px-3 py-1 text-xs text-surface">← → change page · Esc leaves full screen</p>}
+          </div>
+        )}
       </div>
     </dialog>
   );

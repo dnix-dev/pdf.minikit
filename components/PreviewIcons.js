@@ -134,3 +134,8 @@ export function CatIcon({ size = 18, state = "awake" }) {
 
 // A snowflake: the cat hibernating.
 export const SnowflakeIcon = make(<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.6 4.6 12 6.6l2.4-2M9.6 19.4l2.4-2 2.4 2" />);
+
+// Four corners pointing out: show the page full screen.
+export const FullscreenIcon = make(<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />);
+// Four corners pointing in: leave full screen.
+export const ExitFullscreenIcon = make(<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />);
