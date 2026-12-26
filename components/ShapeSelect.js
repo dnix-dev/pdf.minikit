@@ -30,10 +30,10 @@ export default function ShapeSelect({ value, disabled, onChange, stacked = false
   if (stacked) {
     return (
       <div className="flex flex-col gap-1.5 text-[13px] text-muted">
-        Orientation
+        Page orientation
         <Dropdown
           {...props}
-          ariaLabel="Orientation"
+          ariaLabel="Page orientation"
           className="h-10 w-full rounded border border-control bg-surface px-3 text-base text-ink disabled:opacity-40 lg:text-sm pointer-coarse:h-11"
         />
       </div>
