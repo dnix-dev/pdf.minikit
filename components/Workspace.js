@@ -27,6 +27,7 @@ import { deletePages, insertPages, groupPages, movePage, moveTo, pagesOf, moveSt
 import Cat from "./Cat";
 import CatTest from "./CatTest";
 import Logo from "./Logo";
+import AddTile from "./AddTile";
 import Tooltips from "./Tooltips";
 import CatWheel from "./CatWheel";
 import Dropdown from "./Dropdown";
@@ -951,14 +952,17 @@ export default function Workspace() {
                     <ol className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] items-start gap-3 min-[900px]:gap-3.5">
                       {pages.map(tile)}
                       <li className="flex">
-                        <button title="Add files after the last page"
-                          type="button"
-                          className="min-h-32 w-full rounded border border-dashed border-control text-sm font-medium text-muted hover:bg-tint hover:text-ink disabled:opacity-40 pointer-coarse:min-h-44"
+                        <AddTile
+                          total={pages.length}
+              types={FILE_NAMES}
                           disabled={busy}
                           onClick={() => chooseInsert(null)}
-                        >
-                          + Add at end
-                        </button>
+                          onDropFiles={(list) => {
+                            dragDepth.current = 0;
+                            setDropping(false);
+                            if (!progress) addFiles(list, null);
+                          }}
+                        />
                       </li>
                     </ol>
                   </SortableContext>

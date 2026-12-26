@@ -47,8 +47,8 @@ export default function PageTile({ page, file, number, pageNumber, letter, layou
         type="button"
         className="absolute -left-4 top-1/3 z-10 size-6 rounded-full border border-control bg-surface text-sm leading-none opacity-0 hover:border-accent hover:text-accent focus-visible:opacity-100 group-hover:opacity-100 disabled:hidden pointer-coarse:size-8 pointer-coarse:opacity-100"
         disabled={disabled}
-        aria-label={`Insert files before ${what}`}
-        title="Insert files here"
+        aria-label={`Insert page before ${what}`}
+        title="Insert page here"
         // Keeps a press on this button from starting a drag.
         onMouseDown={(event) => event.stopPropagation()}
         onTouchStart={(event) => event.stopPropagation()}
