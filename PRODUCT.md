@@ -49,7 +49,7 @@ Privacy the user can check for themselves: there is no upload endpoint or server
 - Name: PDF minikit.
 - Statement shown in the app: "Files never leave your device", with a note on how to verify it.
 - Free, with no ads, analytics or error tracking.
-- A portfolio project first. Open source under MIT is intended.
+- A portfolio project first. Open source under the MIT licence.
 
 ## Evidence on Hand
 

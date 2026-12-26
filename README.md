@@ -69,4 +69,4 @@ Import the repository, and Vercel builds it with `npm run build`. [vercel.json](
 
 ## Licence
 
-No licence file has been added yet.
+MIT. See [LICENSE](LICENSE).
