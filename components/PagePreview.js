@@ -49,8 +49,8 @@ const COLUMNS = [
 
 // Room round a page in the preview, for its crop marks and the page buttons.
 const PAD_Y = 30;
-// Full screen leaves room under the page for the line of facts.
-const PAD_Y_FULL = 84;
+// Full screen gives the page the whole height of the view; the controls lie over it.
+const PAD_Y_FULL = 0;
 const padXFor = (width) => (width >= 640 ? 72 : 20);
 
 // Buttons: bordered, on the surface. `bare` ones sit inside a bordered group.
@@ -156,9 +156,8 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   const [area, setArea] = useState(null);
   const [measured, setMeasured] = useState("");
   const [zoom, setZoom] = useState(1);
-  // Full screen shows the page with nothing but a line of facts; not every browser can do it.
+  // Full screen shows only the page, in the preview itself: the arrows and a line of facts remain.
   const [presenting, setPresenting] = useState(false);
-  const [canPresent, setCanPresent] = useState(false);
   const [hint, setHint] = useState(false);
   const padding = useRef(PAD_Y);
   padding.current = presenting ? PAD_Y_FULL : PAD_Y;
@@ -324,16 +323,6 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   const ready = area && measured === listKey;
   const title = `Page ${number(currentId)}, from ${fileOf(current).name}`;
 
-  useEffect(() => {
-    setCanPresent(Boolean(document.fullscreenEnabled && dialog.current.requestFullscreen));
-    const changed = () => setPresenting(document.fullscreenElement === dialog.current);
-    document.addEventListener("fullscreenchange", changed);
-    return () => {
-      document.removeEventListener("fullscreenchange", changed);
-      if (document.fullscreenElement === dialog.current) document.exitFullscreen?.();
-    };
-  }, []);
-
   // The way out is shown for a few seconds when the page goes full screen.
   useEffect(() => {
     if (!presenting) return;
@@ -342,10 +331,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     return () => clearTimeout(timer);
   }, [presenting]);
 
-  function togglePresenting() {
-    if (document.fullscreenElement === dialog.current) document.exitFullscreen();
-    else dialog.current.requestFullscreen?.().catch(() => {});
-  }
+  const togglePresenting = () => setPresenting((on) => !on);
 
   useEffect(() => {
     if (!dialog.current.open) dialog.current.showModal();
@@ -617,7 +603,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     const pans = view.scrollWidth > view.clientWidth;
     if (key === "arrowleft" && !pans) goTo(at - 1);
     else if (key === "arrowright" && !pans) goTo(at + 1);
-    else if (key === "f" && canPresent) togglePresenting();
+    else if (key === "f") togglePresenting();
     else if (key === "+" || key === "=") zoomIn();
     else if (key === "-") zoomOut();
     else if (key === "0") changeZoom(1);
@@ -728,6 +714,17 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
       Keep ratio
     </label>
   );
+  // The magnifier and Fit: in the top bar, and over the page in full screen.
+  const zoomBlock = (className) => (
+    <div className={className}>
+      {button("Zoom out", "−", zoom > ZOOMS[0], zoomOut, bare)}
+      <span className="flex min-w-14 items-center justify-center text-sm font-medium">{Math.round(zoom * 100)}%</span>
+      {button("Zoom in", "+", zoom < ZOOMS.at(-1), zoomIn, bare)}
+      <button type="button" className={`${bare} px-3`} aria-label="Fit page" title="Fit page" onClick={() => changeZoom(1)}>
+        Fit
+      </button>
+    </div>
+  );
   const count = `${sheets.length} ${sheets.length === 1 ? "page" : "pages"}`;
 
   return (
@@ -735,10 +732,16 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
       ref={dialog}
       aria-label={title}
       onClose={onClose}
+      // Esc leaves full screen first, and only then closes the preview.
+      onCancel={(event) => {
+        if (!presenting) return;
+        event.preventDefault();
+        setPresenting(false);
+      }}
       onKeyDown={onKeyDown}
       // Only the backdrop reports the dialog itself as the target.
       onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}
-      className={`m-auto overflow-hidden bg-page p-0 text-ink shadow-sheet backdrop:bg-black/60 ${presenting ? "size-full max-h-none max-w-none rounded-none" : "h-[calc(100dvh-1.5rem)] max-h-none w-[calc(100vw-1.5rem)] max-w-[110rem] rounded-[10px] lg:h-[calc(100dvh-3rem)] lg:w-[calc(100vw-3rem)]"}`}
+      className="m-auto h-[calc(100dvh-1.5rem)] max-h-none w-[calc(100vw-1.5rem)] max-w-[110rem] overflow-hidden rounded-[10px] bg-page p-0 text-ink shadow-sheet backdrop:bg-black/60 lg:h-[calc(100dvh-3rem)] lg:w-[calc(100vw-3rem)]"
     >
       <div className="relative flex h-full flex-col">
         <header hidden={presenting} className="flex min-h-16 shrink-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-line px-3 py-2 min-[900px]:gap-x-3 min-[900px]:px-5">
@@ -778,19 +781,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
             {button("Previous match", <ChevronUpIcon />, matches.length > 0, () => step(-1), `${bare} h-full`)}
             {button("Next match", <ChevronDownIcon />, matches.length > 0, () => step(1), `${bare} h-full`)}
           </div>
-          <div className={`${group} order-5 min-[900px]:order-none`}>
-            {button("Zoom out", "−", zoom > ZOOMS[0], zoomOut, bare)}
-            <span className="flex min-w-14 items-center justify-center text-sm font-medium">{Math.round(zoom * 100)}%</span>
-            {button("Zoom in", "+", zoom < ZOOMS.at(-1), zoomIn, bare)}
-            <button type="button" className={`${bare} px-3`} aria-label="Fit page" title="Fit page" onClick={() => changeZoom(1)}>
-              Fit
-            </button>
-          </div>
-          {canPresent && (
-            <button type="button" className={`${ctl} w-10 px-0`} aria-label="Full screen" title="Full screen (F)" onClick={togglePresenting}>
-              <FullscreenIcon />
-            </button>
-          )}
+          {zoomBlock(`${group} order-5 min-[900px]:order-none`)}
           <button title="Close the preview"
             type="button"
             className="order-3 inline-flex h-10 items-center justify-center rounded bg-ink px-5 text-sm font-semibold text-surface hover:opacity-90 min-[900px]:order-none pointer-coarse:min-h-11"
@@ -854,7 +845,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                 onScroll={onScroll}
                 // A press anywhere but on an added image lets go of the one that was picked.
                 onPointerDown={(event) => !event.target.closest("[data-stamp]") && setSelectedStamp(null)}
-                className="relative min-h-0 min-w-0 flex-1 snap-y snap-mandatory overflow-auto overscroll-contain outline-none [scrollbar-gutter:stable]"
+                className="relative min-h-0 min-w-0 flex-1 snap-y snap-mandatory overflow-auto overscroll-contain outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               >
                 {ready ? (
                   <div className="flex w-max min-w-full flex-col items-center" style={{ padding: `0 ${area.padX}px` }}>
@@ -904,24 +895,49 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                   </p>
                 )}
               </div>
-              {!presenting && button("Previous page", <ChevronLeftIcon size={22} />, at > 0, () => goTo(at - 1), `${round} left-2 min-[900px]:left-4`)}
-              {!presenting && button("Next page", <ChevronRightIcon size={22} />, at < sheets.length - 1, () => goTo(at + 1), `${round} right-5 min-[900px]:right-6`)}
+              {presenting && zoomBlock(`${group} absolute left-5 top-3 z-10 shadow-sheet min-[900px]:left-6`)}
+              {presenting && (
+                <button
+                  type="button"
+                  className="absolute right-5 top-3 z-10 flex size-10 items-center justify-center rounded-full bg-surface text-ink shadow-sheet hover:bg-tint min-[900px]:right-6 pointer-coarse:size-11"
+                  aria-label="Exit full screen"
+                  title="Exit full screen (Esc)"
+                  onClick={togglePresenting}
+                >
+                  <ExitFullscreenIcon size={20} />
+                </button>
+              )}
+              {button("Previous page", <ChevronLeftIcon size={22} />, at > 0, () => goTo(at - 1), `${round} left-2 min-[900px]:left-4`)}
+              {button("Next page", <ChevronRightIcon size={22} />, at < sheets.length - 1, () => goTo(at + 1), `${round} right-5 min-[900px]:right-6`)}
             </div>
-            <label hidden={presenting} className="flex h-14 shrink-0 items-center justify-center gap-2 whitespace-nowrap text-sm font-medium">
-              Page
-              <input
-                type="text"
-                inputMode="numeric"
-                aria-label="Go to page"
-                className="h-10 w-16 rounded border border-control bg-surface px-1 text-center text-base text-ink lg:text-sm pointer-coarse:h-11"
-                value={typed ?? at + 1}
-                onFocus={(event) => event.target.select()}
-                onChange={(event) => setTyped(event.target.value)}
-                onBlur={jump}
-                onKeyDown={(event) => event.key === "Enter" && jump()}
-              />
-              of {sheets.length}
-            </label>
+            <div hidden={presenting} className="relative shrink-0">
+              <label className="flex h-14 shrink-0 items-center justify-center gap-2 whitespace-nowrap text-sm font-medium">
+                Page
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  aria-label="Go to page"
+                  className="h-10 w-16 rounded border border-control bg-surface px-1 text-center text-base text-ink lg:text-sm pointer-coarse:h-11"
+                  value={typed ?? at + 1}
+                  onFocus={(event) => event.target.select()}
+                  onChange={(event) => setTyped(event.target.value)}
+                  onBlur={jump}
+                  onKeyDown={(event) => event.key === "Enter" && jump()}
+                />
+                of {sheets.length}
+              </label>
+              {(
+                <button
+                  type="button"
+                  className="absolute right-5 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-surface text-ink shadow-sheet hover:bg-tint min-[900px]:right-6 pointer-coarse:size-11"
+                  aria-label="Full screen"
+                  title="Full screen (F)"
+                  onClick={togglePresenting}
+                >
+                  <FullscreenIcon size={20} />
+                </button>
+              )}
+            </div>
           </div>
 
           <aside
