@@ -47,7 +47,7 @@ export default function MoveTo({ total, disabled, onMove, className, stacked = f
   return (
     <form
       title={`Move the selected pages to a position, 1 to ${total}`}
-      className="flex h-10 items-stretch overflow-hidden rounded border border-control bg-surface focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent pointer-coarse:h-11"
+      className="flex h-10 items-stretch overflow-hidden rounded border border-control bg-surface pointer-coarse:h-11"
       onSubmit={submit}
     >
       <input

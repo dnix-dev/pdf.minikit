@@ -70,6 +70,12 @@ body {
   outline-offset: 2px;
 }
 
+/* Text and number fields draw no outline when they are focused. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus-visible,
+textarea:focus-visible {
+  outline: none;
+}
+
 /* Phones, landscape phones and heavily zoomed windows. */
 @custom-variant compact {
   @media (max-width: 639px), (max-height: 600px) {

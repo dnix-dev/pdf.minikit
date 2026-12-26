@@ -17,10 +17,11 @@ import { OcrUnavailable } from "@/lib/ocr";
 import { cacheOcr, registerServiceWorker } from "@/lib/offline";
 import { fileLetter } from "@/lib/letters";
 import { findDuplicate } from "@/lib/duplicates";
-import { IMAGE_ACCEPT, IMAGE_NAMES } from "@/lib/image-types";
+import { IMAGE_ACCEPT } from "@/lib/image-types";
 import { commit, createHistory, redo, undo } from "@/lib/history";
 import { DEFAULT_IMAGE_OPTIONS, layoutFor, references, sheetFor } from "@/lib/layout";
-import { loadFile, RejectedFile } from "@/lib/load-file";
+import { isDocument } from "@/lib/convert/index";
+import { FILE_ACCEPT, FILE_NAMES, loadFile, RejectedFile } from "@/lib/load-file";
 import { marginKey, pdfInset } from "@/lib/margins";
 import { deletePages, insertPages, groupPages, movePage, moveTo, pagesOf, moveStamp, placePage, rotatePages, select, shapePages, stampPage } from "@/lib/pages";
 import Cat from "./Cat";
@@ -314,7 +315,7 @@ export default function Workspace() {
     setLoading((count) => count + 1);
     // One at a time, so the order is kept and memory use stays low.
     for (const [at, file] of incoming.entries()) {
-      setReading(`Reading ${file.name}${incoming.length > 1 ? ` (${at + 1} of ${incoming.length})` : ""}…`);
+      setReading(`${isDocument(file) ? "Converting" : "Reading"} ${file.name}${incoming.length > 1 ? ` (${at + 1} of ${incoming.length})` : ""}…`);
       try {
         const same = !allowRepeat && (await findDuplicate(file, addedFiles.current));
         if (same) {
@@ -545,7 +546,11 @@ export default function Workspace() {
     insertInput.current.click();
   }
 
-  const warnings = sizeWarnings(files, phone ? "phone" : "desktop");
+  // What a converted document left out is told about for as long as the document is added.
+  const warnings = [
+    ...sizeWarnings(files, phone ? "phone" : "desktop"),
+    ...files.flatMap((file) => (file.notes ?? []).map((note) => `${file.name}: ${note}`)),
+  ];
   const hasWork = files.length > 0 || history.past.length > 0 || history.future.length > 0;
   useLayoutEffect(() => {
     if (!hasWork) return;
@@ -730,13 +735,13 @@ export default function Workspace() {
             <h2 className="whitespace-nowrap font-display font-bold leading-[1.05] tracking-[-0.02em]" style={{ fontSize: "min(7.5rem, calc(100cqw / 10.6), 11vh)" }}>
               Drop your pages here.
             </h2>
-            <p className="text-base text-muted lg:text-lg">PDFs and photos, in any order. Sort them out, then export.</p>
+            <p className="text-base text-muted lg:text-lg">PDFs, documents and photos, in any order. Sort them out, then export.</p>
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-5 [@media(max-height:640px)]:flex-row [@media(max-height:640px)]:flex-wrap [@media(max-height:640px)]:items-center [@media(max-height:640px)]:gap-x-4 [@media(max-height:640px)]:gap-y-2">
               <label className="cursor-pointer">
                 <input
                   type="file"
                   multiple
-                  accept={`application/pdf,${IMAGE_ACCEPT}`}
+                  accept={FILE_ACCEPT}
                   className="peer sr-only"
                   disabled={progress !== ""}
                   onChange={(event) => {
@@ -748,7 +753,7 @@ export default function Workspace() {
                   Choose files
                 </span>
               </label>
-              <span className="text-xs text-muted lg:text-[13px]">PDF, {IMAGE_NAMES}</span>
+              <span className="max-w-xl text-xs text-muted lg:text-[13px]">{FILE_NAMES}. Documents are turned into PDF pages.</span>
             </div>
           </div>
         </div>
@@ -800,7 +805,7 @@ export default function Workspace() {
         multiple
         hidden
         data-testid="insert-input"
-        accept={`application/pdf,${IMAGE_ACCEPT}`}
+        accept={FILE_ACCEPT}
         onChange={(event) => {
           addFiles(event.target.files, insertBefore.current);
           event.target.value = "";

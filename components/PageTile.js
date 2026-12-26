@@ -66,8 +66,8 @@ export default function PageTile({ page, file, number, pageNumber, letter, layou
           // The second click of a double-click must not undo the first one's selection.
           event.detail < 2 &&
           onSelect(page.id, {
-            // Touch has no Ctrl key, so each tap adds or removes a page.
-            toggle: event.ctrlKey || event.metaKey || event.nativeEvent.pointerType === "touch",
+            // Each click adds a page to the selection, or takes it off again. Shift runs a range.
+            toggle: !event.shiftKey || event.ctrlKey || event.metaKey,
             range: event.shiftKey,
           })
         }

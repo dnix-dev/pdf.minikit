@@ -65,6 +65,8 @@ function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick
  */
 export default function PreviewStrip({ sheets, at, sortable, onPick, onMove, ...rest }) {
   const list = useRef(null);
+  // True while a page is picked up with Space: the arrows then move that page.
+  const holding = useRef(false);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
@@ -81,6 +83,19 @@ export default function PreviewStrip({ sheets, at, sortable, onPick, onMove, ...
     list.current.querySelector(`[data-thumb="${current}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [current, at]);
 
+  /** Up and Down (Left and Right in the row) go to the page before or after the one in focus. */
+  function onKeyDown(event) {
+    if (holding.current || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    const by = { ArrowUp: -1, ArrowDown: 1, ...(isColumn() ? {} : { ArrowLeft: -1, ArrowRight: 1 }) }[event.key];
+    const here = event.target.closest("[data-thumb]");
+    if (!by || !here) return;
+    event.preventDefault();
+    const index = Number(here.dataset.number) - 1 + by;
+    if (index < 0 || index >= sheets.length) return;
+    onPick(index);
+    list.current.querySelector(`[data-number="${index + 1}"] button`)?.focus();
+  }
+
   return (
     <DndContext
       id="preview-pages"
@@ -89,12 +104,18 @@ export default function PreviewStrip({ sheets, at, sortable, onPick, onMove, ...
       modifiers={[alongStrip]}
       // Only the strip scrolls when a page is held near one of its ends.
       autoScroll={{ canScroll: (element) => element === list.current }}
-      onDragEnd={({ active, over }) => over && active.id !== over.id && onMove(active.id, over.id)}
+      onDragStart={() => (holding.current = true)}
+      onDragCancel={() => (holding.current = false)}
+      onDragEnd={({ active, over }) => {
+        holding.current = false;
+        if (over && active.id !== over.id) onMove(active.id, over.id);
+      }}
     >
       <SortableContext items={sheets.map((sheet) => sheet[0].id)}>
         <ol
           ref={list}
           data-strip
+          onKeyDown={onKeyDown}
           aria-label="Page thumbnails"
           className="flex min-w-0 flex-1 gap-3 overflow-x-auto overflow-y-hidden p-1.5 min-[900px]:w-full min-[900px]:flex-col min-[900px]:overflow-y-auto min-[900px]:overflow-x-hidden min-[900px]:px-3 min-[900px]:py-2"
         >

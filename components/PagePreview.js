@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { findMatches, matchBox } from "@/lib/find";
 import { IMAGE_ACCEPT } from "@/lib/image-types";
+import { FILE_ACCEPT } from "@/lib/load-file";
 import { layoutFor, marginOf, sheetFor } from "@/lib/layout";
 import { groupPages } from "@/lib/pages";
 import { placeNotice, stampNotice } from "@/lib/notices";
@@ -717,7 +718,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
             {button("Undo", <UndoIcon />, canUndo, takeBack, bare)}
             {button("Redo", <RedoIcon />, canRedo, bringBack, bare)}
           </div>
-          <div className="order-4 flex h-10 min-w-32 flex-1 items-center rounded border border-control bg-surface pl-3 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent min-[900px]:order-none min-[900px]:w-64 min-[900px]:flex-none pointer-coarse:h-11">
+          <div className="order-4 flex h-10 min-w-32 flex-1 items-center rounded border border-control bg-surface pl-3 min-[900px]:order-none min-[900px]:w-64 min-[900px]:flex-none pointer-coarse:h-11">
             <input
               ref={findInput}
               type="search"
@@ -1040,7 +1041,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
           multiple
           hidden
           data-testid="preview-pages-input"
-          accept={`application/pdf,${IMAGE_ACCEPT}`}
+          accept={FILE_ACCEPT}
           onChange={(event) => {
             const files = Array.from(event.target.files);
             event.target.value = "";
