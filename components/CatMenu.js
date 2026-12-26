@@ -5,9 +5,17 @@ import { CatIcon, CloseIcon, MoonIcon, PauseIcon, PlayIcon, SnowflakeIcon, SunIc
 
 /**
  * The cat icon in the header: pointing at it or clicking it opens a small menu for the cat. Pause or resume it, let it sleep for a while, hibernate it (asleep until you wake it),
- * wake it, take it away or bring it back. `mode` is "on", "hibernating" or "removed"; `locked` is true for a moment after the cat has been taken away or brought back.
+ * wake it, take it away or bring it back. `up`: the menu opens above the icon (for the foot of the page). `mode` is "on", "hibernating" or "removed"; `locked` is true for a moment after the cat has been taken away or brought back.
  */
-export default function CatMenu({ mode, paused, locked, onPause, onNap, onHibernate, onWake, onRemove, onShow }) {
+/** What the icon says when it is pointed at (it opens the menu a moment later). */
+const TIPS = {
+  awake: "Cat options: pause, sleep, hibernate or remove",
+  paused: "Cat is paused: open the menu to let it move again",
+  hibernating: "Cat is hibernating: open the menu to wake it",
+  removed: "Cat is removed: open the menu to show it again",
+};
+
+export default function CatMenu({ up = false, mode, paused, locked, onPause, onNap, onHibernate, onWake, onRemove, onShow }) {
   const [open, setOpen] = useState(false);
   const pinned = useRef(false);
   const box = useRef(null);
@@ -25,6 +33,7 @@ export default function CatMenu({ mode, paused, locked, onPause, onNap, onHibern
 
   useEffect(() => {
     if (!open) return undefined;
+    window.dispatchEvent(new Event("hide-tooltips"));   // the menu takes the tooltip's place
     const away = (e) => {
       if (!box.current?.contains(e.target)) close();
     };
@@ -63,7 +72,7 @@ export default function CatMenu({ mode, paused, locked, onPause, onNap, onHibern
       onPointerEnter={(e) => {
         if (e.pointerType !== "mouse") return;
         clearTimeout(closing.current);
-        opening.current = setTimeout(() => setOpen(true), 120);
+        opening.current = setTimeout(() => setOpen(true), 650);   /* after the tooltip has had its moment */
       }}
       onPointerLeave={(e) => {
         if (e.pointerType !== "mouse") return;
@@ -90,6 +99,7 @@ export default function CatMenu({ mode, paused, locked, onPause, onNap, onHibern
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Cat (${state})`}
+        data-tip={open ? undefined : TIPS[state]}
         onClick={() => {
           if (open && pinned.current) close();
           else {
@@ -102,10 +112,10 @@ export default function CatMenu({ mode, paused, locked, onPause, onNap, onHibern
           mode === "removed" ? "text-muted opacity-70" : "text-ink"
         } ${open ? "bg-tint" : ""}`}
       >
-        <CatIcon size={16} />
+        <CatIcon size={19} state={state} />
       </button>
       {open && (
-        <div role="menu" aria-label="Cat" className="absolute right-0 top-full z-50 mt-1.5 w-60 rounded-lg border border-line bg-surface p-1 shadow-sheet">
+        <div role="menu" aria-label="Cat" className={`absolute right-0 z-50 w-60 rounded-lg border border-line bg-surface p-1 shadow-sheet ${up ? "bottom-full mb-1.5" : "top-full mt-1.5"}`}>
           {items.map(({ key, icon, label, note, run, disabled }) => (
             <button
               key={key}

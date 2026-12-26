@@ -67,6 +67,7 @@ export default function Tooltips() {
     document.addEventListener("focusout", hide, opts);
     document.addEventListener("keydown", key, opts);
     document.documentElement.addEventListener("pointerleave", hide);
+    window.addEventListener("hide-tooltips", hide);   // something else (a menu opening) is taking the tooltip's place
     return () => {
       hide();
       document.removeEventListener("pointermove", move, opts);
@@ -77,6 +78,7 @@ export default function Tooltips() {
       document.removeEventListener("focusout", hide, opts);
       document.removeEventListener("keydown", key, opts);
       document.documentElement.removeEventListener("pointerleave", hide);
+      window.removeEventListener("hide-tooltips", hide);
     };
   }, []);
 

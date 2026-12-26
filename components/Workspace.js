@@ -586,9 +586,9 @@ export default function Workspace() {
       const sheet = landing.current;
       const switcher = document.querySelector('[role="radiogroup"][aria-label="Theme"]');
       if (!sheet || !switcher) return;
-      // the cat stands on the sheet's top edge and is 128 units tall (a little less on small screens); it has to stay below the theme switch
+      // the cat stands on the sheet's top edge and is about 100 units tall with its ears (its canvas is 128, with room above it that is empty; a little less on small screens); it has to stay below the theme switch
       const room = sheet.getBoundingClientRect().top - switcher.getBoundingClientRect().bottom - 6;
-      const full = 128 * (window.matchMedia("(max-width: 639px)").matches ? 0.9 : 1);
+      const full = 100 * (window.matchMedia("(max-width: 639px)").matches ? 0.9 : 1);
       const size = Math.min(1, Math.max(0.5, Math.floor((room / full) * 20) / 20));
       setLandingSize(size);
     };
@@ -708,26 +708,13 @@ export default function Workspace() {
         </div>
         <div className="flex shrink-0 items-center gap-4">
           {hasWork && <p className="text-xs text-muted lg:text-sm max-sm:hidden">Files never leave your device</p>}
-          {catWorks && cats.mode !== null && (!hasWork || wide) && (
-            <CatMenu
-              mode={cats.mode}
-              paused={catPaused}
-              locked={cats.locked}
-              onPause={() => setCatPaused((p) => !p)}
-              onNap={cats.nap}
-              onHibernate={cats.hibernate}
-              onWake={cats.wake}
-              onRemove={cats.remove}
-              onShow={cats.show}
-            />
-          )}
           <ThemeSelect />
         </div>
       </header>
 
       {!hasWork && (
         // The cat sits on the top edge of the sheet, so the sheet needs room above it.
-        <div ref={landing} className={`relative flex min-h-0 flex-1 ${catWorks && cats.mode !== "removed" ? "mt-[4.5rem] lg:mt-[4.5rem] [@media(max-height:640px)]:mt-[4.5rem] [@media(max-height:640px)]:lg:mt-[4.5rem]" : "mt-4"}`}>
+        <div ref={landing} className={`relative flex min-h-0 flex-1 ${catWorks && cats.mode !== "removed" ? "mt-[3.25rem] lg:mt-[3.25rem] [@media(max-height:640px)]:mt-[3.25rem] [@media(max-height:640px)]:lg:mt-[3.25rem]" : "mt-4"}`}>
           {/* As wide as the sheet, so the cat can walk along its edge and never past it. */}
           {catShown && <Cat mode="roam" size={landingSize} paused={catPaused} hibernating={cats.mode === "hibernating"} onWake={cats.woken} onAvailable={setCatWorks} onTap={() => openWheel(true)} onHover={() => openWheel(false)} controlRef={catControl} className="absolute inset-x-0 bottom-full z-10" />}
           {wheel && <CatWheel anchor={wheel} pinned={wheel.pinned} hop={!!catControl.current?.canHop?.()} onPick={pickCatAction} onClose={closeWheel} />}
@@ -1136,6 +1123,20 @@ export default function Workspace() {
               Offline text reading is ready after you have added one image while online.
             </p>
           </details>
+          {catWorks && cats.mode !== null && (!hasWork || wide) && (
+            <CatMenu
+              up
+              mode={cats.mode}
+              paused={catPaused}
+              locked={cats.locked}
+              onPause={() => setCatPaused((p) => !p)}
+              onNap={cats.nap}
+              onHibernate={cats.hibernate}
+              onWake={cats.wake}
+              onRemove={cats.remove}
+              onShow={cats.show}
+            />
+          )}
         </div>
       </footer>
     </main>

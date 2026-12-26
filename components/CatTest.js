@@ -20,11 +20,11 @@ const MOVES = [
 ];
 
 /**
- * A strip of test buttons for the cat, one for each movement, that sits in the header beside the logo. It shows while developing, or on any page opened with `?cattest`
- * in its address, and never in the finished site otherwise. `controlRef` is the cat's controls (see Cat.js).
+ * A strip of test buttons for the cat, one for each movement, that sits in the header beside the logo. It is hidden, and only shows on a page opened with `?cattest`
+ * in its address (and so never in the finished site, unless it is asked for). `controlRef` is the cat's controls (see Cat.js).
  */
 export default function CatTest({ controlRef }) {
-  const [on, setOn] = useState(process.env.NODE_ENV !== "production");
+  const [on, setOn] = useState(false);
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has("cattest")) setOn(true);
   }, []);

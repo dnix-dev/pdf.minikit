@@ -131,4 +131,31 @@ for (const [label, GROUPS, FLAT] of [["landing", CAT_ROUTINE_GROUPS, CAT_ROUTINE
       assert.ok(GROUPS.find((g) => g.name === order[0]).opens, "and it opens calmly");
     }
   });
+
+  if (label === "landing") test(label + ": two groups that travel along the ledge are never one after the other, not even across two rounds", () => {
+    const random = seeded(11), travels = new Set(GROUPS.filter((g) => g.travels).map((g) => g.name));
+    assert.ok(travels.size >= 2);
+    let last = null;
+    for (let round = 0; round < 800; round++) {
+      const r = shuffleRoutine(GROUPS, last, round % 5 === 0, random, round % 7 === 0, true);
+      const order = [];
+      for (let at = 0; at < r.lines.length;) { const g = groupAt(GROUPS, r.lines, at); order.push(g.name); at += g.length; }
+      order.forEach((name, i) => {
+        const before = i === 0 ? last : order[i - 1];
+        if (before) assert.ok(!(travels.has(name) && travels.has(before)), name + " came straight after " + before + " in round " + round);
+      });
+      last = r.last;
+    }
+  });
+
+  if (label === "workspace") test(label + ": it is not held to that (it is the livelier cat)", () => {
+    const random = seeded(12);
+    let adjacent = false;
+    for (let round = 0; round < 300 && !adjacent; round++) {
+      const order = [], r = shuffleRoutine(GROUPS, null, false, random);
+      for (let at = 0; at < r.lines.length;) { const g = groupAt(GROUPS, r.lines, at); order.push(GROUPS.find((x) => x.name === g.name)); at += g.length; }
+      adjacent = order.some((g, i) => i && g.travels && order[i - 1].travels);
+    }
+    assert.ok(adjacent);
+  });
 }

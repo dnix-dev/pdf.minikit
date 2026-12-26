@@ -112,13 +112,25 @@ export const ImageMoveIcon = make(
 
 export const CloseIcon = make(<path d="M6 6l12 12M18 6 6 18" />);
 
-// A cat's face, for the cat menu.
-export const CatIcon = make(
-  <>
-    <path d="M5.2 8.4 4.4 3.5l4.3 2.4a8 8 0 0 1 6.6 0l4.3-2.4-.8 4.9a7.4 7.4 0 0 1 .9 3.6c0 4.2-3.5 7-8 7s-8-2.8-8-7a7.4 7.4 0 0 1 .9-3.6Z" />
-    <path d="M9 12.2v.4M15 12.2v.4M10.6 15.2h2.8" />
-  </>,
-);
+// A cat's face, for the cat menu: pointed ears, eyes, nose, mouth and whiskers. `state` is how the cat is: "awake" (and "paused") has open eyes, "hibernating" closed ones,
+// and "removed" a dashed outline with no face, as if it were not there.
+const HEAD = "M3.6 10.4 3 3.4l5.2 3.1a10 10 0 0 1 7.6 0L21 3.4l-.6 7a8.2 8.2 0 0 1 1.1 4.1c0 3.9-4 6.4-9.5 6.4S2.5 18.4 2.5 14.5c0-1.5.4-2.9 1.1-4.1Z";
+export function CatIcon({ size = 18, state = "awake" }) {
+  const gone = state === "removed", asleep = state === "hibernating";
+  return (
+    <svg {...base} width={size} height={size} strokeWidth={1.7}>
+      <path d={HEAD} strokeDasharray={gone ? "2.2 2.4" : undefined} />
+      {!gone && (
+        <>
+          {asleep ? <path d="M6.6 12.6q1.5 1.3 3 0M14.4 12.6q1.5 1.3 3 0" /> : <path d="M8.2 12.4v1M15.8 12.4v1" strokeWidth={2.6} />}
+          <path d="M10.9 15.4h2.2l-1.1 1.2Z" fill="currentColor" strokeWidth={1} />
+          <path d="M12 16.6v.9M12 17.5c-.7.7-1.5.8-2.2.4M12 17.5c.7.7 1.5.8 2.2.4" strokeWidth={1.4} />
+          <path d="M1.6 14.2l3.4.5M1.8 17.4l3.2-.9M22.4 14.2l-3.4.5M22.2 17.4l-3.2-.9" strokeWidth={1.2} />
+        </>
+      )}
+    </svg>
+  );
+}
 
 // A snowflake: the cat hibernating.
 export const SnowflakeIcon = make(<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.6 4.6 12 6.6l2.4-2M9.6 19.4l2.4-2 2.4 2" />);
