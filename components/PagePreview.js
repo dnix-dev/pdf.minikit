@@ -51,8 +51,8 @@ const COLUMNS = [
 
 // Room round a page in the preview, for its crop marks and the page buttons.
 const PAD_Y = 30;
-// Full screen gives the page the whole view; the controls lie over it.
-const PAD_Y_FULL = 0;
+// Full screen gives the page the whole view; the toolbar lies over it, so Fit leaves its room at the top.
+const PAD_Y_FULL = 56;
 const padXFor = (width) => (width >= 640 ? 72 : 20);
 
 // Buttons: bordered, on the surface. `bare` ones sit inside a bordered group.
@@ -62,6 +62,9 @@ const bare =
   "inline-flex h-full min-w-10 items-center justify-center px-2 text-sm font-medium text-ink hover:bg-tint aria-disabled:opacity-40 aria-disabled:hover:bg-transparent pointer-coarse:min-w-11";
 const group =
   "flex h-10 shrink-0 items-stretch divide-x divide-line overflow-hidden rounded border border-control bg-surface pointer-coarse:h-11";
+// The buttons of the full screen toolbar: no borders of their own.
+const tool =
+  "inline-flex h-9 min-w-9 items-center justify-center rounded px-2 text-sm font-medium text-ink hover:bg-tint aria-disabled:opacity-40 aria-disabled:hover:bg-transparent pointer-coarse:h-11 pointer-coarse:min-w-11";
 const round =
   "absolute top-1/2 z-10 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-surface text-ink shadow-sheet aria-disabled:opacity-40 lg:size-12";
 const heading = "font-display text-xl font-bold leading-tight text-ink";
@@ -784,7 +787,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     </label>
   );
   // The magnifier and Fit: in the top bar, and over the page in full screen.
-  const zoomBlock = (className) => (
+  const zoomBlock = (className, withFullscreen = false) => (
     <div className={className}>
       {button("Zoom out", "−", zoom > ZOOMS[0], zoomOut, bare)}
       <span className="flex min-w-14 items-center justify-center text-sm font-medium">{Math.round(zoom * 100)}%</span>
@@ -792,6 +795,17 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
       <button type="button" className={`${bare} px-3`} aria-label="Fit page" title="Fit page" onClick={() => changeZoom(1)}>
         Fit
       </button>
+      {withFullscreen && (
+        <button
+          type="button"
+          className={`${bare} !min-w-9 !px-0 pointer-coarse:!min-w-11`}
+          aria-label={presenting ? "Exit fullscreen" : "Enter fullscreen"}
+          title={presenting ? "Exit fullscreen" : "Enter fullscreen"}
+          onClick={togglePresenting}
+        >
+          {presenting ? <ExitFullscreenIcon size={18} /> : <FullscreenIcon size={18} />}
+        </button>
+      )}
     </div>
   );
   const count = `${sheets.length} ${sheets.length === 1 ? "page" : "pages"}`;
@@ -810,7 +824,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
       onKeyDown={onKeyDown}
       // Only the backdrop reports the dialog itself as the target.
       onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}
-      className="m-auto h-[calc(100dvh-1.5rem)] max-h-none w-[calc(100vw-1.5rem)] max-w-[110rem] overflow-hidden rounded-[10px] bg-page p-0 text-ink shadow-sheet backdrop:bg-black/60 lg:h-[calc(100dvh-3rem)] lg:w-[calc(100vw-3rem)]"
+      className={presenting ? "m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden rounded-none bg-page p-0 text-ink backdrop:bg-transparent" : "m-auto h-[calc(100dvh-1.5rem)] max-h-none w-[calc(100vw-1.5rem)] max-w-[110rem] overflow-hidden rounded-[10px] bg-page p-0 text-ink shadow-sheet backdrop:bg-black/60 lg:h-[calc(100dvh-3rem)] lg:w-[calc(100vw-3rem)]"}
     >
       <div className="relative flex h-full flex-col">
         <header hidden={presenting} className="flex min-h-16 shrink-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-line px-3 py-2 min-[900px]:gap-x-3 min-[900px]:px-5">
@@ -850,7 +864,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
             {button("Previous match", <ChevronUpIcon />, matches.length > 0, () => step(-1), `${bare} h-full`)}
             {button("Next match", <ChevronDownIcon />, matches.length > 0, () => step(1), `${bare} h-full`)}
           </div>
-          {zoomBlock(`${group} order-5 min-[900px]:order-none`)}
+          {zoomBlock(`${group} order-5 min-[900px]:order-none`, true)}
           <button title="Close the preview"
             type="button"
             className="order-3 inline-flex h-10 items-center justify-center rounded bg-ink px-5 text-sm font-semibold text-surface hover:opacity-90 min-[900px]:order-none pointer-coarse:min-h-11"
@@ -1007,28 +1021,22 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                   </p>
                 )}
               </div>
-              {presenting && !clean && zoomBlock(`${group} absolute left-5 top-3 z-10 shadow-sheet min-[900px]:left-6`)}
               {presenting && !clean && (
-                <button
-                  type="button"
-                  className="absolute right-[72px] top-3 z-10 flex size-10 items-center justify-center rounded-full bg-surface text-ink shadow-sheet hover:bg-tint min-[900px]:right-[76px] pointer-coarse:size-11"
-                  aria-label="Clear display"
-                  title="Clear display: hide the buttons and facts (H)"
-                  onClick={() => setClean(true)}
-                >
-                  <HideUiIcon size={20} />
-                </button>
-              )}
-              {presenting && !clean && (
-                <button
-                  type="button"
-                  className="absolute right-5 top-3 z-10 flex size-10 items-center justify-center rounded-full bg-surface text-ink shadow-sheet hover:bg-tint min-[900px]:right-6 pointer-coarse:size-11"
-                  aria-label="Exit full screen"
-                  title="Exit full screen (Esc)"
-                  onClick={togglePresenting}
-                >
-                  <ExitFullscreenIcon size={20} />
-                </button>
+                <div role="toolbar" aria-label="Full screen tools" className="absolute right-3 top-3 z-10 flex items-center rounded-[8px] bg-surface p-1 shadow-sheet">
+                  {button("Zoom out", "−", zoom > ZOOMS[0], zoomOut, tool)}
+                  <span className="flex min-w-14 items-center justify-center text-sm font-medium">{Math.round(zoom * 100)}%</span>
+                  {button("Zoom in", "+", zoom < ZOOMS.at(-1), zoomIn, tool)}
+                  <button type="button" className={`${tool} px-3`} aria-label="Fit page" title="Fit page" onClick={() => changeZoom(1)}>
+                    Fit
+                  </button>
+                  <span aria-hidden="true" className="mx-1 h-5 w-px bg-line" />
+                  <button type="button" className={tool} aria-label="Clear display" title="Clear display: hide the buttons and facts (H)" onClick={() => setClean(true)}>
+                    <HideUiIcon size={18} />
+                  </button>
+                  <button type="button" className={tool} aria-label="Exit fullscreen" title="Exit fullscreen (Esc)" onClick={togglePresenting}>
+                    <ExitFullscreenIcon size={18} />
+                  </button>
+                </div>
               )}
               {!(presenting && clean) && button("Previous page", <ChevronLeftIcon size={22} />, at > 0, () => goTo(at - 1), `${round} left-2 min-[900px]:left-4`)}
               {!(presenting && clean) && button("Next page", <ChevronRightIcon size={22} />, at < sheets.length - 1, () => goTo(at + 1), `${round} right-5 min-[900px]:right-6`)}
@@ -1049,17 +1057,6 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                 />
                 <span className="select-none">of {sheets.length}</span>
               </label>
-              {(
-                <button
-                  type="button"
-                  className="absolute right-5 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-surface text-ink shadow-sheet hover:bg-tint min-[900px]:right-6 pointer-coarse:size-11"
-                  aria-label="Full screen"
-                  title="Full screen (F)"
-                  onClick={togglePresenting}
-                >
-                  <FullscreenIcon size={20} />
-                </button>
-              )}
             </div>
           </div>
 
