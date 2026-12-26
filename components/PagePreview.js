@@ -207,6 +207,11 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     const next = sheets[at + 1] ?? sheets[at - 1];
     onDelete(new Set(sheets[at].map((page) => page.id)), next?.[0].id ?? null);
   }
+  // Removes one page from the thumbnails; the page in view stays, unless it is the one removed.
+  function removeAt(index) {
+    const keep = index === at ? sheets[at + 1] ?? sheets[at - 1] : sheets[at];
+    onDelete(new Set(sheets[index].map((page) => page.id)), keep?.[0].id ?? null);
+  }
   function shape(id, orientation) {
     onShape(id, orientation);
     say("Page orientation changed");
@@ -854,6 +859,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
               likes={likes}
               onPick={goTo}
               onMove={move}
+              onDelete={onDelete && !disabled ? removeAt : undefined}
             />
             {onAddPages && (
               <button

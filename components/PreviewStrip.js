@@ -5,6 +5,7 @@ import { SortableContext, sortableKeyboardCoordinates, useSortable } from "@dnd-
 import { CSS } from "@dnd-kit/utilities";
 import { useEffect, useRef } from "react";
 import { layoutFor } from "@/lib/layout";
+import { TrashIcon } from "./PreviewIcons";
 import Thumbnail from "./Thumbnail";
 
 // The strip is a column from this width up, and a row below it.
@@ -21,7 +22,7 @@ function alongStrip({ transform, draggingNodeRect: item, containerNodeRect: stri
     : { ...transform, x: keep(transform.x, "left", "width"), y: 0 };
 }
 
-function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick }) {
+function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick, onDelete }) {
   const id = sheet[0].id;
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: !sortable });
   const first = sheet[0];
@@ -33,7 +34,7 @@ function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick
       data-thumb={id}
       data-number={number}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={`w-20 shrink-0 transition-transform data-[over]:scale-105 data-[over]:rounded data-[over]:bg-tint data-[over]:outline data-[over]:outline-4 data-[over]:outline-offset-2 data-[over]:outline-accent scroll-my-3 scroll-mx-3 min-[900px]:w-full ${isDragging ? "relative z-10 opacity-70" : ""}`}
+      className={`group relative w-20 shrink-0 transition-transform data-[over]:scale-105 data-[over]:rounded data-[over]:bg-tint data-[over]:outline data-[over]:outline-4 data-[over]:outline-offset-2 data-[over]:outline-accent scroll-my-3 scroll-mx-3 min-[900px]:w-full ${isDragging ? "relative z-10 opacity-70" : ""}`}
     >
       <button title={`Go to page ${number}`}
         type="button"
@@ -41,7 +42,7 @@ function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick
         {...(sortable ? listeners : {})}
         aria-current={current ? "page" : undefined}
         aria-label={`Page ${number}`}
-        className="block w-full select-none overflow-hidden rounded border border-[#dddbe4] bg-white aria-[current]:border-accent aria-[current]:ring-2 aria-[current]:ring-accent"
+        className="relative block w-full select-none overflow-hidden rounded border border-[#dddbe4] bg-white aria-[current]:border-accent aria-[current]:ring-2 aria-[current]:ring-accent"
         onClick={onPick}
       >
         <Thumbnail
@@ -53,8 +54,25 @@ function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick
           place={first.place}
           stamps={first.stamps}
         />
+        {/* The page number, on the thumbnail itself. */}
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute bottom-1 left-1 min-w-5 rounded px-1 text-center text-xs font-semibold leading-5 ${current ? "bg-accent text-white" : "bg-ink/70 text-surface"}`}
+        >
+          {number}
+        </span>
       </button>
-      <p className={`mt-1 text-center text-sm ${current ? "font-semibold text-accent" : "font-medium text-muted"}`}>{number}</p>
+      {onDelete && (
+        <button
+          type="button"
+          aria-label={`Delete page ${number}`}
+          title={`Delete page ${number}`}
+          onClick={onDelete}
+          className="absolute right-1 top-1 flex size-6 items-center justify-center rounded bg-surface text-red-600 dark:text-red-400 opacity-0 shadow-sheet hover:bg-red-600 hover:text-white focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:size-8 pointer-coarse:opacity-100"
+        >
+          <TrashIcon size={14} />
+        </button>
+      )}
     </li>
   );
 }
@@ -63,7 +81,7 @@ function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick
  * The pages of the preview as thumbnails: a column beside them, or a row below on narrow
  * screens. Clicking one jumps to it, and dragging one moves that page, when `sortable`.
  */
-export default function PreviewStrip({ sheets, at, sortable, onPick, onMove, ...rest }) {
+export default function PreviewStrip({ sheets, at, sortable, onPick, onMove, onDelete, ...rest }) {
   const list = useRef(null);
   // True while a page is picked up with Space: the arrows then move that page.
   const holding = useRef(false);
@@ -127,6 +145,7 @@ export default function PreviewStrip({ sheets, at, sortable, onPick, onMove, ...
               current={index === at}
               sortable={sortable}
               onPick={() => onPick(index)}
+              onDelete={onDelete && (() => onDelete(index))}
               {...rest}
             />
           ))}
