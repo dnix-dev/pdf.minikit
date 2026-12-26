@@ -356,6 +356,17 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     return () => clearTimeout(timer);
   }, [clean]);
 
+  // The button that was pressed to go full screen or clear is gone once the view changes, and focus
+  // would fall to the page behind, so H, F and the arrows would do nothing. The page view takes it.
+  const firstView = useRef(true);
+  useEffect(() => {
+    if (firstView.current) {
+      firstView.current = false;
+      return;
+    }
+    scroller.current?.focus({ preventScroll: true });
+  }, [presenting, clean]);
+
   const togglePresenting = () => setPresenting((on) => !on);
 
   useEffect(() => {
