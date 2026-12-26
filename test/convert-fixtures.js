@@ -146,6 +146,50 @@ export function odt() {
   return zipSync(files);
 }
 
+const ODF_NS = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0"';
+
+export function ods() {
+  const files = {
+    mimetype: strToU8("application/vnd.oasis.opendocument.spreadsheet"),
+    "content.xml": strToU8(`${XML}<office:document-content ${ODF_NS}><office:automatic-styles>
+<style:style style:name="ta1" style:family="table"><style:table-properties table:display="true"/></style:style>
+<style:style style:name="ta2" style:family="table"><style:table-properties table:display="false"/></style:style></office:automatic-styles>
+<office:body><office:spreadsheet>
+<table:table table:name="Budget" table:style-name="ta1"><table:table-column table:number-columns-repeated="3"/>
+<table:table-row><table:table-cell office:value-type="string"><text:p>Item</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>Qty</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>Price</text:p></table:table-cell></table:table-row>
+<table:table-row><table:table-cell office:value-type="string"><text:p>Pens</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="12"><text:p>12</text:p></table:table-cell><table:table-cell office:value-type="percentage" office:value="0.26"><text:p>26%</text:p></table:table-cell></table:table-row>
+<table:table-row table:number-rows-repeated="1000"><table:table-cell table:number-columns-repeated="1024"/></table:table-row></table:table>
+<table:table table:name="Hidden" table:style-name="ta2"><table:table-row><table:table-cell office:value-type="string"><text:p>secret</text:p></table:table-cell></table:table-row></table:table>
+</office:spreadsheet></office:body></office:document-content>`),
+  };
+  return zipSync(files);
+}
+
+export function odp() {
+  const files = {
+    mimetype: strToU8("application/vnd.oasis.opendocument.presentation"),
+    "Pictures/pic1.png": png(100, 60, [200, 60, 60]),
+    "styles.xml": strToU8(`${XML}<office:document-styles ${ODF_NS}><office:automatic-styles>
+<style:page-layout style:name="PL"><style:page-layout-properties fo:page-width="28cm" fo:page-height="15.75cm"/></style:page-layout></office:automatic-styles>
+<office:master-styles><style:master-page style:name="Default" style:page-layout-name="PL" draw:style-name="dp1"/></office:master-styles></office:document-styles>`),
+    "content.xml": strToU8(`${XML}<office:document-content ${ODF_NS}><office:automatic-styles>
+<style:style style:name="dp1" style:family="drawing-page"><style:drawing-page-properties draw:fill="solid" draw:fill-color="#223344"/></style:style>
+<style:style style:name="gr1" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="#ffcc00" draw:stroke="solid" svg:stroke-color="#000000"/></style:style>
+<style:style style:name="T1" style:family="text"><style:text-properties fo:font-size="28pt" fo:color="#ffffff" fo:font-weight="bold"/></style:style>
+<text:list-style style:name="L1"><text:list-level-style-bullet text:level="1" text:bullet-char="•"/></text:list-style></office:automatic-styles>
+<office:body><office:presentation>
+<draw:page draw:name="One" draw:style-name="dp1" draw:master-page-name="Default">
+<draw:frame svg:x="1cm" svg:y="1cm" svg:width="20cm" svg:height="2cm"><draw:text-box><text:p><text:span text:style-name="T1">Quarterly review</text:span></text:p></draw:text-box></draw:frame>
+<draw:frame svg:x="1cm" svg:y="4cm" svg:width="14cm" svg:height="5cm"><draw:text-box><text:list text:style-name="L1"><text:list-item><text:p>First point</text:p></text:list-item><text:list-item><text:p>Second point</text:p></text:list-item></text:list></draw:text-box></draw:frame>
+<draw:rect draw:style-name="gr1" svg:x="17cm" svg:y="4cm" svg:width="5cm" svg:height="3cm"><text:p>Box</text:p></draw:rect>
+<draw:frame svg:x="17cm" svg:y="9cm" svg:width="5cm" svg:height="3cm"><draw:image xlink:href="Pictures/pic1.png"/></draw:frame>
+</draw:page>
+<draw:page draw:name="Two" draw:master-page-name="Default"><draw:frame svg:x="1cm" svg:y="1cm" svg:width="10cm" svg:height="2cm"><draw:text-box><text:p>Second slide</text:p></draw:text-box></draw:frame></draw:page>
+</office:presentation></office:body></office:document-content>`),
+  };
+  return zipSync(files);
+}
+
 export const RTF = String.raw`{\rtf1\ansi\ansicpg1252\deff0{\fonttbl{\f0\froman Times New Roman;}{\f1\fmodern Courier New;}}{\colortbl;\red255\green0\blue0;\red0\green0\blue255;}
 \paperw11906\paperh16838\margl1134\margr1134\margt1134\margb1134
 \pard\qc\b\fs36 Report title\b0\fs24\par

@@ -11,7 +11,9 @@ import { markdownToDoc } from "../lib/convert/markdown.js";
 import { htmlToDoc } from "../lib/convert/html.js";
 import { parseDelimited } from "../lib/convert/sheet.js";
 import { parseXml, parseHtml, decodeEntities } from "../lib/convert/xml.js";
-import { docx, xlsx, pptx, odt, RTF, MARKDOWN } from "./convert-fixtures.js";
+import { odsToDoc } from "../lib/convert/ods.js";
+import { odpToDoc } from "../lib/convert/odp.js";
+import { docx, xlsx, pptx, odt, ods, odp, RTF, MARKDOWN } from "./convert-fixtures.js";
 
 const plain = (block) => (block.runs ?? []).map((run) => run.text ?? "").join("");
 const pdfOf = async (bytes, name) => {
@@ -221,4 +223,40 @@ test("long documents run onto more pages and keep their text inside the margins"
   assert.ok(pages >= 4 && pages < 12, `got ${pages} pages`);
   const wide = await pdfOf(new TextEncoder().encode(`A${"x".repeat(2000)}\n`), "one-word.txt");
   assert.equal(wide.doc.getPageCount() >= 1, true);
+});
+
+test("ods: visible sheets as tables, repeated empty rows ignored", async () => {
+  const doc = await odsToDoc(ods());
+  const tables = doc.blocks.filter((b) => b.type === "table");
+  assert.equal(tables.length, 1);
+  assert.equal(doc.blocks.find((b) => b.heading)?.runs[0].text, "Budget");
+  const texts = tables[0].rows.map((row) => row.cells.map((c) => plain(c.blocks[0])));
+  assert.deepEqual(texts, [["Item", "Qty", "Price"], ["Pens", "12", "26%"]]);
+  assert.ok(!JSON.stringify(doc).includes("secret"));
+  const { pages } = await pdfOf(ods(), "b.ods");
+  assert.equal(pages, 1);
+});
+
+test("odp: slides with a background, text, a list, a shape and a picture", async () => {
+  const doc = await odpToDoc(odp());
+  assert.equal(doc.kind, "slides");
+  assert.equal(doc.slides.length, 2);
+  const [one] = doc.slides;
+  assert.ok(Math.abs(one.width - 793.7) < 1 && Math.abs(one.height - 446.5) < 1);
+  assert.equal(one.background, "223344");
+  const types = one.items.map((i) => i.type);
+  assert.ok(types.includes("image") && types.includes("shape") && types.filter((t) => t === "text").length >= 3);
+  const texts = one.items.filter((i) => i.type === "text").flatMap((i) => i.paragraphs.map(plain));
+  assert.ok(texts.includes("Quarterly review") && texts.includes("First point") && texts.includes("Box"));
+  assert.ok(one.items.find((i) => i.type === "text" && i.paragraphs[0].marker));
+  const { doc: pdf, pages } = await pdfOf(odp(), "s.odp");
+  assert.equal(pages, 2);
+  assert.ok(Math.abs(pdf.getPage(0).getWidth() - 793.7) < 1);
+});
+
+test("ods and odp are documents, not legacy files", () => {
+  for (const name of ["a.ods", "a.odp", "a.ots", "a.otp"]) {
+    assert.equal(isDocument(new File([""], name)), true, name);
+    assert.equal(legacyMessage(new File([""], name)), null, name);
+  }
 });
