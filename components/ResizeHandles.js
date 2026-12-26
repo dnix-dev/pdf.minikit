@@ -37,7 +37,7 @@ export default function ResizeHandles({ bind, skip, shown = false }) {
           key={`${x},${y}`}
           title="Drag to resize"
           data-resize={`${x},${y}`}
-          className={`absolute z-10 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#0f766e] pointer-coarse:size-5 pointer-coarse:touch-none ${active || shown ? "" : "invisible group-hover:visible"} ${cursor}`}
+          className={`absolute z-10 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#201e2b] pointer-coarse:size-5 pointer-coarse:touch-none ${active || shown ? "" : "invisible group-hover:visible"} ${cursor}`}
           style={{ left: `${(x + 1) * 50}%`, top: `${(y + 1) * 50}%` }}
           {...bind([x, y])}
         />

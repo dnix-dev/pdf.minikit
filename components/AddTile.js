@@ -92,7 +92,7 @@ export default function AddTile({ total, types, disabled, onClick, onDropFiles }
           <>
             <span className="shrink-0 font-medium text-ink">Add at end</span>
             <span className="min-w-0 truncate text-xs text-muted">
-              <span className="group-hover/add:hidden group-focus-visible/add:hidden">PDF, docs, images</span>
+              <span className="group-hover/add:hidden group-focus-visible/add:hidden">Docs, images</span>
               <span className="hidden group-hover/add:inline group-focus-visible/add:inline">Choose files</span>
             </span>
           </>

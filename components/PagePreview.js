@@ -19,6 +19,7 @@ import {
   ChevronUpIcon,
   ExitFullscreenIcon,
   FullscreenIcon,
+  HideUiIcon,
   RedoIcon,
   RotateLeftIcon,
   RotateRightIcon,
@@ -159,6 +160,9 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   // Full screen shows only the page, in the preview itself: the arrows and a line of facts remain.
   const [presenting, setPresenting] = useState(false);
   const [hint, setHint] = useState(false);
+  // Clear display: full screen with every button and line of facts hidden, so only the page shows.
+  const [clean, setClean] = useState(false);
+  const [cleanHint, setCleanHint] = useState(false);
   const padding = useRef(PAD_Y);
   padding.current = presenting ? PAD_Y_FULL : PAD_Y;
   const presentingNow = useRef(false);
@@ -340,6 +344,17 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     const timer = setTimeout(() => setHint(false), 4000);
     return () => clearTimeout(timer);
   }, [presenting]);
+
+  // Leaving full screen also brings the buttons back. Going clear shows the way back for a moment.
+  useEffect(() => {
+    if (!presenting) setClean(false);
+  }, [presenting]);
+  useEffect(() => {
+    if (!clean) return setCleanHint(false);
+    setCleanHint(true);
+    const timer = setTimeout(() => setCleanHint(false), 3000);
+    return () => clearTimeout(timer);
+  }, [clean]);
 
   const togglePresenting = () => setPresenting((on) => !on);
 
@@ -642,6 +657,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     if (key === "arrowleft" && !pans) goTo(at - 1);
     else if (key === "arrowright" && !pans) goTo(at + 1);
     else if (key === "f") togglePresenting();
+    else if (key === "h" && presenting) setClean((on) => !on);
     else if (key === "+" || key === "=") zoomIn();
     else if (key === "-") zoomOut();
     else if (key === "0") changeZoom(1);
@@ -883,6 +899,8 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                 data-no-outline
                 onScroll={onScroll}
                 // A press anywhere but on an added image lets go of the one that was picked.
+                // In a clear display a double-click brings the buttons back.
+                onDoubleClick={() => clean && setClean(false)}
                 onPointerDown={(event) => {
                   if (!event.target.closest("[data-stamp]")) setSelectedStamp(null);
                   const view = event.currentTarget;
@@ -974,8 +992,19 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                   </p>
                 )}
               </div>
-              {presenting && zoomBlock(`${group} absolute left-5 top-3 z-10 shadow-sheet min-[900px]:left-6`)}
-              {presenting && (
+              {presenting && !clean && zoomBlock(`${group} absolute left-5 top-3 z-10 shadow-sheet min-[900px]:left-6`)}
+              {presenting && !clean && (
+                <button
+                  type="button"
+                  className="absolute right-[72px] top-3 z-10 flex size-10 items-center justify-center rounded-full bg-surface text-ink shadow-sheet hover:bg-tint min-[900px]:right-[76px] pointer-coarse:size-11"
+                  aria-label="Clear display"
+                  title="Clear display: hide the buttons and facts (H)"
+                  onClick={() => setClean(true)}
+                >
+                  <HideUiIcon size={20} />
+                </button>
+              )}
+              {presenting && !clean && (
                 <button
                   type="button"
                   className="absolute right-5 top-3 z-10 flex size-10 items-center justify-center rounded-full bg-surface text-ink shadow-sheet hover:bg-tint min-[900px]:right-6 pointer-coarse:size-11"
@@ -986,8 +1015,8 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                   <ExitFullscreenIcon size={20} />
                 </button>
               )}
-              {button("Previous page", <ChevronLeftIcon size={22} />, at > 0, () => goTo(at - 1), `${round} left-2 min-[900px]:left-4`)}
-              {button("Next page", <ChevronRightIcon size={22} />, at < sheets.length - 1, () => goTo(at + 1), `${round} right-5 min-[900px]:right-6`)}
+              {!(presenting && clean) && button("Previous page", <ChevronLeftIcon size={22} />, at > 0, () => goTo(at - 1), `${round} left-2 min-[900px]:left-4`)}
+              {!(presenting && clean) && button("Next page", <ChevronRightIcon size={22} />, at < sheets.length - 1, () => goTo(at + 1), `${round} right-5 min-[900px]:right-6`)}
             </div>
             <div hidden={presenting} className="relative shrink-0">
               <label className="flex h-14 shrink-0 items-center justify-center gap-2 whitespace-nowrap text-sm font-medium">
@@ -1225,7 +1254,12 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
             </p>
           )}
         </div>
-        {presenting && (
+        {presenting && clean && cleanHint && (
+          <p role="status" className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 select-none rounded-full bg-ink/80 px-3 py-1 text-xs text-surface">
+            Press H or double-click to bring the buttons back
+          </p>
+        )}
+        {presenting && !clean && (
           <div role="status" className="pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-start gap-1.5 px-5 min-[900px]:px-6">
             <p className="flex max-w-full select-none items-center gap-3 rounded-full bg-ink/80 px-4 py-1.5 text-sm text-surface shadow-sheet">
               <span className="font-medium">

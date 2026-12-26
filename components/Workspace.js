@@ -639,7 +639,7 @@ export default function Workspace() {
   const group =
     "flex h-10 shrink-0 items-stretch divide-x divide-line overflow-hidden rounded border border-control bg-surface pointer-coarse:h-11";
   const link =
-    "rounded px-1 text-sm font-semibold text-accent hover:underline disabled:opacity-40 pointer-coarse:min-h-11 pointer-coarse:px-2";
+    "rounded px-1 text-sm font-semibold text-accent underline underline-offset-2 disabled:opacity-40 pointer-coarse:min-h-11 pointer-coarse:px-2";
   const none = busy || selected.size === 0;
 
   function tile(page) {

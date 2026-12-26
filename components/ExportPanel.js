@@ -148,7 +148,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
             )}
             <button title="Put every page in its own PDF, in a ZIP"
               type="button"
-              className="rounded text-xs font-semibold text-accent hover:underline disabled:opacity-40 pointer-coarse:min-h-11"
+              className="rounded text-xs font-semibold text-accent underline underline-offset-2 disabled:opacity-40 pointer-coarse:min-h-11"
               disabled={disabled}
               onClick={() => split("every")}
             >
@@ -274,7 +274,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
                 Export selected ({chosen.length})
               </button>
             )}
-            <button title={everything ? "Look through all the pages in a large view" : "Look through the selected pages in a large view"} type="button" className="w-full rounded px-2 py-1 text-sm font-semibold text-accent hover:underline disabled:opacity-40 pointer-coarse:min-h-11" disabled={busy} onClick={onPreview}>
+            <button title={everything ? "Look through all the pages in a large view" : "Look through the selected pages in a large view"} type="button" className="w-full rounded px-2 py-1 text-sm font-semibold text-accent underline underline-offset-2 disabled:opacity-40 pointer-coarse:min-h-11" disabled={busy} onClick={onPreview}>
               {everything ? "Preview all" : "Preview selected"} ({chosen.length})
             </button>
           </>

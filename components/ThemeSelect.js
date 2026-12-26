@@ -40,7 +40,7 @@ export default function ThemeSelect() {
           aria-checked={theme === value}
           aria-label={label}
           title={label}
-          className={`flex w-7 items-center justify-center pointer-coarse:w-11 ${theme === value ? "bg-tint text-accent" : "bg-page text-muted hover:bg-tint hover:text-ink"}`}
+          className={`flex w-7 items-center justify-center pointer-coarse:w-11 ${theme === value ? "bg-accent text-surface" : "bg-page text-muted hover:bg-tint hover:text-ink"}`}
           onClick={() => {
             setTheme(value);
             saveTheme(value);

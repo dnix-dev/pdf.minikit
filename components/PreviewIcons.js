@@ -138,4 +138,12 @@ export const SnowflakeIcon = make(<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6
 // Four corners pointing out: show the page full screen.
 export const FullscreenIcon = make(<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />);
 // Four corners pointing in: leave full screen.
+// An eye with a slash through it: hide the buttons and the facts.
+export const HideUiIcon = make(
+  <>
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+    <circle cx="12" cy="12" r="2.8" />
+    <path d="M4 20 20 4" />
+  </>,
+);
 export const ExitFullscreenIcon = make(<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />);
