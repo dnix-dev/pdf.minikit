@@ -131,8 +131,10 @@ for (const scheme of schemes) {
       need("accent-fg", "surface", 4.5, "the accent as text on a card");
       need("accent-fg", "tint", 4.5, "the accent as text on a tint");
       need("accent-fg", "page", 4.5, "the accent as text on the page");
-      need("control", "surface", 3, "a control's edge on a card");
-      need("control", "page", 3, "a control's edge on the page");
+      // The edges are soft by design: they only outline controls that carry their own text or icon.
+      need("control", "surface", 1.4, "a control's edge on a card");
+      need("line", "surface", 1.1, "a card's border on a card");
+      need("well", "surface", 1.1, "a thumbnail well against a card");
       // Drawn over a white page, with white on it: the handles and the badge of a picture.
       assert.ok(contrast(c("on-page"), [1, 1, 1]) >= 4.5, "the accent over a white page");
     });

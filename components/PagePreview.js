@@ -70,7 +70,7 @@ const round =
 const heading = "font-display text-xl font-bold leading-tight text-ink";
 // The rotate buttons under the page number.
 const turn =
-  "flex h-10 items-center justify-center rounded-md bg-tint text-ink transition-colors duration-150 hover:bg-ground/60 disabled:opacity-40 pointer-coarse:h-11";
+  "flex h-10 items-center justify-center rounded-md bg-tint text-ink transition-colors duration-150 hover:bg-well/60 disabled:opacity-40 pointer-coarse:h-11";
 
 /**
  * Nine places to put a picture: the rows are top, middle and bottom, the columns left, centre and right.
@@ -1188,7 +1188,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                   {!picked && (
                     <button
                       type="button"
-                      className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-tint text-sm font-semibold text-ink transition-colors duration-150 hover:bg-ground/60 disabled:opacity-40 pointer-coarse:h-14"
+                      className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-tint text-sm font-semibold text-ink transition-colors duration-150 hover:bg-well/60 disabled:opacity-40 pointer-coarse:h-14"
                       title={isImage ? "Add an image on top of this picture" : "Add an image on top of this PDF page"}
                       disabled={disabled || !ready}
                       onClick={() => addInput.current.click()}

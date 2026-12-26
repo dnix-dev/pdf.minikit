@@ -77,7 +77,7 @@ export default function PageTile({ page, file, number, pageNumber, letter, layou
           })
         }
       >
-        <span className="block overflow-hidden rounded bg-ground">
+        <span className="block overflow-hidden rounded bg-well">
         <Thumbnail item={file} pageNumber={page.index + 1} rotation={page.rotation} layout={layout} like={like} place={place} stamps={page.stamps} />
         </span>
       </button>

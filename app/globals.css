@@ -14,13 +14,12 @@
   --surface: #ffffff;
   --ink: color-mix(in oklab, var(--accent) 38%, #18171d);
   --muted: color-mix(in oklab, var(--accent) 25%, #55545c);
-  /* Borders, dividers and corner marks. Controls need a firmer edge, so theirs is darker. */
-  --line: color-mix(in oklab, var(--accent) 30%, #a9a8b0);
-  --control: color-mix(in oklab, var(--line) 62%, var(--ink));
-  /* A hovered or selected surface. */
-  --tint: color-mix(in oklab, var(--accent) 7%, var(--surface));
-  /* The ground behind a page thumbnail, so a white page shows its shape. */
-  --ground: color-mix(in oklab, var(--accent) 8%, #dddbe4);
+  /* Card borders and dividers, light. The edge of a control, which is firmer. The well behind a
+     page thumbnail, so that a white page shows its shape. A hovered or selected surface. */
+  --line: color-mix(in oklab, var(--accent) 16%, #dcdce0);
+  --control: color-mix(in oklab, var(--accent) 22%, #c4c3ca);
+  --well: color-mix(in oklab, var(--accent) 7%, #ebebee);
+  --tint: color-mix(in oklab, var(--accent) 10%, #ffffff);
   /* The accent as text or a line, and as drawn over a white page. */
   --accent-fg: var(--accent);
   --on-page: var(--accent);
@@ -38,10 +37,10 @@
   --surface: color-mix(in oklab, var(--accent) 8%, #1e1e23);
   --ink: color-mix(in oklab, var(--accent) 14%, #ecebf0);
   --muted: color-mix(in oklab, var(--accent) 22%, #a4a3ac);
-  --line: color-mix(in oklab, var(--accent) 30%, #4a4952);
-  --control: color-mix(in oklab, var(--line) 62%, var(--ink));
-  --tint: color-mix(in oklab, var(--accent) 14%, var(--surface));
-  --ground: color-mix(in oklab, var(--accent) 10%, #6f6a82);
+  --line: color-mix(in oklab, var(--accent) 14%, #313138);
+  --control: color-mix(in oklab, var(--accent) 22%, #4a4952);
+  --well: color-mix(in oklab, var(--accent) 8%, #2a2a31);
+  --tint: color-mix(in oklab, var(--accent) 20%, #1e1e23);
   /* Over a white page the dark theme's pale accent is darkened. */
   --on-page: color-mix(in oklab, var(--accent) 55%, #000000);
   --logo-badge: var(--accent);
@@ -132,7 +131,7 @@
   --color-on-accent: var(--on-accent);
   --color-accent-fg: var(--accent-fg);
   --color-tint: var(--tint);
-  --color-ground: var(--ground);
+  --color-well: var(--well);
   --shadow-sheet: var(--sheet-shadow);
   --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-bricolage), var(--font-plex), ui-sans-serif, system-ui, sans-serif;

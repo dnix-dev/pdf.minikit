@@ -178,7 +178,7 @@ export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like
 
   return (
     // The box is square so a rotated page still fits inside it.
-    <div ref={holder} className="flex aspect-square items-center justify-center bg-ground p-1">
+    <div ref={holder} className="flex aspect-square items-center justify-center bg-well p-1">
       {content}
     </div>
   );

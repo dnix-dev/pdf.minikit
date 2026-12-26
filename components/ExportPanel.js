@@ -158,7 +158,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
         </FoldSection>
       </div>
 
-      <section className="shrink-0 border-t border-line bg-surface max-[899px]:border-t-0">
+      <section className="shrink-0 bg-surface">
         <details open={open}>
           {/* Pressed, it follows the state here, so that the section can start folded. */}
           <summary
