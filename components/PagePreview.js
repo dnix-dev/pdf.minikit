@@ -49,7 +49,7 @@ const COLUMNS = [
 
 // Room round a page in the preview, for its crop marks and the page buttons.
 const PAD_Y = 30;
-// Full screen gives the page the whole height of the view; the controls lie over it.
+// Full screen gives the page the whole view; the controls lie over it.
 const PAD_Y_FULL = 0;
 const padXFor = (width) => (width >= 640 ? 72 : 20);
 
@@ -161,6 +161,8 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   const [hint, setHint] = useState(false);
   const padding = useRef(PAD_Y);
   padding.current = presenting ? PAD_Y_FULL : PAD_Y;
+  const presentingNow = useRef(false);
+  presentingNow.current = presenting;
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -339,7 +341,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     // A page is fitted inside the view less the room for its crop marks and the page buttons.
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
-      const padX = padXFor(width);
+      const padX = presentingNow.current ? 0 : padXFor(width);
       setArea({ width: Math.max(1, width - 2 * padX), height: Math.max(1, height - 2 * padding.current), padX, padY: padding.current });
     });
     observer.observe(scroller.current);
