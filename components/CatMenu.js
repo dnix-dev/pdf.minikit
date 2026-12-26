@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { announcePopup, closeWhenOtherOpens } from "@/lib/popups";
+import useKeepInWindow from "./useKeepInWindow";
 import { CatIcon, CloseIcon, MoonIcon, PauseIcon, PlayIcon, SnowflakeIcon, SunIcon } from "./PreviewIcons";
 
 /**
@@ -15,11 +17,13 @@ const TIPS = {
   removed: "Cat is removed: open the menu to show it again",
 };
 
-export default function CatMenu({ up = false, mode, paused, locked, onPause, onNap, onHibernate, onWake, onRemove, onShow }) {
+export default function CatMenu({ up = false, className = "", mode, paused, locked, onPause, onNap, onHibernate, onWake, onRemove, onShow }) {
   const [open, setOpen] = useState(false);
   const pinned = useRef(false);
   const box = useRef(null);
   const button = useRef(null);
+  const menu = useRef(null);
+  useKeepInWindow(menu, open);
   const closing = useRef(0);
   const opening = useRef(0);
 
@@ -31,8 +35,10 @@ export default function CatMenu({ up = false, mode, paused, locked, onPause, onN
     if (focus) button.current?.focus();
   };
 
+  useEffect(() => closeWhenOtherOpens(box.current, () => close()), []);   // another popup opening closes it
   useEffect(() => {
     if (!open) return undefined;
+    announcePopup(box.current);   // and its opening closes the others
     window.dispatchEvent(new Event("hide-tooltips"));   // the menu takes the tooltip's place
     const away = (e) => {
       if (!box.current?.contains(e.target)) close();
@@ -68,7 +74,7 @@ export default function CatMenu({ up = false, mode, paused, locked, onPause, onN
   return (
     <div
       ref={box}
-      className="relative"
+      className={`relative ${className}`}
       onPointerEnter={(e) => {
         if (e.pointerType !== "mouse") return;
         clearTimeout(closing.current);
@@ -115,7 +121,7 @@ export default function CatMenu({ up = false, mode, paused, locked, onPause, onN
         <CatIcon size={19} state={state} />
       </button>
       {open && (
-        <div role="menu" aria-label="Cat" className={`absolute right-0 z-50 w-60 rounded-lg border border-line bg-surface p-1 shadow-sheet ${up ? "bottom-full mb-1.5" : "top-full mt-1.5"}`}>
+        <div ref={menu} role="menu" aria-label="Cat" className={`absolute right-0 z-50 w-60 max-w-[calc(100vw-1.5rem)] rounded-lg border border-line bg-surface p-1 shadow-sheet ${up ? "bottom-full mb-2" : "top-full mt-2"}`}>
           {items.map(({ key, icon, label, note, run, disabled }) => (
             <button
               key={key}
@@ -135,6 +141,18 @@ export default function CatMenu({ up = false, mode, paused, locked, onPause, onN
               </span>
             </button>
           ))}
+          {/* Last in the order of the keys, but drawn half over the top corner, so the items are all the menu's own */}
+          <button
+            type="button"
+            role="menuitem"
+            aria-label="Close"
+            title="Close"
+            data-popup-close
+            onClick={() => close(true)}
+            className="absolute -right-2.5 -top-2.5 inline-flex size-6 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-sheet hover:bg-tint hover:text-ink pointer-coarse:-right-3 pointer-coarse:-top-3 pointer-coarse:size-9"
+          >
+            <CloseIcon size={14} />
+          </button>
         </div>
       )}
     </div>

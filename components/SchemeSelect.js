@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SCHEMES, applyScheme, saveScheme, storedScheme } from "@/lib/scheme";
+import { announcePopup, closeWhenOtherOpens } from "@/lib/popups";
 import { CheckIcon } from "./PreviewIcons";
 
 // The accent colour: the round button at the start of the header pill (see Workspace), which opens a small panel of
@@ -23,9 +24,13 @@ export default function SchemeSelect() {
     applyScheme(saved);
   }, []);
 
+  // Another popup opening closes the panel, and its opening closes the others.
+  useEffect(() => closeWhenOtherOpens(wrap.current, () => setOpen(false)), []);
+
   // The panel closes on Esc, or on a click or tap anywhere outside it.
   useEffect(() => {
     if (!open) return;
+    announcePopup(wrap.current);
     const away = (event) => !wrap.current?.contains(event.target) && setOpen(false);
     const escape = (event) => {
       if (event.key !== "Escape") return;
@@ -77,7 +82,7 @@ export default function SchemeSelect() {
         aria-expanded={open}
         aria-label="Accent colour"
         title="Accent colour"
-        className="flex size-8 items-center justify-center rounded-full hover:bg-[color-mix(in_oklab,var(--accent)_6%,transparent)] pointer-coarse:size-11"
+        className="flex size-8 items-center justify-center rounded-full hover:bg-[color-mix(in_oklab,var(--accent)_6%,transparent)] pointer-coarse:min-[900px]:size-11"
         onClick={() => setOpen((on) => !on)}
       >
         <span aria-hidden style={{ background: `var(--dot-${current.value})`, boxShadow: "0 0 0 3px color-mix(in oklab, var(--accent) 18%, transparent)" }} className="size-[14px] rounded-full" />
