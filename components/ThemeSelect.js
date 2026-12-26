@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { MonitorIcon, MoonIcon, SunIcon } from "./PreviewIcons";
 import { applyTheme, saveTheme, storedTheme } from "@/lib/theme";
 
@@ -12,6 +12,7 @@ const CHOICES = [
 
 export default function ThemeSelect() {
   const [theme, setTheme] = useState("system");
+  const group = useRef(null);
 
   // The server cannot know the saved choice. This also restores the class that
   // React's development remount removes from <html>.
@@ -30,8 +31,27 @@ export default function ThemeSelect() {
     return () => query.removeEventListener("change", update);
   }, [theme]);
 
+  const choose = (value) => {
+    setTheme(value);
+    saveTheme(value);
+    applyTheme(value);
+  };
+
+  // A radio group moves with the arrow keys, and only the chosen button is a tab stop.
+  const onKeyDown = (event) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const at = CHOICES.findIndex((item) => item.value === theme);
+    const next = CHOICES[(at + step + CHOICES.length) % CHOICES.length].value;
+    choose(next);
+    group.current?.querySelector(`[data-theme-choice="${next}"]`)?.focus();
+  };
+
+  // The three round buttons of the header pill, beside the accent button (see Workspace).
   return (
-    <div role="radiogroup" aria-label="Theme" className="relative z-20 flex h-7 shrink-0 items-stretch divide-x divide-line overflow-hidden rounded-md border border-control bg-page pointer-coarse:h-11">
+    <div ref={group} role="radiogroup" aria-label="Theme" onKeyDown={onKeyDown} className="flex shrink-0 items-center">
       {CHOICES.map(({ value, label, Icon }) => (
         <button
           key={value}
@@ -40,14 +60,12 @@ export default function ThemeSelect() {
           aria-checked={theme === value}
           aria-label={label}
           title={label}
-          className={`flex w-7 items-center justify-center pointer-coarse:w-11 ${theme === value ? "bg-accent text-surface" : "bg-page text-muted hover:bg-tint hover:text-ink"}`}
-          onClick={() => {
-            setTheme(value);
-            saveTheme(value);
-            applyTheme(value);
-          }}
+          tabIndex={theme === value ? 0 : -1}
+          data-theme-choice={value}
+          className={`flex size-8 items-center justify-center rounded-full pointer-coarse:size-11 ${theme === value ? "bg-accent text-on-accent" : "text-muted hover:bg-[color-mix(in_oklab,var(--line)_40%,transparent)]"}`}
+          onClick={() => choose(value)}
         >
-          <Icon size={14} />
+          <Icon size={16} />
         </button>
       ))}
     </div>

@@ -6,7 +6,7 @@ import { parseRanges } from "@/lib/ranges";
 import FoldSection, { SUMMARY, useOpen } from "./FoldSection";
 
 const button = "rounded px-3 py-2 text-sm font-medium disabled:opacity-40 pointer-coarse:min-h-11";
-const primary = `${button} bg-ink text-surface`;
+const primary = `${button} bg-accent text-on-accent`;
 const secondary = `${button} border border-control bg-surface text-ink hover:bg-tint`;
 // The chips are short, so that all four fit in one row.
 const SHORT = { "File name": "Name", "Page count": "Pages" };
@@ -148,7 +148,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
             )}
             <button title="Put every page in its own PDF, in a ZIP"
               type="button"
-              className="rounded text-xs font-semibold text-accent underline underline-offset-2 disabled:opacity-40 pointer-coarse:min-h-11"
+              className="rounded text-xs font-semibold text-accent-fg underline underline-offset-2 disabled:opacity-40 pointer-coarse:min-h-11"
               disabled={disabled}
               onClick={() => split("every")}
             >
@@ -158,7 +158,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
         </FoldSection>
       </div>
 
-      <section className="shrink-0 border-t border-line bg-surface max-[899px]:border-t-0">
+      <section className="shrink-0 bg-surface">
         <details open={open}>
           {/* Pressed, it follows the state here, so that the section can start folded. */}
           <summary
@@ -188,7 +188,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
               <input
                 id="export-name"
                 ref={input}
-                className={`${field} !mt-0 h-11 pr-11 ${dragging ? "border-dashed border-accent ring-2 ring-accent/40" : ""}`}
+                className={`${field} !mt-0 h-11 pr-11 ${dragging ? "border-dashed border-accent-fg ring-2 ring-accent-fg/40" : ""}`}
                 value={name}
                 placeholder="merged"
                 spellCheck={false}
@@ -274,7 +274,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
                 Export selected ({chosen.length})
               </button>
             )}
-            <button title={everything ? "Look through all the pages in a large view" : "Look through the selected pages in a large view"} type="button" className="w-full rounded px-2 py-1 text-sm font-semibold text-accent underline underline-offset-2 disabled:opacity-40 pointer-coarse:min-h-11" disabled={busy} onClick={onPreview}>
+            <button title={everything ? "Look through all the pages in a large view" : "Look through the selected pages in a large view"} type="button" className="w-full rounded px-2 py-1 text-sm font-semibold text-accent-fg underline underline-offset-2 disabled:opacity-40 pointer-coarse:min-h-11" disabled={busy} onClick={onPreview}>
               {everything ? "Preview all" : "Preview selected"} ({chosen.length})
             </button>
           </>

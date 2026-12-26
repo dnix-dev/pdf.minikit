@@ -56,7 +56,7 @@ export default function MoveTo({ total, disabled, onMove, className, stacked = f
           <button
             type="submit"
             aria-label="Move"
-            className="flex h-9 w-10 items-center justify-center rounded-md bg-ink text-surface transition-colors duration-150 disabled:bg-transparent disabled:text-muted disabled:opacity-60 pointer-coarse:h-11 pointer-coarse:w-12"
+            className="flex h-9 w-10 items-center justify-center rounded-md bg-accent text-on-accent transition-colors duration-150 disabled:bg-transparent disabled:text-muted disabled:opacity-60 pointer-coarse:h-11 pointer-coarse:w-12"
             disabled={disabled || !typed || invalid}
           >
             <ArrowRightIcon size={16} />

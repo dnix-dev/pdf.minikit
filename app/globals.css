@@ -3,34 +3,119 @@
 /* The theme is a class on <html>, so the user can override the device setting. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* The whole theme comes from one colour, --accent. Everything else is mixed from it in the
+   oklab space, so a colour scheme sets --accent and nothing more (see the schemes below). The
+   neutrals are the greys the page would have without an accent, with a little of it let in. */
 :root {
   color-scheme: light;
-  --page: #e8e6ee;
-  --surface: #ffffff;
-  --ink: #211e2b;
-  --muted: #565163;
-  --line: #d3d0dc;
-  --control: #8d879d;
-  /* The accent is ink. The tint is the light grey of a selected or hovered surface. */
   --accent: #201e2b;
-  --tint: #ecebf0;
-  /* The ground behind a page thumbnail, so a white page shows its shape. */
-  --ground: #dddbe4;
+  --on-accent: #ffffff;
+  --page: color-mix(in oklab, var(--accent) 6%, #ececef);
+  --surface: #ffffff;
+  --ink: color-mix(in oklab, var(--accent) 38%, #18171d);
+  --muted: color-mix(in oklab, var(--accent) 25%, #55545c);
+  /* Card borders and dividers, light. The edge of a control, which is firmer. The well behind a
+     page thumbnail, so that a white page shows its shape. A hovered or selected surface. */
+  --line: color-mix(in oklab, var(--accent) 16%, #dcdce0);
+  --control: color-mix(in oklab, var(--accent) 22%, #c4c3ca);
+  --well: color-mix(in oklab, var(--accent) 7%, #ebebee);
+  --tint: color-mix(in oklab, var(--accent) 10%, #ffffff);
+  /* The accent as text or a line, and as drawn over a white page. */
+  --accent-fg: var(--accent);
+  --on-page: var(--accent);
+  /* The logo: its badge is the ink, and the letters in it are white. */
+  --logo-badge: var(--ink);
+  --logo-letters: #ffffff;
   --sheet-shadow: 0 1px 2px rgba(33, 30, 43, 0.12), 0 16px 40px rgba(33, 30, 43, 0.08);
 }
 
 :root.dark {
   color-scheme: dark;
-  --page: #15141a;
-  --surface: #1f1d27;
-  --ink: #f1f0f5;
-  --muted: #b4b0c2;
-  --line: #3a3746;
-  --control: #77718a;
   --accent: #e8eaed;
-  --tint: #2a2835;
-  --ground: #6f6a82;
+  --on-accent: #18171d;
+  --page: color-mix(in oklab, var(--accent) 6%, #121216);
+  --surface: color-mix(in oklab, var(--accent) 8%, #1e1e23);
+  --ink: color-mix(in oklab, var(--accent) 14%, #ecebf0);
+  --muted: color-mix(in oklab, var(--accent) 22%, #a4a3ac);
+  --line: color-mix(in oklab, var(--accent) 14%, #313138);
+  --control: color-mix(in oklab, var(--accent) 22%, #4a4952);
+  --well: color-mix(in oklab, var(--accent) 8%, #2a2a31);
+  --tint: color-mix(in oklab, var(--accent) 20%, #1e1e23);
+  /* Over a white page the dark theme's pale accent is darkened. */
+  --on-page: color-mix(in oklab, var(--accent) 55%, #000000);
+  --logo-badge: var(--accent);
+  --logo-letters: #18171d;
   --sheet-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 16px 40px rgba(0, 0, 0, 0.35);
+}
+
+/* The dots of the accent colour picker: each scheme's own accent, in the light and in the dark
+   theme, so a dot always shows the colour that choosing it gives (test/scheme-contrast.test.js). */
+:root {
+  --dot-ink: #201e2b;
+  --dot-blue: #2a5fc2;
+  --dot-purple: #6c3cd1;
+  --dot-orange: #9a4a1b;
+  --dot-pink: #b03066;
+  --dot-maroon: #7a1410;
+  --dot-teal: #2b6e74;
+  --dot-graphite: #586270;
+}
+:root.dark {
+  --dot-ink: #e8eaed;
+  --dot-blue: #8ab4f8;
+  --dot-purple: #b9a0f5;
+  --dot-orange: #f0a070;
+  --dot-pink: #f08cb0;
+  --dot-maroon: #f08a85;
+  --dot-teal: #7fd1d6;
+  --dot-graphite: #aeb7c4;
+}
+
+/* Colour schemes: the accent colours, besides the default ink. The choice is the data-scheme
+   attribute on <html>, set before the first paint (lib/scheme.js). A scheme only gives --accent,
+   in the light theme and in the dark one. The text and fills that come from it keep their contrast,
+   and test/scheme-contrast.test.js checks it. */
+:root[data-scheme="blue"] {
+  --accent: #2a5fc2;
+}
+:root.dark[data-scheme="blue"] {
+  --accent: #8ab4f8;
+}
+:root[data-scheme="purple"] {
+  --accent: #6c3cd1;
+}
+:root.dark[data-scheme="purple"] {
+  --accent: #b9a0f5;
+}
+:root[data-scheme="orange"] {
+  --accent: #9a4a1b;
+}
+:root.dark[data-scheme="orange"] {
+  --accent: #f0a070;
+}
+:root[data-scheme="pink"] {
+  --accent: #b03066;
+}
+:root.dark[data-scheme="pink"] {
+  --accent: #f08cb0;
+}
+:root[data-scheme="maroon"] {
+  --accent: #7a1410;
+}
+:root.dark[data-scheme="maroon"] {
+  --accent: #f08a85;
+}
+:root[data-scheme="teal"] {
+  --accent: #2b6e74;
+}
+:root.dark[data-scheme="teal"] {
+  --accent: #7fd1d6;
+}
+:root[data-scheme="graphite"] {
+  --accent: #586270;
+}
+:root.dark[data-scheme="graphite"] {
+  --accent: #aeb7c4;
 }
 
 /* Tokens as Tailwind colours: bg-page, bg-surface, text-ink, text-muted, border-line,
@@ -43,8 +128,10 @@
   --color-line: var(--line);
   --color-control: var(--control);
   --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-accent-fg: var(--accent-fg);
   --color-tint: var(--tint);
-  --color-ground: var(--ground);
+  --color-well: var(--well);
   --shadow-sheet: var(--sheet-shadow);
   --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-bricolage), var(--font-plex), ui-sans-serif, system-ui, sans-serif;
@@ -67,7 +154,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-fg);
   outline-offset: 2px;
 }
 
@@ -133,14 +220,14 @@ textarea:focus-visible,
 .cat-wedge:hover,
 .cat-wedge:focus-visible,
 .cat-wedge[data-on] {
-  color: var(--accent);
+  color: var(--accent-fg);
   transform: scale(1.06);
 }
 .cat-wedge:hover > path,
 .cat-wedge:focus-visible > path,
 .cat-wedge[data-on] > path {
   fill: var(--tint);
-  stroke: var(--accent);
+  stroke: var(--accent-fg);
   stroke-width: 2.5;
 }
 @media (prefers-reduced-motion: reduce) {

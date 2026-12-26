@@ -41,14 +41,14 @@ export default function PageTile({ page, file, number, pageNumber, letter, layou
       }}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={`group relative select-none rounded border p-2 pb-2.5 ${
-        selected ? "border-accent bg-tint ring-1 ring-inset ring-accent" : "border-line bg-surface"
-      } ${isDragging ? "z-10 opacity-70 shadow-sheet" : ""} ${target || fileOver ? "outline-2 outline-offset-2 outline-accent" : ""}`}
+        selected ? "border-accent-fg bg-tint ring-1 ring-inset ring-accent-fg" : "border-line bg-surface"
+      } ${isDragging ? "z-10 opacity-70 shadow-sheet" : ""} ${target || fileOver ? "outline-2 outline-offset-2 outline-accent-fg" : ""}`}
     >
       {/* The gap before this page: pointing at it (or tabbing to the button) shows a round +, which takes no room in the grid. */}
       <span className="group/gap absolute -left-[13px] inset-y-0 w-3 min-[900px]:-left-[15px] min-[900px]:w-3.5">
         <button
           type="button"
-          className="absolute left-1/2 top-1/3 z-10 flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-ink text-surface opacity-0 ring-[3px] ring-surface group-hover/gap:opacity-100 focus-visible:opacity-100 disabled:hidden pointer-coarse:size-8 [@media(hover:none)]:opacity-100"
+          className="absolute left-1/2 top-1/3 z-10 flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-accent text-on-accent opacity-0 ring-[3px] ring-surface group-hover/gap:opacity-100 focus-visible:opacity-100 disabled:hidden pointer-coarse:size-8 [@media(hover:none)]:opacity-100"
           disabled={disabled}
           aria-label="Insert page here"
           // Keeps a press on this button from starting a drag.
@@ -77,13 +77,13 @@ export default function PageTile({ page, file, number, pageNumber, letter, layou
           })
         }
       >
-        <span className="block overflow-hidden rounded bg-ground">
+        <span className="block overflow-hidden rounded bg-well">
         <Thumbnail item={file} pageNumber={page.index + 1} rotation={page.rotation} layout={layout} like={like} place={place} stamps={page.stamps} />
         </span>
       </button>
       {/* Selection is shown by the outline, the fill and this check mark. */}
       {selected && (
-        <span aria-hidden className="pointer-events-none absolute left-3 top-3 z-10 flex size-6 items-center justify-center rounded-full bg-accent text-surface">
+        <span aria-hidden className="pointer-events-none absolute left-3 top-3 z-10 flex size-6 items-center justify-center rounded-full bg-accent text-on-accent">
           <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m3.5 8.5 3 3 6-7" /></svg>
         </span>
       )}

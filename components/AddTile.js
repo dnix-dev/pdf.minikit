@@ -73,7 +73,7 @@ export default function AddTile({ total, types, disabled, onClick, onDropFiles }
           </svg>
           <span
             className={`absolute left-1/2 top-1/2 flex size-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border transition-colors duration-150 ${
-              over ? "border-ink bg-ink text-surface" : `border-line bg-surface text-ink group-hover/add:border-ink group-hover/add:bg-ink group-hover/add:text-surface group-focus-visible/add:border-ink group-focus-visible/add:bg-ink group-focus-visible/add:text-surface`
+              over ? "border-accent-fg bg-accent text-on-accent" : `border-control bg-surface text-ink group-hover/add:border-accent-fg group-hover/add:bg-accent group-hover/add:text-on-accent group-focus-visible/add:border-accent-fg group-focus-visible/add:bg-accent group-focus-visible/add:text-on-accent`
             }`}
           >
             <svg viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">

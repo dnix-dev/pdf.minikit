@@ -1,6 +1,7 @@
 import localFont from "next/font/local";
 import { CSP } from "@/lib/csp";
 import { THEME_SCRIPT } from "@/lib/theme";
+import { SCHEME_SCRIPT } from "@/lib/scheme";
 import "./globals.css";
 
 // Bundled with the app, so nothing is requested from another site.
@@ -62,7 +63,7 @@ export default function RootLayout({ children }) {
         {process.env.NODE_ENV === "production" && (
           <meta httpEquiv="Content-Security-Policy" content={CSP} />
         )}
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT + ";" + SCHEME_SCRIPT }} />
       </head>
       <body className="min-h-dvh bg-page font-sans text-ink antialiased">
         {children}

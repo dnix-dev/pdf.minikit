@@ -42,6 +42,7 @@ import PageTile, { FILE_DRAG } from "./PageTile";
 import { CloseIcon, ImageMoveIcon, ImagePlusIcon, RedoIcon, RotateLeftIcon, RotateRightIcon, TrashIcon, UndoIcon } from "./PreviewIcons";
 import ShapeSelect from "./ShapeSelect";
 import ThemeSelect from "./ThemeSelect";
+import SchemeSelect from "./SchemeSelect";
 import useCatMode from "./useCatMode";
 import useMarquee from "./useMarquee";
 
@@ -590,7 +591,7 @@ export default function Workspace() {
     if (hasWork) return;
     const fit = () => {
       const sheet = landing.current;
-      const switcher = document.querySelector('[role="radiogroup"][aria-label="Theme"]');
+      const switcher = document.querySelector('[data-appearance]');
       if (!sheet || !switcher) return;
       // the cat stands on the sheet's top edge and is about 100 units tall with its ears (its canvas is 128, with room above it that is empty; a little less on small screens); it has to stay below the theme switch
       const room = sheet.getBoundingClientRect().top - switcher.getBoundingClientRect().bottom - 6;
@@ -606,7 +607,7 @@ export default function Workspace() {
     if (!hasWork) return;
     const fit = () => {
       const ledge = ledgeB.current;
-      const switcher = document.querySelector('[role="radiogroup"][aria-label="Theme"]');
+      const switcher = document.querySelector('[data-appearance]');
       if (!ledge || !switcher) return;
       // the cat stands on the panel's top edge and is 128 units tall; it fits between that edge and the theme switch, with its head a little behind the switch
       const room = ledge.getBoundingClientRect().bottom - switcher.getBoundingClientRect().bottom + 16;   // a little of the cat goes behind the switch
@@ -639,7 +640,7 @@ export default function Workspace() {
   const group =
     "flex h-10 shrink-0 items-stretch divide-x divide-line overflow-hidden rounded border border-control bg-surface pointer-coarse:h-11";
   const link =
-    "rounded px-1 text-sm font-semibold text-accent underline underline-offset-2 disabled:opacity-40 pointer-coarse:min-h-11 pointer-coarse:px-2";
+    "rounded px-1 text-sm font-semibold text-accent-fg underline underline-offset-2 disabled:opacity-40 pointer-coarse:min-h-11 pointer-coarse:px-2";
   const none = busy || selected.size === 0;
 
   function tile(page) {
@@ -697,7 +698,7 @@ export default function Workspace() {
       }}
     >
       {marquee && (
-        <div aria-hidden className="pointer-events-none absolute z-40 border border-accent bg-accent/15" style={marquee} />
+        <div aria-hidden className="pointer-events-none absolute z-40 border border-accent-fg bg-accent/15" style={marquee} />
       )}
       {/* Always present, so that screen readers hear each file. */}
       <div role="status" className="pointer-events-none fixed inset-x-0 top-3 z-40 flex justify-center px-4">
@@ -715,7 +716,12 @@ export default function Workspace() {
         </div>
         <div className="flex shrink-0 items-center gap-4">
           {hasWork && <p className="text-xs text-muted lg:text-sm max-sm:hidden">Files never leave your device</p>}
-          <ThemeSelect />
+          {/* One pill: the accent button, a divider, and the theme buttons. The accent panel opens from it. */}
+          <div data-appearance className="relative z-30 flex h-10 shrink-0 items-center rounded-full bg-surface p-1 shadow-sheet pointer-coarse:h-[52px]">
+            <SchemeSelect />
+            <span aria-hidden className="mx-1 h-[18px] w-px bg-line" />
+            <ThemeSelect />
+          </div>
         </div>
       </header>
 
@@ -727,13 +733,13 @@ export default function Workspace() {
           {wheel && <CatWheel anchor={wheel} pinned={wheel.pinned} hop={!!catControl.current?.canHop?.()} onPick={pickCatAction} onClose={closeWheel} />}
           <div
             className={`@container relative flex flex-1 flex-col justify-center gap-5 bg-surface px-7 shadow-sheet lg:gap-7 lg:px-28 [@media(max-height:640px)]:gap-3 [@media(max-height:640px)]:lg:gap-3 ${
-              dropping ? "outline-2 -outline-offset-8 outline-dashed outline-accent" : ""
+              dropping ? "outline-2 -outline-offset-8 outline-dashed outline-accent-fg" : ""
             }`}
           >
-            <span aria-hidden className="absolute left-2.5 top-2.5 size-6 border-b border-r border-control lg:left-6 lg:top-6 lg:size-7 [@media(max-height:640px)]:size-4" />
-            <span aria-hidden className="absolute right-2.5 top-2.5 size-6 border-b border-l border-control lg:right-6 lg:top-6 lg:size-7 [@media(max-height:640px)]:size-4" />
-            <span aria-hidden className="absolute bottom-2.5 left-2.5 size-6 border-r border-t border-control lg:bottom-6 lg:left-6 lg:size-7 [@media(max-height:640px)]:size-4" />
-            <span aria-hidden className="absolute bottom-2.5 right-2.5 size-6 border-l border-t border-control lg:bottom-6 lg:right-6 lg:size-7 [@media(max-height:640px)]:size-4" />
+            <span aria-hidden className="absolute left-2.5 top-2.5 size-6 border-b border-r border-line lg:left-6 lg:top-6 lg:size-7 [@media(max-height:640px)]:size-4" />
+            <span aria-hidden className="absolute right-2.5 top-2.5 size-6 border-b border-l border-line lg:right-6 lg:top-6 lg:size-7 [@media(max-height:640px)]:size-4" />
+            <span aria-hidden className="absolute bottom-2.5 left-2.5 size-6 border-r border-t border-line lg:bottom-6 lg:left-6 lg:size-7 [@media(max-height:640px)]:size-4" />
+            <span aria-hidden className="absolute bottom-2.5 right-2.5 size-6 border-l border-t border-line lg:bottom-6 lg:right-6 lg:size-7 [@media(max-height:640px)]:size-4" />
             <h2 className="whitespace-nowrap font-display font-bold leading-[1.05] tracking-[-0.02em]" style={{ fontSize: "min(7.5rem, calc(100cqw / 10.6), 11vh)" }}>
               Drop your pages here.
             </h2>
@@ -751,7 +757,7 @@ export default function Workspace() {
                     event.target.value = "";
                   }}
                 />
-                <span className="flex h-[52px] items-center justify-center rounded-lg bg-ink px-8 text-[15px] font-semibold text-surface peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent lg:h-14 lg:text-base">
+                <span className="flex h-[52px] items-center justify-center rounded-lg bg-accent px-8 text-[15px] font-semibold text-on-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-fg lg:h-14 lg:text-base">
                   Choose files
                 </span>
               </label>
@@ -899,7 +905,7 @@ export default function Workspace() {
                     </span>
                     <button
                       type="button"
-                      className="inline-flex h-7 w-7 items-center justify-center rounded text-accent hover:bg-tint disabled:opacity-40 pointer-coarse:h-11 pointer-coarse:w-11"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded text-accent-fg hover:bg-tint disabled:opacity-40 pointer-coarse:h-11 pointer-coarse:w-11"
                       disabled={none}
                       data-cat-run
                       title="Clear the selection"
@@ -931,7 +937,7 @@ export default function Workspace() {
               {/* The cat's ledge: always the same width (wider on big screens, so it has room to walk), at the right end of the row, so that selecting pages does not change it. The actions wrap in the room beside it. */}
               <div ref={catZone} aria-hidden className="relative ml-auto h-0 w-72 min-w-0 shrink max-[899px]:hidden">
                 {wide && zoneWidth >= 180 && catShown && (
-                  <Cat mode="roam" intro={false} routine="work" size={workSize} hibernating={cats.mode === "hibernating"} onWake={cats.woken} ceiling={() => document.querySelector('[role="radiogroup"][aria-label="Theme"]')} paused={catPaused} onTap={() => openWheel(true)} onHover={() => openWheel(false)} controlRef={catControl} ledges={() => [ledgeB.current, ...syncLedges()]} className="absolute inset-x-0 bottom-full z-10" />
+                  <Cat mode="roam" intro={false} routine="work" size={workSize} hibernating={cats.mode === "hibernating"} onWake={cats.woken} ceiling={() => document.querySelector('[data-appearance]')} paused={catPaused} onTap={() => openWheel(true)} onHover={() => openWheel(false)} controlRef={catControl} ledges={() => [ledgeB.current, ...syncLedges()]} className="absolute inset-x-0 bottom-full z-10" />
                 )}
                 {wheel && <CatWheel anchor={wheel} pinned={wheel.pinned} hop={!!catControl.current?.canHop?.()} onPick={pickCatAction} onClose={closeWheel} />}
               </div>

@@ -158,7 +158,7 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
     const natural = meta.page.getViewport({ scale: 1, rotation });
     viewport = meta.page.getViewport({ scale: width / natural.width, rotation });
   }
-  const outline = chosen ? "outline-2 outline-dashed outline-[#201e2b]" : "outline-1 outline-dashed outline-[#8d879d]";
+  const outline = chosen ? "outline-2 outline-dashed outline-[color:var(--on-page)]" : "outline-1 outline-dashed outline-[#8d879d]";
   const pdfStamp = (stamp) => (
     <Stamp
       key={stamp.id}
@@ -255,7 +255,7 @@ export default function PreviewSheet({ id, label, frame, items, fileOf, chosen, 
     <div ref={element} data-page={id} role="group" aria-label={label} className="relative shrink-0 rounded-sm bg-white shadow-sheet" style={frame}>
       {/* Crop marks round the corners, as on the home page's drop sheet. */}
       {cropMarks && CORNERS.map((corner) => (
-        <span key={corner} aria-hidden="true" className={`pointer-events-none absolute size-5 border-control ${corner}`} />
+        <span key={corner} aria-hidden="true" className={`pointer-events-none absolute size-5 border-line ${corner}`} />
       ))}
       {pictureStamps(true)}
       {items.map((item) => (

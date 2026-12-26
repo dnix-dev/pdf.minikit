@@ -1,0 +1,73 @@
+# PDF minikit
+
+Combine, split, reorder and lay out PDFs, images and documents in your browser, then download the result as one PDF or as several files in a ZIP.
+
+**Files never leave your device.** There is no upload endpoint and no server-side processing. The built app's content security policy blocks outside connections, and the browser's Network tab shows no file requests. After the first visit it also works offline.
+
+![The workspace, with two pages selected](docs/screenshots/workspace.png)
+
+## What it does
+
+- **Add anything.** PDF, JPG, PNG, WebP, HEIC, DNG (its embedded preview), GIF, BMP and AVIF. Documents (DOCX, ODT, ODS, ODP, RTF, HTML, Markdown, TXT, CSV, XLSX and PPTX) are turned into a PDF in the browser when you add them, and from then on they are pages like any other.
+- **Work on pages.** Select with a click, Select all or a dragged box. Reorder by dragging, move to a page number, rotate, delete, set the orientation, and undo and redo.
+- **Lay out images.** Choose the page size and margins, place an image, drag and resize it with guide lines, and add images on top of any page, each with its own layer order. An added image can be moved to another page by dragging it onto that page.
+- **Preview before you export.** Zoom, thumbnails, text search, a full screen view, and a clear display that hides every control. What the preview shows is what gets exported.
+- **Export.** One PDF, the selected pages, or several files in a ZIP. File names can be built from snippets.
+- **Make it yours.** A light, dark or system theme, and eight accent colours (ink, blue, purple, orange, pink, maroon, teal and graphite). The whole colour scheme follows the accent you pick.
+- **Search scanned images.** Text in added images is made selectable by OCR in the browser (English only).
+
+| Preview | Full screen |
+| --- | --- |
+| ![The preview with the page tools](docs/screenshots/preview.png) | ![Full screen, with one toolbar](docs/screenshots/fullscreen.png) |
+
+The app has a dark theme as well:
+
+![The preview in the dark theme](docs/screenshots/preview-dark.png)
+
+## Limits
+
+- Page-level editing only. Existing text is not rewritten, and forms are not filled or signed.
+- Password-protected and unreadable files are refused with a message, and the other files stay loaded.
+- Converted documents are the app's own approximation of the original layout. Only Latin-script text is drawn, so other scripts appear as `?`, and you are told. Headers, footers, footnotes, charts and pictures linked from the web are left out. The old binary formats (`.doc`, `.xls`, `.ppt`) and Pages, Numbers and Keynote files are refused.
+- Nothing is stored. Closing or refreshing the tab loses the loaded files, and the app warns before that happens. Only settings are kept in the browser.
+- English only.
+
+## Run it
+
+You need Node.js 20 or newer.
+
+```sh
+npm install
+npm run dev      # http://localhost:3000
+npm test         # the unit tests
+npm run build    # a static site in out/, with the offline worker
+```
+
+The build is a static export (Next.js), so `out/` can be served from any static host. There is no server and there are no accounts.
+
+### Settings
+
+| Variable | Use |
+| --- | --- |
+| `NEXT_PUBLIC_SITE_URL` | The address the site is served from, for the canonical link and the share previews. Defaults to `https://pdf.ndcls.dev`. |
+| `NEXT_PUBLIC_BASE_PATH` | Set it, for example to `/pdf-minikit`, when the app is hosted under a subfolder. Leave it unset at the root of a domain. |
+
+### Deploying to Vercel
+
+Import the repository, and Vercel builds it with `npm run build`. [vercel.json](vercel.json) sets the content security policy and redirects the old `/pdf` address to `/`. Add your domain under the project's Domains settings.
+
+## How it is put together
+
+| Folder | Holds |
+| --- | --- |
+| `app/` | The page, the metadata, the manifest, the icons and the share images |
+| `components/` | The workspace, the preview, the page tiles and the controls |
+| `lib/` | Page and layout logic, the PDF building, the OCR, and `convert/` for the document formats |
+| `scripts/` | The asset copy and the offline worker build |
+| `test/` | Unit tests, run with `node --test` |
+
+`PRODUCT.md` describes who the app is for and what it promises.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
