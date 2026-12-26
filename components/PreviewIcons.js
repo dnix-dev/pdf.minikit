@@ -111,3 +111,14 @@ export const ImageMoveIcon = make(
 );
 
 export const CloseIcon = make(<path d="M6 6l12 12M18 6 6 18" />);
+
+// A cat's face, for the cat menu.
+export const CatIcon = make(
+  <>
+    <path d="M5.2 8.4 4.4 3.5l4.3 2.4a8 8 0 0 1 6.6 0l4.3-2.4-.8 4.9a7.4 7.4 0 0 1 .9 3.6c0 4.2-3.5 7-8 7s-8-2.8-8-7a7.4 7.4 0 0 1 .9-3.6Z" />
+    <path d="M9 12.2v.4M15 12.2v.4M10.6 15.2h2.8" />
+  </>,
+);
+
+// A snowflake: the cat hibernating.
+export const SnowflakeIcon = make(<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.6 4.6 12 6.6l2.4-2M9.6 19.4l2.4-2 2.4 2" />);

@@ -117,4 +117,18 @@ for (const [label, GROUPS, FLAT] of [["landing", CAT_ROUTINE_GROUPS, CAT_ROUTINE
     const share = sleeps / washes;
     assert.ok(share > 0.77 && share < 0.83, "slept after " + Math.round(share * 100) + "% of the washes");
   });
+
+  test(label + ": after a wake-up the sleeping scenes come last, and are still there", () => {
+    const random = seeded(10), sleepGroups = GROUPS.filter((g) => g.lines.some((l) => (Array.isArray(l) ? l[0] === "sleep" : l.lines.some((x) => x[0] === "sleep"))));
+    assert.ok(sleepGroups.length > 0);
+    for (let round = 0; round < 200; round++) {
+      const r = shuffleRoutine(GROUPS, null, true, random, true);
+      const order = [];
+      for (let at = 0; at < r.lines.length;) { const g = groupAt(GROUPS, r.lines, at); order.push(g.name); at += g.length; }
+      assert.equal(order.length, GROUPS.length, "no group is left out");
+      const names2 = sleepGroups.map((g) => g.name), tail = order.slice(order.length - names2.length);
+      assert.deepEqual(tail.slice().sort(), names2.slice().sort(), "the sleeping groups are at the end");
+      assert.ok(GROUPS.find((g) => g.name === order[0]).opens, "and it opens calmly");
+    }
+  });
 }

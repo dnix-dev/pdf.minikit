@@ -32,13 +32,15 @@ import Dropdown from "./Dropdown";
 import ExportPanel from "./ExportPanel";
 import FoldSection from "./FoldSection";
 import ImageOptions from "./ImageOptions";
+import CatMenu from "./CatMenu";
 import MoveTo from "./MoveTo";
 import PagePreview from "./PagePreview";
 import { blankPicture, fanOut, pictureViewport, stampForPicture, stampFromFile, transferredStamp, turnedPicture } from "@/lib/stamps";
 import PageTile, { FILE_DRAG } from "./PageTile";
-import { CloseIcon, ImageMoveIcon, ImagePlusIcon, PauseIcon, PlayIcon, RedoIcon, RotateLeftIcon, RotateRightIcon, TrashIcon, UndoIcon } from "./PreviewIcons";
+import { CloseIcon, ImageMoveIcon, ImagePlusIcon, RedoIcon, RotateLeftIcon, RotateRightIcon, TrashIcon, UndoIcon } from "./PreviewIcons";
 import ShapeSelect from "./ShapeSelect";
 import ThemeSelect from "./ThemeSelect";
+import useCatMode from "./useCatMode";
 import useMarquee from "./useMarquee";
 
 // The action wheel round the cat is hidden for now: set this to true to bring it back.
@@ -70,8 +72,11 @@ export default function Workspace() {
   const [dropping, setDropping] = useState(false);
   const dragDepth = useRef(0);
   const catControl = useRef(null);
-  // The pause button on the cat: it freezes where it is, and carries on from there.
+  // The pause in the cat menu: the cat freezes where it is, and carries on from there.
   const [catPaused, setCatPaused] = useState(false);
+  // Whether the cat is about, hibernating or taken away (kept in this browser): see the cat menu in the header.
+  const cats = useCatMode(catControl, catPaused);
+  const catShown = cats.mode !== null && cats.mode !== "removed";
   // The action wheel round the cat (where the cat is, in page pixels).
   const [wheel, setWheel] = useState(null);
   const wheelOn = useRef(false);
@@ -703,15 +708,28 @@ export default function Workspace() {
         </div>
         <div className="flex shrink-0 items-center gap-4">
           {hasWork && <p className="text-xs text-muted lg:text-sm max-sm:hidden">Files never leave your device</p>}
+          {catWorks && cats.mode !== null && (!hasWork || wide) && (
+            <CatMenu
+              mode={cats.mode}
+              paused={catPaused}
+              locked={cats.locked}
+              onPause={() => setCatPaused((p) => !p)}
+              onNap={cats.nap}
+              onHibernate={cats.hibernate}
+              onWake={cats.wake}
+              onRemove={cats.remove}
+              onShow={cats.show}
+            />
+          )}
           <ThemeSelect />
         </div>
       </header>
 
       {!hasWork && (
         // The cat sits on the top edge of the sheet, so the sheet needs room above it.
-        <div ref={landing} className={`relative flex min-h-0 flex-1 ${catWorks ? "mt-[4.5rem] lg:mt-[4.5rem] [@media(max-height:640px)]:mt-[4.5rem] [@media(max-height:640px)]:lg:mt-[4.5rem]" : "mt-4"}`}>
+        <div ref={landing} className={`relative flex min-h-0 flex-1 ${catWorks && cats.mode !== "removed" ? "mt-[4.5rem] lg:mt-[4.5rem] [@media(max-height:640px)]:mt-[4.5rem] [@media(max-height:640px)]:lg:mt-[4.5rem]" : "mt-4"}`}>
           {/* As wide as the sheet, so the cat can walk along its edge and never past it. */}
-          <Cat mode="roam" size={landingSize} onAvailable={setCatWorks} onTap={() => openWheel(true)} onHover={() => openWheel(false)} controlRef={catControl} className="absolute inset-x-0 bottom-full z-10" />
+          {catShown && <Cat mode="roam" size={landingSize} paused={catPaused} hibernating={cats.mode === "hibernating"} onWake={cats.woken} onAvailable={setCatWorks} onTap={() => openWheel(true)} onHover={() => openWheel(false)} controlRef={catControl} className="absolute inset-x-0 bottom-full z-10" />}
           {wheel && <CatWheel anchor={wheel} pinned={wheel.pinned} hop={!!catControl.current?.canHop?.()} onPick={pickCatAction} onClose={closeWheel} />}
           <div
             className={`@container relative flex flex-1 flex-col justify-center gap-5 bg-surface px-7 shadow-sheet lg:gap-7 lg:px-28 [@media(max-height:640px)]:gap-3 [@media(max-height:640px)]:lg:gap-3 ${
@@ -918,25 +936,10 @@ export default function Workspace() {
               </div>
               {/* The cat's ledge: always the same width (wider on big screens, so it has room to walk), at the right end of the row, so that selecting pages does not change it. The actions wrap in the room beside it. */}
               <div ref={catZone} aria-hidden className="relative ml-auto h-0 w-72 min-w-0 shrink max-[899px]:hidden">
-                {wide && zoneWidth >= 180 && (
-                  <Cat mode="roam" intro={false} routine="work" size={workSize} ceiling={() => document.querySelector('[role="radiogroup"][aria-label="Theme"]')} paused={catPaused} onTap={() => openWheel(true)} onHover={() => openWheel(false)} controlRef={catControl} ledges={() => [ledgeB.current, ...syncLedges()]} className="absolute inset-x-0 bottom-full z-10" />
+                {wide && zoneWidth >= 180 && catShown && (
+                  <Cat mode="roam" intro={false} routine="work" size={workSize} hibernating={cats.mode === "hibernating"} onWake={cats.woken} ceiling={() => document.querySelector('[role="radiogroup"][aria-label="Theme"]')} paused={catPaused} onTap={() => openWheel(true)} onHover={() => openWheel(false)} controlRef={catControl} ledges={() => [ledgeB.current, ...syncLedges()]} className="absolute inset-x-0 bottom-full z-10" />
                 )}
                 {wheel && <CatWheel anchor={wheel} pinned={wheel.pinned} hop={!!catControl.current?.canHop?.()} onPick={pickCatAction} onClose={closeWheel} />}
-                {wide && zoneWidth >= 180 && catWorks && (
-                  <button
-                    type="button"
-                    aria-pressed={catPaused}
-                    aria-label={catPaused ? "Let the cat move again" : "Pause the cat"}
-                    title={catPaused ? "Let the cat move again" : "Pause the cat"}
-                    onClick={() => {
-                      closeWheel();
-                      setCatPaused((p) => !p);
-                    }}
-                    className="pointer-events-auto absolute bottom-full right-1 z-20 mb-[72px] inline-flex size-7 items-center justify-center rounded-full border border-control bg-surface text-ink opacity-70 hover:bg-tint hover:opacity-100 focus-visible:opacity-100"
-                  >
-                    {catPaused ? <PlayIcon size={14} /> : <PauseIcon size={14} />}
-                  </button>
-                )}
               </div>
             </div>
 

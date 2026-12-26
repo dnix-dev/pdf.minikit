@@ -28,13 +28,14 @@ export function useReducedMotion() {
  * `routine` is "landing" (the calm one, in lib/cat-routine.js) or "work" (the livelier one for the workspace).
  * `ceiling` returns a box (the theme switch) with little room under it: the cat walking under it goes into a crouch.
  * `ledges` returns the other boxes (like this one, their bottom edge being a ledge) the roaming cat may hop to.
- * `controlRef` is filled with the cat's controls: `run()` (the run button) and, for testing, `play(name)`.
+ * `controlRef` is filled with the cat's controls: `run()` (the run button), `hibernate()`, `wake()` and, for testing, `play(name)`.
+ * `hibernating`: the cat is to go to sleep as soon as it has landed, and stay asleep (read when the cat is made). `onWake` is called when a tap on the sleeping cat wakes it.
  * `onTap` is called when the roaming cat is tapped or clicked (the page opens its action wheel round it; ask `controlRef.current.menu(true)` for where the cat is).
  * `onHover` is called when a mouse rests on the roaming cat for a moment: the page opens its action wheel then too.
  * `onAvailable(false)` is called when WebGL is missing. Nothing is drawn then, and the
  * page works without the cat. The cat stops when this is removed.
  */
-export default function Cat({ mode = "wait", paused = false, intro = true, size = 1, routine = "landing", className = "", onAvailable, onTap, onHover, ledges, ceiling, controlRef }) {
+export default function Cat({ mode = "wait", paused = false, intro = true, size = 1, routine = "landing", className = "", onAvailable, onTap, onHover, onWake, hibernating = false, ledges, ceiling, controlRef }) {
   const box = useRef(null);
   const cat = useRef(null);
   const report = useRef(onAvailable);
@@ -43,6 +44,10 @@ export default function Cat({ mode = "wait", paused = false, intro = true, size 
   tap.current = onTap;
   const hover = useRef(onHover);
   hover.current = onHover;
+  const woken = useRef(onWake);
+  woken.current = onWake;
+  const asleep = useRef(hibernating);
+  asleep.current = hibernating;
   const others = useRef(ledges);
   others.current = ledges;
   const low = useRef(ceiling);
@@ -61,7 +66,7 @@ export default function Cat({ mode = "wait", paused = false, intro = true, size 
   const scale = roam ? (small ? 0.9 : 1) * size : 0.46;
 
   useEffect(() => {
-    const made = createCat3D(box.current, { mode, scale, intro, routine, onTap: () => tap.current?.(), onHover: () => hover.current?.(), ledges: () => others.current?.(), ceiling: () => low.current?.() });
+    const made = createCat3D(box.current, { mode, scale, intro, routine, onTap: () => tap.current?.(), onHover: () => hover.current?.(), onWake: () => woken.current?.(), hibernate: asleep.current, ledges: () => others.current?.(), ceiling: () => low.current?.() });
     cat.current = made;
     if (controlRef) controlRef.current = made;
     report.current?.(!made.failed);
