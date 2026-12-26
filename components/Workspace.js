@@ -591,7 +591,7 @@ export default function Workspace() {
     if (hasWork) return;
     const fit = () => {
       const sheet = landing.current;
-      const switcher = document.querySelector('[role="radiogroup"][aria-label="Theme"]');
+      const switcher = document.querySelector('[data-appearance]');
       if (!sheet || !switcher) return;
       // the cat stands on the sheet's top edge and is about 100 units tall with its ears (its canvas is 128, with room above it that is empty; a little less on small screens); it has to stay below the theme switch
       const room = sheet.getBoundingClientRect().top - switcher.getBoundingClientRect().bottom - 6;
@@ -607,7 +607,7 @@ export default function Workspace() {
     if (!hasWork) return;
     const fit = () => {
       const ledge = ledgeB.current;
-      const switcher = document.querySelector('[role="radiogroup"][aria-label="Theme"]');
+      const switcher = document.querySelector('[data-appearance]');
       if (!ledge || !switcher) return;
       // the cat stands on the panel's top edge and is 128 units tall; it fits between that edge and the theme switch, with its head a little behind the switch
       const room = ledge.getBoundingClientRect().bottom - switcher.getBoundingClientRect().bottom + 16;   // a little of the cat goes behind the switch
@@ -716,8 +716,12 @@ export default function Workspace() {
         </div>
         <div className="flex shrink-0 items-center gap-4">
           {hasWork && <p className="text-xs text-muted lg:text-sm max-sm:hidden">Files never leave your device</p>}
-          <SchemeSelect />
-          <ThemeSelect />
+          {/* One pill: the accent button, a divider, and the theme buttons. The accent panel opens from it. */}
+          <div data-appearance className="relative z-30 flex h-10 shrink-0 items-center rounded-full bg-surface p-1 shadow-sheet pointer-coarse:h-[52px]">
+            <SchemeSelect />
+            <span aria-hidden className="mx-1 h-[18px] w-px bg-line" />
+            <ThemeSelect />
+          </div>
         </div>
       </header>
 
@@ -933,7 +937,7 @@ export default function Workspace() {
               {/* The cat's ledge: always the same width (wider on big screens, so it has room to walk), at the right end of the row, so that selecting pages does not change it. The actions wrap in the room beside it. */}
               <div ref={catZone} aria-hidden className="relative ml-auto h-0 w-72 min-w-0 shrink max-[899px]:hidden">
                 {wide && zoneWidth >= 180 && catShown && (
-                  <Cat mode="roam" intro={false} routine="work" size={workSize} hibernating={cats.mode === "hibernating"} onWake={cats.woken} ceiling={() => document.querySelector('[role="radiogroup"][aria-label="Theme"]')} paused={catPaused} onTap={() => openWheel(true)} onHover={() => openWheel(false)} controlRef={catControl} ledges={() => [ledgeB.current, ...syncLedges()]} className="absolute inset-x-0 bottom-full z-10" />
+                  <Cat mode="roam" intro={false} routine="work" size={workSize} hibernating={cats.mode === "hibernating"} onWake={cats.woken} ceiling={() => document.querySelector('[data-appearance]')} paused={catPaused} onTap={() => openWheel(true)} onHover={() => openWheel(false)} controlRef={catControl} ledges={() => [ledgeB.current, ...syncLedges()]} className="absolute inset-x-0 bottom-full z-10" />
                 )}
                 {wheel && <CatWheel anchor={wheel} pinned={wheel.pinned} hop={!!catControl.current?.canHop?.()} onPick={pickCatAction} onClose={closeWheel} />}
               </div>

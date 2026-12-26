@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SCHEMES, applyScheme, saveScheme, storedScheme } from "@/lib/scheme";
 import { CheckIcon } from "./PreviewIcons";
 
-// The accent colour: a round button beside the theme switch that opens a small panel of
+// The accent colour: the round button at the start of the header pill (see Workspace), which opens a small panel of
 // swatches, ink (the default) and seven colours. Each dot shows the accent that choosing it gives.
 export default function SchemeSelect() {
   const [scheme, setScheme] = useState("ink");
@@ -69,18 +69,18 @@ export default function SchemeSelect() {
   const shown = SCHEMES.find((item) => item.value === hint) ?? current;
 
   return (
-    <div ref={wrap} className="relative z-30 shrink-0">
+    <div ref={wrap} className="shrink-0">
       <button
         ref={opener}
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`Accent colour: ${current.label}`}
+        aria-label="Accent colour"
         title="Accent colour"
-        className="flex size-8 items-center justify-center rounded-full bg-surface shadow-sheet hover:bg-tint pointer-coarse:size-11"
+        className="flex size-8 items-center justify-center rounded-full hover:bg-[color-mix(in_oklab,var(--line)_40%,transparent)] pointer-coarse:size-11"
         onClick={() => setOpen((on) => !on)}
       >
-        <span aria-hidden style={{ background: `var(--dot-${current.value})` }} className="size-4 rounded-full" />
+        <span aria-hidden style={{ background: `var(--dot-${current.value})` }} className="size-[18px] rounded-full" />
       </button>
       {open && (
         <div role="dialog" aria-label="Accent colour" className="absolute right-0 top-[calc(100%+8px)] w-[216px] rounded-[12px] bg-surface p-[14px] shadow-sheet">
