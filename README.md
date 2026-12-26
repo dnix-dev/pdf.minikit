@@ -13,6 +13,7 @@ Combine, split, reorder and lay out PDFs, images and documents in your browser, 
 - **Lay out images.** Choose the page size and margins, place an image, drag and resize it with guide lines, and add images on top of any page, each with its own layer order. An added image can be moved to another page by dragging it onto that page.
 - **Preview before you export.** Zoom, thumbnails, text search, a full screen view, and a clear display that hides every control. What the preview shows is what gets exported.
 - **Export.** One PDF, the selected pages, or several files in a ZIP. File names can be built from snippets.
+- **Make it yours.** A light, dark or system theme, and eight accent colours (ink, blue, purple, orange, pink, maroon, teal and graphite). The whole colour scheme follows the accent you pick.
 - **Search scanned images.** Text in added images is made selectable by OCR in the browser (English only).
 
 | Preview | Full screen |
