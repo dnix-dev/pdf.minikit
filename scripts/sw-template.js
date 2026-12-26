@@ -34,8 +34,7 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   const { origin, pathname } = new URL(request.url);
   if (request.method !== "GET" || origin !== self.location.origin) return;
-  // The worker covers the whole site, because its web workers are loaded from outside
-  // /pdf, but only /pdf is this app's page. Other pages on the site are left alone.
-  if (request.mode === "navigate" && pathname !== HOME && !pathname.startsWith(`${HOME}/`)) return;
+  // Only the home page is this app's page; any other page on the site is left alone.
+  if (request.mode === "navigate" && pathname !== HOME && `${pathname}/` !== HOME) return;
   event.respondWith(respond(request));
 });

@@ -7,8 +7,7 @@ const base = process.env.NEXT_PUBLIC_BASE_PATH || "";
 const files = (await readdir("out", { recursive: true, withFileTypes: true }))
   .filter((entry) => entry.isFile())
   .map((entry) => path.relative("out", path.join(entry.parentPath, entry.name)).replaceAll("\\", "/"))
-  // index.html is only the redirect from / to /pdf, which is outside the worker's scope.
-  .filter((file) => file !== "sw.js" && file !== "index.html")
+  .filter((file) => file !== "sw.js")
   .sort();
 
 async function version(list) {
@@ -20,8 +19,8 @@ async function version(list) {
 // OCR files are large and each device needs only one engine, so they are cached on use.
 const ocr = files.filter((file) => file.startsWith("vendor/tesseract/"));
 const shell = files.filter((file) => !ocr.includes(file));
-// The app is the page at /pdf, which is exported as pdf.html.
-const url = (file) => `${base}/${file === "pdf.html" ? "pdf" : encodeURI(file)}`;
+// The app is the home page, which is exported as index.html.
+const url = (file) => `${base}/${file === "index.html" ? "" : encodeURI(file)}`;
 
 const template = await readFile("scripts/sw-template.js", "utf8");
 await writeFile(
@@ -29,7 +28,7 @@ await writeFile(
   [
     `const SHELL_CACHE = "shell-${await version(shell)}";`,
     `const OCR_CACHE = "ocr-${await version(ocr)}";`,
-    `const HOME = "${base}/pdf";`,
+    `const HOME = "${base}/";`,
     `const SHELL = ${JSON.stringify(shell.map(url))};`,
     `const OCR_PREFIX = "${base}/vendor/tesseract/";`,
     template,
