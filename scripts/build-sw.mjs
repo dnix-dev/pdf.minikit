@@ -7,7 +7,8 @@ const base = process.env.NEXT_PUBLIC_BASE_PATH || "";
 const files = (await readdir("out", { recursive: true, withFileTypes: true }))
   .filter((entry) => entry.isFile())
   .map((entry) => path.relative("out", path.join(entry.parentPath, entry.name)).replaceAll("\\", "/"))
-  .filter((file) => file !== "sw.js")
+  // The share-preview images are only fetched by other sites, never by the app itself.
+  .filter((file) => file !== "sw.js" && !/(^|\/)(opengraph|twitter)-image\./.test(file))
   .sort();
 
 async function version(list) {
