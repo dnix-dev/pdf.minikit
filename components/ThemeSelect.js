@@ -62,7 +62,7 @@ export default function ThemeSelect() {
           title={label}
           tabIndex={theme === value ? 0 : -1}
           data-theme-choice={value}
-          className={`flex size-8 items-center justify-center rounded-full pointer-coarse:size-11 ${theme === value ? "bg-accent text-on-accent" : "text-muted hover:bg-[color-mix(in_oklab,var(--line)_40%,transparent)]"}`}
+          className={`flex size-8 items-center justify-center rounded-full pointer-coarse:size-11 ${theme === value ? "" : "text-muted hover:bg-[color-mix(in_oklab,var(--accent)_6%,transparent)]"}`}
           onClick={() => choose(value)}
         >
           <Icon size={16} />

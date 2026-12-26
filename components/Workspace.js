@@ -717,7 +717,7 @@ export default function Workspace() {
         <div className="flex shrink-0 items-center gap-4">
           {hasWork && <p className="text-xs text-muted lg:text-sm max-sm:hidden">Files never leave your device</p>}
           {/* One pill: the accent button, a divider, and the theme buttons. The accent panel opens from it. */}
-          <div data-appearance className="relative z-30 flex h-10 shrink-0 items-center rounded-full bg-surface p-1 shadow-sheet pointer-coarse:h-[52px]">
+          <div data-appearance className="relative z-30 flex h-10 shrink-0 items-center rounded-full bg-[color-mix(in_oklab,var(--surface)_55%,transparent)] p-1 pointer-coarse:h-[52px]">
             <SchemeSelect />
             <span aria-hidden className="mx-1 h-[18px] w-px bg-line" />
             <ThemeSelect />

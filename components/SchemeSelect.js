@@ -77,10 +77,10 @@ export default function SchemeSelect() {
         aria-expanded={open}
         aria-label="Accent colour"
         title="Accent colour"
-        className="flex size-8 items-center justify-center rounded-full hover:bg-[color-mix(in_oklab,var(--line)_40%,transparent)] pointer-coarse:size-11"
+        className="flex size-8 items-center justify-center rounded-full hover:bg-[color-mix(in_oklab,var(--accent)_6%,transparent)] pointer-coarse:size-11"
         onClick={() => setOpen((on) => !on)}
       >
-        <span aria-hidden style={{ background: `var(--dot-${current.value})` }} className="size-[18px] rounded-full" />
+        <span aria-hidden style={{ background: `var(--dot-${current.value})`, boxShadow: "0 0 0 3px color-mix(in oklab, var(--accent) 18%, transparent)" }} className="size-[14px] rounded-full" />
       </button>
       {open && (
         <div role="dialog" aria-label="Accent colour" className="absolute right-0 top-[calc(100%+8px)] w-[216px] rounded-[12px] bg-surface p-[14px] shadow-sheet">
