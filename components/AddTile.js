@@ -46,10 +46,11 @@ export default function AddTile({ total, types, disabled, onClick, onDropFiles }
         event.stopPropagation();
         onDropFiles(event.dataTransfer.files);
       }}
-      className={`group/add flex w-full flex-col rounded border p-2 pb-2.5 text-left transition-colors duration-150 disabled:opacity-40 ${
+      data-add-tile
+      className={`group/add flex w-full flex-col rounded border border-transparent p-2 pb-2.5 text-left transition-colors duration-150 disabled:opacity-40 ${
         over
-          ? "border-solid border-ink bg-[color-mix(in_srgb,var(--ink)_7%,var(--surface))] ring-1 ring-inset ring-ink"
-          : `border-dashed border-control bg-transparent hover:border-solid hover:border-ink hover:bg-[color-mix(in_srgb,var(--ink)_4%,var(--surface))] focus-visible:border-solid focus-visible:border-ink focus-visible:bg-[color-mix(in_srgb,var(--ink)_4%,var(--surface))]`
+          ? "bg-[color-mix(in_srgb,var(--ink)_9%,var(--surface))]"
+          : "bg-transparent hover:bg-[color-mix(in_srgb,var(--ink)_4%,var(--surface))]"
       }`}
     >
       <span className="relative flex aspect-square w-full items-center justify-center">

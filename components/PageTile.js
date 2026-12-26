@@ -3,12 +3,13 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useState } from "react";
+import { TrashIcon } from "./PreviewIcons";
 import Thumbnail from "./Thumbnail";
 
 /** What a file dragged from the Files list carries: its id. */
 export const FILE_DRAG = "application/x-minikit-file";
 
-export default function PageTile({ page, file, number, pageNumber, letter, layout, like, place, selected, disabled, onSelect, onInsert, onPreview, onDropFile }) {
+export default function PageTile({ page, file, number, pageNumber, letter, layout, like, place, selected, disabled, onSelect, onInsert, onPreview, onDelete, onDropFile }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging, isOver, active } =
     useSortable({ id: page.id, disabled });
   // A file from the Files list is being dragged over this page.
@@ -43,19 +44,23 @@ export default function PageTile({ page, file, number, pageNumber, letter, layou
         selected ? "border-accent bg-tint ring-1 ring-accent" : "border-line bg-surface"
       } ${isDragging ? "z-10 opacity-70 shadow-sheet" : ""} ${target || fileOver ? "outline-2 outline-offset-2 outline-accent" : ""}`}
     >
-      <button
-        type="button"
-        className="absolute -left-4 top-1/3 z-10 size-6 rounded-full border border-control bg-surface text-sm leading-none opacity-0 hover:border-accent hover:text-accent focus-visible:opacity-100 group-hover:opacity-100 disabled:hidden pointer-coarse:size-8 pointer-coarse:opacity-100"
-        disabled={disabled}
-        aria-label={`Insert page before ${what}`}
-        title="Insert page here"
-        // Keeps a press on this button from starting a drag.
-        onMouseDown={(event) => event.stopPropagation()}
-        onTouchStart={(event) => event.stopPropagation()}
-        onClick={() => onInsert(page.id)}
-      >
-        +
-      </button>
+      {/* The gap before this page: pointing at it (or tabbing to the button) shows a round +, which takes no room in the grid. */}
+      <span className="group/gap absolute -left-[13px] inset-y-0 w-3 min-[900px]:-left-[15px] min-[900px]:w-3.5">
+        <button
+          type="button"
+          className="absolute left-1/2 top-1/3 z-10 flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-ink text-surface opacity-0 ring-[3px] ring-surface group-hover/gap:opacity-100 focus-visible:opacity-100 disabled:hidden pointer-coarse:size-8 [@media(hover:none)]:opacity-100"
+          disabled={disabled}
+          aria-label="Insert page here"
+          // Keeps a press on this button from starting a drag.
+          onMouseDown={(event) => event.stopPropagation()}
+          onTouchStart={(event) => event.stopPropagation()}
+          onClick={() => onInsert(page.id)}
+        >
+          <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+            <path d="M8 3v10M3 8h10" />
+          </svg>
+        </button>
+      </span>
       <button title="Click to select, double-click to preview"
         type="button"
         className="block w-full touch-manipulation"
@@ -82,21 +87,34 @@ export default function PageTile({ page, file, number, pageNumber, letter, layou
           <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m3.5 8.5 3 3 6-7" /></svg>
         </span>
       )}
-      {/* Shown on hover and focus, and always on touch screens. */}
+      {/* Over the top right of the thumbnail: shown when the card is pointed at or has keyboard focus, and always on touch screens. */}
       <button
         type="button"
-        className="absolute right-2 top-2 z-10 flex size-7 items-center justify-center rounded-lg border border-control bg-surface text-ink opacity-0 focus-visible:opacity-100 group-hover:opacity-100 disabled:hidden pointer-coarse:size-11 pointer-coarse:opacity-100"
+        className="absolute right-[14px] top-[14px] z-10 flex size-7 items-center justify-center rounded-full bg-surface text-ink opacity-0 shadow-[0_1px_4px_rgba(0,0,0,0.18)] group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 hover:bg-ink hover:text-surface focus-visible:bg-ink focus-visible:text-surface disabled:hidden pointer-coarse:size-11 [@media(hover:none)]:opacity-100"
         disabled={disabled}
-        aria-label={`Preview ${what}`}
+        aria-label={`Preview page ${pageNumber ?? number}`}
         title="Preview"
         onMouseDown={(event) => event.stopPropagation()}
         onTouchStart={(event) => event.stopPropagation()}
         onClick={() => onPreview(page.id)}
       >
-          <svg viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
-            <circle cx="7" cy="7" r="4.5" />
-            <path d="m10.5 10.5 3 3" />
-          </svg>
+        <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+          <circle cx="7" cy="7" r="4.5" />
+          <path d="m10.5 10.5 3 3" />
+        </svg>
+      </button>
+      {/* Beside the magnifying glass; deleting can be undone with Undo. */}
+      <button
+        type="button"
+        className="absolute right-[48px] top-[14px] z-10 flex size-7 items-center justify-center rounded-full bg-surface text-ink opacity-0 shadow-[0_1px_4px_rgba(0,0,0,0.18)] group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 hover:bg-[#d93025] hover:text-white focus-visible:bg-[#d93025] focus-visible:text-white disabled:hidden pointer-coarse:right-[64px] pointer-coarse:size-11 [@media(hover:none)]:opacity-100"
+        disabled={disabled}
+        aria-label={`Delete page ${pageNumber ?? number}`}
+        title="Delete page"
+        onMouseDown={(event) => event.stopPropagation()}
+        onTouchStart={(event) => event.stopPropagation()}
+        onClick={() => onDelete(page.id)}
+      >
+        <TrashIcon size={14} />
       </button>
       <div className="mt-2 flex items-center justify-between gap-1.5 px-0.5 text-sm font-medium">
         <span className="flex min-w-0 items-center gap-1.5">

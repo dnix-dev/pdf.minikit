@@ -70,6 +70,12 @@ body {
   outline-offset: 2px;
 }
 
+/* The Add at end card has no border, so keyboard focus is a 2px ink outline against its edge. */
+[data-add-tile]:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 0;
+}
+
 /* Text and number fields, and views marked data-no-outline, draw no outline when focused. */
 input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus-visible,
 textarea:focus-visible,

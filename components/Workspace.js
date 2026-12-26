@@ -658,6 +658,7 @@ export default function Workspace() {
         onSelect={selectPage}
         onInsert={chooseInsert}
         onPreview={openPreview}
+        onDelete={(id) => changePages((current) => deletePages(current, new Set([id])))}
         onDropFile={dropFileOn}
       />
     );
