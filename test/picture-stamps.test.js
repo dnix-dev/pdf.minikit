@@ -1,0 +1,93 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { picturePlacement } from "../lib/stamp-pdf.js";
+import { pictureViewport, stampBox } from "../lib/stamps.js";
+
+const near = (actual, wanted) => assert.ok(Math.abs(actual - wanted) < 1e-6, `${actual} is not ${wanted}`);
+
+test("an image added on a picture is placed inside the box the picture fills", () => {
+  // Centred, a quarter of the picture's width on each side. PDF y runs up from the box's bottom.
+  const placed = picturePlacement({ cx: 500, cy: 500, width: 250, height: 125 }, { x: 40, y: 100, width: 400, height: 200 });
+  assert.deepEqual(placed, { x: 40 + 200 - 50, y: 100 + 100 - 25, width: 100, height: 50 });
+});
+
+test("a stamp near the top left of a picture lands near the top left of its box", () => {
+  const placed = picturePlacement({ cx: 100, cy: 100, width: 100, height: 100 }, { x: 0, y: 0, width: 1000, height: 500 });
+  assert.deepEqual(placed, { x: 50, y: 500 - 100 * 0.5 - 50, width: 100, height: 100 });
+});
+
+test("a picture's viewport turns thousandths into pixels and back", () => {
+  const view = pictureViewport(400, 200);
+  assert.deepEqual(view.convertToViewportPoint(500, 500), [200, 100]);
+  assert.deepEqual(view.convertToPdfPoint(200, 100), [500, 500]);
+  const box = stampBox({ cx: 500, cy: 500, width: 250, height: 125, turn: 0 }, view);
+  near(box.left, 150);
+  near(box.top, 75);
+  near(box.width, 100);
+  near(box.height, 50);
+  assert.equal(box.angle, 0);
+});
+
+test("a stamp keeps its shape when the picture is turned", () => {
+  const stamp = { cx: 500, cy: 500, width: 200, height: 100, turn: 0 };
+  const across = stampBox(stamp, pictureViewport(400, 200));
+  const upright = stampBox(stamp, pictureViewport(200, 400));
+  near(across.width / across.height, upright.width / upright.height);
+});
+
+test("several added images are fanned out so none hides another", async () => {
+  const { fanOut } = await import("../lib/stamps.js");
+  const one = { cx: 500, cy: 500, width: 200, height: 100, turn: 0 };
+  const [first, second, third] = fanOut([one, one, one], true);
+  assert.deepEqual(first, one);
+  assert.deepEqual([second.cx, second.cy], [560, 560]);
+  assert.deepEqual([third.cx, third.cy], [620, 620]);
+  // On a PDF page y runs up, so stepping down is subtracting.
+  const [, onPage] = fanOut([one, one], false);
+  assert.deepEqual([onPage.cx, onPage.cy], [560, 440]);
+});
+
+test("an added image aligns to its page, a page margin from the edge", async () => {
+  const { alignedStamp, stampSpare } = await import("../lib/stamps.js");
+  const page = pictureViewport(1000, 500);
+  const stamp = { cx: 500, cy: 500, width: 200, height: 100, turn: 0 };
+  // The page margin, as a picture keeps it: none puts it against the edge.
+  const gap = 20;
+  const topLeft = alignedStamp(stamp, page, "top", "left", gap);
+  near(alignedStamp(stamp, page, "top", "left").cx, 100);
+  near(topLeft.cx, ((gap + 100) / 1000) * 1000);
+  near(topLeft.cy, ((gap + 50) / 500) * 1000);
+  assert.equal(topLeft.moves, true);
+  // Centre of a centred image changes nothing, and a left-out axis is kept.
+  assert.equal(alignedStamp(stamp, page, "center", "center").moves, false);
+  const keptAcross = alignedStamp(stamp, page, "top", undefined, gap);
+  near(keptAcross.cx, 500);
+  assert.equal(stampSpare(stamp, page).x, true);
+  // One as wide as the page has no room across.
+  assert.equal(stampSpare({ ...stamp, width: 1000 }, page).x, false);
+});
+
+test("an added image can go behind the page and the page can come back over it", async () => {
+  const { canRestack, restack } = await import("../lib/stamps.js");
+  const one = [{ id: "a" }];
+  // Every layer can be asked either way; one already at that end stays put.
+  for (const id of ["a", null]) assert.equal(canRestack(one, id), true);
+  assert.equal(canRestack([], null), false);
+  assert.equal(restack(one, "a", true), one);
+  assert.equal(restack(one, null, false), one);
+
+  const behind = restack(one, "a", false);
+  assert.equal(behind[0].behind, true);
+  assert.equal(restack(behind, null, false)[0].behind, false);
+  assert.equal(restack(behind, "a", true)[0].behind, false);
+  assert.equal(restack(behind, null, true), behind);
+});
+
+test("an image moved to another page keeps its place and share of the page", async () => {
+  const { transferredStamp } = await import("../lib/stamps.js");
+  // A quarter of a landscape picture's width, in the middle, moved to a taller one.
+  const stamp = { id: "a", cx: 500, cy: 500, width: 250, height: 125, turn: 0 };
+  const moved = transferredStamp(stamp, pictureViewport(400, 200), pictureViewport(300, 600));
+  assert.deepEqual([moved.cx, moved.cy, moved.width, moved.height, moved.turn], [500, 500, 250, 125, 0]);
+  assert.equal(moved.id, "a");
+});

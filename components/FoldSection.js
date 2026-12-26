@@ -1,0 +1,62 @@
+"use client";
+
+import { useState } from "react";
+
+/**
+ * A foldable section of the side panel. On a wide screen the sections keep their order, a folded one
+ * is just its heading, and the open ones share the height that is left, each scrolling inside itself.
+ */
+export const SECTION =
+  "border-b border-line min-[900px]:shrink-0 min-[900px]:open:min-h-0 min-[900px]:open:flex-1 min-[900px]:open:overflow-y-auto";
+
+/** A section's heading, with its caret. It stays at the top of the section while the rest of it scrolls. */
+export const SUMMARY =
+  "cursor-pointer font-display text-lg font-bold pointer-coarse:min-h-11 pointer-coarse:leading-[2.75rem] px-4 pb-3 pt-4 min-[900px]:sticky min-[900px]:top-0 min-[900px]:z-10 min-[900px]:bg-surface";
+
+const KEY = "minikit-sections";
+
+function stored() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    return saved && typeof saved === "object" ? saved : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Whether the section called `name` is open, kept in this browser, so that it is the same after a reload.
+ * `fallback` is for a section that was never opened or folded. Storage can be turned off: it is then
+ * only kept until the page is closed.
+ */
+export function useOpen(name, fallback) {
+  const [open, setOpen] = useState(() => stored()[name] ?? fallback);
+  const set = (next) => {
+    setOpen(next);
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ ...stored(), [name]: next }));
+    } catch {
+      // Only until the page is closed.
+    }
+  };
+  return [open, set];
+}
+
+/** A `<details>` that the page holds open or shut, so that its state can be kept. */
+export default function FoldSection({ name, title, defaultOpen = false, children }) {
+  const [open, setOpen] = useOpen(name, defaultOpen);
+  return (
+    <details open={open} className={SECTION}>
+      <summary
+        className={SUMMARY}
+        onClick={(event) => {
+          event.preventDefault();
+          setOpen(!open);
+        }}
+      >
+        {title}
+      </summary>
+      {children}
+    </details>
+  );
+}

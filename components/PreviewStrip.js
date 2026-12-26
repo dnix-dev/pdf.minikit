@@ -5,11 +5,11 @@ import { SortableContext, sortableKeyboardCoordinates, useSortable } from "@dnd-
 import { CSS } from "@dnd-kit/utilities";
 import { useEffect, useRef } from "react";
 import { layoutFor } from "@/lib/layout";
-import { SheetPicture } from "./SheetCard";
+import { TrashIcon } from "./PreviewIcons";
 import Thumbnail from "./Thumbnail";
 
 // The strip is a column from this width up, and a row below it.
-const isColumn = () => window.matchMedia("(min-width: 640px)").matches;
+const isColumn = () => window.matchMedia("(min-width: 900px)").matches;
 const within = (value, low, high) => Math.min(Math.max(value, low), high);
 
 /** A dragged thumbnail only moves along the strip, and not past its ends. */
@@ -22,44 +22,57 @@ function alongStrip({ transform, draggingNodeRect: item, containerNodeRect: stri
     : { ...transform, x: keep(transform.x, "left", "width"), y: 0 };
 }
 
-function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick }) {
+function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick, onDelete }) {
   const id = sheet[0].id;
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: !sortable });
   const first = sheet[0];
   const file = fileOf(first);
-  const shared = file.kind === "image" && (sheet.length > 1 || Number(first.perPage ?? options.perPage) > 1);
 
   return (
     <li
       ref={setNodeRef}
       data-thumb={id}
+      data-number={number}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={`w-20 shrink-0 sm:w-full ${isDragging ? "relative z-10 opacity-70" : ""}`}
+      className={`group relative w-20 shrink-0 transition-transform data-[over]:scale-105 data-[over]:rounded data-[over]:bg-tint data-[over]:outline data-[over]:outline-4 data-[over]:outline-offset-2 data-[over]:outline-accent scroll-my-3 scroll-mx-3 min-[900px]:w-full ${isDragging ? "relative z-10 opacity-70" : ""}`}
     >
-      <button
+      <button title={`Go to page ${number}`}
         type="button"
         {...(sortable ? attributes : {})}
         {...(sortable ? listeners : {})}
         aria-current={current ? "page" : undefined}
         aria-label={`Page ${number}`}
-        className="block w-full select-none overflow-hidden rounded border border-stone-300 bg-white aria-[current]:border-stone-900 aria-[current]:ring-2 aria-[current]:ring-stone-900 dark:border-stone-700 dark:aria-[current]:border-stone-100 dark:aria-[current]:ring-stone-100"
+        className="relative block w-full select-none overflow-hidden rounded border border-[#dddbe4] bg-white aria-[current]:border-accent aria-[current]:ring-2 aria-[current]:ring-accent"
         onClick={onPick}
       >
-        {shared ? (
-          <SheetPicture sheet={sheet} fileOf={fileOf} options={options} likes={likes} />
-        ) : (
-          <Thumbnail
-            item={file}
-            pageNumber={first.index + 1}
-            rotation={first.rotation}
-            layout={{ ...layoutFor(first, options), turn: first.orientation }}
-            like={likes.get(first.id)}
-            place={first.place}
-            stamps={first.stamps}
-          />
-        )}
+        <Thumbnail
+          item={file}
+          pageNumber={first.index + 1}
+          rotation={first.rotation}
+          layout={{ ...layoutFor(first, options), turn: first.orientation }}
+          like={likes.get(first.id)}
+          place={first.place}
+          stamps={first.stamps}
+        />
+        {/* The page number, on the thumbnail itself. */}
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute bottom-1 left-1 min-w-5 rounded px-1 text-center text-xs font-semibold leading-5 ${current ? "bg-accent text-surface" : "bg-ink/70 text-surface"}`}
+        >
+          {number}
+        </span>
       </button>
-      <p className="text-center text-xs">{number}</p>
+      {onDelete && (
+        <button
+          type="button"
+          aria-label={`Delete page ${number}`}
+          title={`Delete page ${number}`}
+          onClick={onDelete}
+          className="absolute right-1 top-1 flex size-6 items-center justify-center rounded bg-surface text-red-600 dark:text-red-400 opacity-0 shadow-sheet hover:bg-red-600 hover:text-white focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:size-8 pointer-coarse:opacity-100"
+        >
+          <TrashIcon size={14} />
+        </button>
+      )}
     </li>
   );
 }
@@ -68,8 +81,10 @@ function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick
  * The pages of the preview as thumbnails: a column beside them, or a row below on narrow
  * screens. Clicking one jumps to it, and dragging one moves that page, when `sortable`.
  */
-export default function PreviewStrip({ sheets, at, sortable, onPick, onMove, ...rest }) {
+export default function PreviewStrip({ sheets, at, sortable, onPick, onMove, onDelete, ...rest }) {
   const list = useRef(null);
+  // True while a page is picked up with Space: the arrows then move that page.
+  const holding = useRef(false);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
@@ -86,6 +101,19 @@ export default function PreviewStrip({ sheets, at, sortable, onPick, onMove, ...
     list.current.querySelector(`[data-thumb="${current}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [current, at]);
 
+  /** Up and Down (Left and Right in the row) go to the page before or after the one in focus. */
+  function onKeyDown(event) {
+    if (holding.current || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    const by = { ArrowUp: -1, ArrowDown: 1, ...(isColumn() ? {} : { ArrowLeft: -1, ArrowRight: 1 }) }[event.key];
+    const here = event.target.closest("[data-thumb]");
+    if (!by || !here) return;
+    event.preventDefault();
+    const index = Number(here.dataset.number) - 1 + by;
+    if (index < 0 || index >= sheets.length) return;
+    onPick(index);
+    list.current.querySelector(`[data-number="${index + 1}"] button`)?.focus();
+  }
+
   return (
     <DndContext
       id="preview-pages"
@@ -94,14 +122,20 @@ export default function PreviewStrip({ sheets, at, sortable, onPick, onMove, ...
       modifiers={[alongStrip]}
       // Only the strip scrolls when a page is held near one of its ends.
       autoScroll={{ canScroll: (element) => element === list.current }}
-      onDragEnd={({ active, over }) => over && active.id !== over.id && onMove(active.id, over.id)}
+      onDragStart={() => (holding.current = true)}
+      onDragCancel={() => (holding.current = false)}
+      onDragEnd={({ active, over }) => {
+        holding.current = false;
+        if (over && active.id !== over.id) onMove(active.id, over.id);
+      }}
     >
       <SortableContext items={sheets.map((sheet) => sheet[0].id)}>
         <ol
           ref={list}
           data-strip
+          onKeyDown={onKeyDown}
           aria-label="Page thumbnails"
-          className="flex shrink-0 gap-2 overflow-x-auto overflow-y-hidden p-1 sm:w-28 sm:flex-col sm:overflow-y-auto sm:overflow-x-hidden"
+          className="flex min-w-0 flex-1 gap-3 overflow-x-auto overflow-y-hidden p-1.5 min-[900px]:w-full min-[900px]:flex-col min-[900px]:overflow-y-auto min-[900px]:overflow-x-hidden min-[900px]:px-3 min-[900px]:py-2"
         >
           {sheets.map((sheet, index) => (
             <Item
@@ -111,6 +145,7 @@ export default function PreviewStrip({ sheets, at, sortable, onPick, onMove, ...
               current={index === at}
               sortable={sortable}
               onPick={() => onPick(index)}
+              onDelete={onDelete && (() => onDelete(index))}
               {...rest}
             />
           ))}

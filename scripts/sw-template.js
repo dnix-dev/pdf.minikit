@@ -32,6 +32,9 @@ async function respond(request) {
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;
-  if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
+  const { origin, pathname } = new URL(request.url);
+  if (request.method !== "GET" || origin !== self.location.origin) return;
+  // Only the home page is this app's page; any other page on the site is left alone.
+  if (request.mode === "navigate" && pathname !== HOME && `${pathname}/` !== HOME) return;
   event.respondWith(respond(request));
 });

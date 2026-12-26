@@ -1,4 +1,5 @@
 {
+  "redirects": [{ "source": "/pdf", "destination": "/", "permanent": false }],
   "headers": [
     {
       "source": "/(.*)",

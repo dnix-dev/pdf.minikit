@@ -5,15 +5,138 @@
 
 :root {
   color-scheme: light;
+  --page: #e8e6ee;
+  --surface: #ffffff;
+  --ink: #211e2b;
+  --muted: #565163;
+  --line: #d3d0dc;
+  --control: #8d879d;
+  --accent: #0f766e;
+  --tint: #e0f2ef;
+  /* The ground behind a page thumbnail, so a white page shows its shape. */
+  --ground: #dddbe4;
+  --sheet-shadow: 0 1px 2px rgba(33, 30, 43, 0.12), 0 16px 40px rgba(33, 30, 43, 0.08);
 }
 
 :root.dark {
   color-scheme: dark;
+  --page: #15141a;
+  --surface: #1f1d27;
+  --ink: #f1f0f5;
+  --muted: #b4b0c2;
+  --line: #3a3746;
+  --control: #77718a;
+  --accent: #2dd4bf;
+  --tint: #123a35;
+  --ground: #6f6a82;
+  --sheet-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 16px 40px rgba(0, 0, 0, 0.35);
+}
+
+/* Tokens as Tailwind colours: bg-page, bg-surface, text-ink, text-muted, border-line,
+   border-control, text-accent, bg-tint. They follow the theme class on <html>. */
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-control: var(--control);
+  --color-accent: var(--accent);
+  --color-tint: var(--tint);
+  --color-ground: var(--ground);
+  --shadow-sheet: var(--sheet-shadow);
+  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+  /* Corners are 4px everywhere. */
+  --radius-sm: 4px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+  --radius-2xl: 4px;
+}
+
+/* the cat's canvas is wider than the cat and can reach past the edge of the page when it looks over the end of the ledge; it never makes the page scroll sideways */
+html {
+  overflow-x: clip;
+}
+
+body {
+  background: var(--page);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The Add at end card has no border, so keyboard focus is a 2px ink outline against its edge. */
+[data-add-tile]:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 0;
+}
+
+/* Text and number fields, and views marked data-no-outline, draw no outline when focused. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus-visible,
+textarea:focus-visible,
+[data-no-outline]:focus-visible {
+  outline: none;
 }
 
 /* Phones, landscape phones and heavily zoomed windows. */
 @custom-variant compact {
   @media (max-width: 639px), (max-height: 600px) {
     @slot;
+  }
+}
+
+/* The cat's action wheel: a ring of four wedges that opens round the cat. */
+@keyframes cat-wheel-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.cat-wheel {
+  animation: cat-wheel-pop 150ms ease-out both;
+  filter: drop-shadow(0 4px 14px rgb(0 0 0 / 0.22));
+}
+.cat-wedge {
+  pointer-events: all;
+  cursor: pointer;
+  outline: none;
+  color: var(--ink);
+  transition: transform 120ms ease-out;
+}
+.cat-wedge > path {
+  fill: var(--surface);
+  stroke: var(--control);
+  stroke-width: 1;
+  transition: fill 120ms, stroke 120ms;
+}
+.cat-wedge:hover,
+.cat-wedge:focus-visible,
+.cat-wedge[data-on] {
+  color: var(--accent);
+  transform: scale(1.06);
+}
+.cat-wedge:hover > path,
+.cat-wedge:focus-visible > path,
+.cat-wedge[data-on] > path {
+  fill: var(--tint);
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cat-wheel {
+    animation: none;
+  }
+  .cat-wedge,
+  .cat-wedge > path {
+    transition: none;
   }
 }

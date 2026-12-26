@@ -3,13 +3,28 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { findMatches, matchBox } from "@/lib/find";
 import { IMAGE_ACCEPT } from "@/lib/image-types";
-import { layoutFor, sheetFor } from "@/lib/layout";
+import { FILE_ACCEPT } from "@/lib/load-file";
+import { layoutFor, marginOf, sheetFor } from "@/lib/layout";
 import { groupPages } from "@/lib/pages";
 import { placeNotice, stampNotice } from "@/lib/notices";
-import { stampFromFile } from "@/lib/stamps";
+import { alignedStamp, canRestack, fanOut, pictureViewport, blankPicture, restack, stampForPicture, transferredStamp, turnedPicture, stampFromFile, stampSpare } from "@/lib/stamps";
+import Dropdown from "./Dropdown";
 import MoveTo from "./MoveTo";
 import PreviewSheet from "./PreviewSheet";
 import PreviewStrip from "./PreviewStrip";
+import {
+  ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ChevronUpIcon,
+  ExitFullscreenIcon,
+  FullscreenIcon,
+  RedoIcon,
+  RotateLeftIcon,
+  RotateRightIcon,
+  TrashIcon,
+  UndoIcon,
+} from "./PreviewIcons";
 import ShapeSelect from "./ShapeSelect";
 
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
@@ -20,8 +35,92 @@ const PLACES = [
 ];
 const keyOf = (page) => `${page.fileId}:${page.index}`;
 
-const tool =
-  "rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm hover:border-stone-500 disabled:opacity-40 aria-disabled:opacity-40 pointer-coarse:min-h-11 pointer-coarse:min-w-11 dark:border-stone-700 dark:bg-stone-900";
+// The rows and columns of the alignment pad: the setting each one changes, and its names.
+const ROWS = [
+  ["top", "top"],
+  ["center", "middle"],
+  ["bottom", "bottom"],
+];
+const COLUMNS = [
+  ["left", "left"],
+  ["center", "center"],
+  ["right", "right"],
+];
+
+// Room round a page in the preview, for its crop marks and the page buttons.
+const PAD_Y = 30;
+// Full screen gives the page the whole view; the controls lie over it.
+const PAD_Y_FULL = 0;
+const padXFor = (width) => (width >= 640 ? 72 : 20);
+
+// Buttons: bordered, on the surface. `bare` ones sit inside a bordered group.
+const ctl =
+  "inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded border border-control bg-surface px-3 text-sm font-medium text-ink hover:bg-tint aria-disabled:opacity-40 aria-disabled:hover:bg-surface disabled:opacity-40 disabled:hover:bg-surface pointer-coarse:min-h-11 pointer-coarse:min-w-11";
+const bare =
+  "inline-flex h-full min-w-10 items-center justify-center px-2 text-sm font-medium text-ink hover:bg-tint aria-disabled:opacity-40 aria-disabled:hover:bg-transparent pointer-coarse:min-w-11";
+const group =
+  "flex h-10 shrink-0 items-stretch divide-x divide-line overflow-hidden rounded border border-control bg-surface pointer-coarse:h-11";
+const round =
+  "absolute top-1/2 z-10 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-surface text-ink shadow-sheet aria-disabled:opacity-40 lg:size-12";
+const heading = "font-display text-xl font-bold leading-tight text-ink";
+
+/**
+ * Nine places to put a picture: the rows are top, middle and bottom, the columns left, centre and right.
+ * `cells` hold each one's name, whether it is the current place and whether it would move the picture.
+ * The arrow keys move between them, and Tab goes in and out as one stop.
+ */
+function AlignPad({ cells, columns, onPick }) {
+  const refs = useRef([]);
+  const [roving, setRoving] = useState(null);
+  const pressed = cells.findIndex((cell) => cell.pressed);
+  const stop = Math.min(roving ?? (pressed >= 0 ? pressed : Math.floor(cells.length / 2)), cells.length - 1);
+
+  function onKeyDown(event, index) {
+    const rows = cells.length / columns;
+    const [row, column] = [Math.floor(index / columns), index % columns];
+    const next = {
+      ArrowLeft: [row, column - 1],
+      ArrowRight: [row, column + 1],
+      ArrowUp: [row - 1, column],
+      ArrowDown: [row + 1, column],
+    }[event.key];
+    if (!next) return;
+    event.preventDefault();
+    if (next[0] < 0 || next[0] >= rows || next[1] < 0 || next[1] >= columns) return;
+    const target = next[0] * columns + next[1];
+    setRoving(target);
+    refs.current[target]?.focus();
+  }
+
+  return (
+    <div role="group" aria-label="Align picture" data-pad style={{ gridTemplateColumns: `repeat(${columns}, auto)` }} className="grid w-fit shrink-0 rounded border border-control bg-surface p-1">
+      {cells.map((cell, index) => (
+        <button
+          key={cell.label}
+          ref={(element) => (refs.current[index] = element)}
+          type="button"
+          title={cell.label}
+          aria-label={cell.label}
+          aria-pressed={cell.pressed}
+          aria-disabled={!cell.enabled}
+          tabIndex={index === stop ? 0 : -1}
+          className={`flex size-[26px] items-center justify-center rounded-sm outline-offset-[-2px] pointer-coarse:size-9 ${
+            cell.pressed ? "bg-tint" : "hover:bg-tint aria-disabled:hover:bg-transparent"
+          }`}
+          onFocus={() => setRoving(index)}
+          onKeyDown={(event) => onKeyDown(event, index)}
+          onClick={() => cell.enabled && onPick(cell)}
+        >
+          {cell.pressed ? (
+            <span className="size-3 rounded-[2px] bg-accent" />
+          ) : (
+            <span className={`size-1.5 rounded-full bg-ink ${cell.enabled ? "" : "opacity-25"}`} />
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /** The size of a page before the user's rotation, plus its pdf.js page. */
 async function measurePage(file, page) {
@@ -40,11 +139,12 @@ async function measurePage(file, page) {
  * A scrolling view of `pages` in a modal, with zoom and text search.
  * `currentId` is the page in view; `onCurrent` reports when it changes.
  */
-export default function PagePreview({ pages, files, layout, likes, currentId, number, note, disabled, onCurrent, canUndo, canRedo, onUndo, onRedo, onShape, onPlace, onStamps, onRotate, onMove, onMoveTo, onClose }) {
+export default function PagePreview({ pages, files, layout, likes, currentId, number, note, disabled, onCurrent, canUndo, canRedo, onUndo, onRedo, onShape, onPlace, onStamps, onMoveStamp, onMovePicture, onRotate, onMove, onMoveTo, onDelete, onAddPages, problems = [], onClose }) {
   const dialog = useRef(null);
   const scroller = useRef(null);
   const findInput = useRef(null);
   const addInput = useRef(null);
+  const pagesInput = useRef(null);
   const [addError, setAddError] = useState("");
   const metas = useRef(new Map());
   const texts = useRef(new Map());
@@ -56,6 +156,16 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   const [area, setArea] = useState(null);
   const [measured, setMeasured] = useState("");
   const [zoom, setZoom] = useState(1);
+  // Full screen shows only the page, in the preview itself: the arrows and a line of facts remain.
+  const [presenting, setPresenting] = useState(false);
+  const [hint, setHint] = useState(false);
+  const padding = useRef(PAD_Y);
+  padding.current = presenting ? PAD_Y_FULL : PAD_Y;
+  const presentingNow = useRef(false);
+  // Full screen pages are moved by dragging them, with the hand cursor.
+  const grab = useRef(null);
+  const [panning, setPanning] = useState(false);
+  presentingNow.current = presenting;
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -66,8 +176,8 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   const [moving, setMoving] = useState(false);
   // Unticked, the handles stretch width and height separately.
   const [locked, setLocked] = useState(true);
-  // On compact screens, the tools other than paging and zoom show only when asked for.
-  const [tools, setTools] = useState(false);
+  // The added image that was pressed last, which the side panel's Image section is about.
+  const [selectedStamp, setSelectedStamp] = useState(null);
   // The message about the last change, shown for a few seconds.
   const [notice, setNotice] = useState(null);
 
@@ -92,6 +202,16 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     say(stampNotice(pageOf(id).stamps ?? [], next));
     onStamps(id, next);
   }
+  // Removes the whole output page in view; the preview moves on to the next one, or the one before.
+  function removePage() {
+    const next = sheets[at + 1] ?? sheets[at - 1];
+    onDelete(new Set(sheets[at].map((page) => page.id)), next?.[0].id ?? null);
+  }
+  // Removes one page from the thumbnails; the page in view stays, unless it is the one removed.
+  function removeAt(index) {
+    const keep = index === at ? sheets[at + 1] ?? sheets[at - 1] : sheets[at];
+    onDelete(new Set(sheets[index].map((page) => page.id)), keep?.[0].id ?? null);
+  }
   function shape(id, orientation) {
     onShape(id, orientation);
     say("Page orientation changed");
@@ -108,23 +228,130 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   }
 
   const fileOf = (page) => files.find((file) => file.id === page.fileId);
-  // What is scrolled through: the pages of the output, each holding one or more of `pages`.
-  const sheets = groupPages(pages, (page) => fileOf(page).kind === "image", layout.perPage);
+  // What is scrolled through: the pages of the output, each a list of one page.
+  const sheets = groupPages(pages);
   const holds = (id) => (sheet) => sheet.some((page) => page.id === id);
   const at = Math.max(0, sheets.findIndex(holds(currentId)));
   const current = pages.find((page) => page.id === currentId) ?? pages[0];
-  const listKey = pages.map((page) => page.id).join();
+
+  /** The size of the output page a picture is on, in the units the layout uses. */
+  function pageOfPicture(page = current) {
+    const meta = metas.current.get(keyOf(page));
+    const sheet = sheets.find(holds(page.id));
+    if (!meta || !sheet) return null;
+    const sideways = page.rotation % 180 !== 0;
+    const [width, height] = sideways ? [meta.height, meta.width] : [meta.width, meta.height];
+    return sheetFor(width, height, true, layoutFor(sheet[0], layout), likes.get(page.id), page.place)?.page ?? null;
+  }
+
+  /** A page as shown, the way an added image on it is measured; null while its size is not known. */
+  function viewportOf(page) {
+    const meta = metas.current.get(keyOf(page));
+    if (!meta) return null;
+    if (fileOf(page).kind === "image") {
+      const size = pageOfPicture(page);
+      return size && pictureViewport(...size);
+    }
+    return meta.page.getViewport({ scale: 1, rotation: (meta.page.rotate + page.rotation) % 360 });
+  }
+
+  // Takes this page's picture off it and onto another page as an added image. The page stays, with a white picture.
+  async function movePictureTo(id, from = current) {
+    const target = pageOf(id);
+    const meta = metas.current.get(keyOf(from));
+    const sheet = sheets.find(holds(from.id));
+    const to = target && viewportOf(target);
+    if (!target || !meta || !sheet || !to) return;
+    const sideways = from.rotation % 180 !== 0;
+    const [width, height] = sideways ? [meta.height, meta.width] : [meta.width, meta.height];
+    const { page: [pageWidth, pageHeight], box } = sheetFor(width, height, true, layoutFor(sheet[0], layout), likes.get(from.id), from.place);
+    try {
+      // On its page, in thousandths of the page's width, as an added image is kept.
+      const placed = {
+        id: crypto.randomUUID(),
+        file: await turnedPicture(fileOf(from).file, from.rotation),
+        cx: ((box.x + box.width / 2) / pageWidth) * 1000,
+        cy: (1 - (box.y + box.height / 2) / pageHeight) * 1000,
+        width: (box.width / pageWidth) * 1000,
+        height: (box.height / pageWidth) * 1000,
+        turn: 0,
+      };
+      const moved = transferredStamp(placed, pictureViewport(pageWidth, pageHeight), to);
+      await onMovePicture(from.id, target.id, moved, await blankPicture(width, height));
+      say(`Picture moved to page ${number(target.id)}`);
+      setSelectedStamp(moved.id);
+      if (from.id === current.id) onCurrent(target.id);
+    } catch {
+      setAddError("The picture could not be moved.");
+    }
+  }
+
+  // Takes an added image from `fromId`'s page to another page, in the same place and size on it.
+  function transferStamp(fromId, added, toId) {
+    const [source, target] = [pageOf(fromId), pageOf(toId)];
+    const [from, to] = [source && viewportOf(source), target && viewportOf(target)];
+    if (!source || !target || !from || !to || source.id === target.id) return false;
+    onMoveStamp(source.id, target.id, transferredStamp(added, from, to));
+    say(`Image moved to page ${number(target.id)}`);
+    return true;
+  }
+
+  // The drop-down: the picked image goes, and the preview follows it.
+  function moveImageTo(id) {
+    if (picked && transferStamp(current.id, picked, id)) onCurrent(id);
+  }
+
+  /** Whether choosing a position would move the current image at all. */
+  function moves(setting, dragged, value) {
+    const meta = metas.current.get(keyOf(current));
+    const sheet = sheets.find(holds(current.id));
+    if (!meta || !sheet) return true;
+    const sideways = current.rotation % 180 !== 0;
+    const [width, height] = sideways ? [meta.height, meta.width] : [meta.width, meta.height];
+    const shaped = layoutFor(sheet[0], layout);
+    const where = (own) => sheetFor(width, height, true, shaped, likes.get(current.id), own)?.box;
+    const now = where(current.place);
+    const next = where({ ...current.place, [setting]: value, [dragged]: undefined });
+    return !now || !next || Math.abs(now.x - next.x) > 0.5 || Math.abs(now.y - next.y) > 0.5;
+  }
+  /** Whether the current image has any spare room along an axis: its two ends would sit apart. */
+  function room(setting, dragged, first, last) {
+    const meta = metas.current.get(keyOf(current));
+    const sheet = sheets.find(holds(current.id));
+    if (!meta || !sheet) return true;
+    const sideways = current.rotation % 180 !== 0;
+    const [width, height] = sideways ? [meta.height, meta.width] : [meta.width, meta.height];
+    const shaped = layoutFor(sheet[0], layout);
+    const where = (value) =>
+      sheetFor(width, height, true, shaped, likes.get(current.id), { ...current.place, [setting]: value, [dragged]: undefined })?.box;
+    const [one, other] = [where(first), where(last)];
+    if (!one || !other) return true;
+    return Math.abs(one.x - other.x) > 0.5 || Math.abs(one.y - other.y) > 0.5;
+  }
+  // The file counts too: a page can be given another picture and keep its id.
+  const listKey = pages.map((page) => `${page.id}@${keyOf(page)}`).join();
   const ready = area && measured === listKey;
-  // With shared pages, a page is numbered as in the output, not by its thumbnail.
-  const shared = layout.perPage > 1 || sheets.length < pages.length;
-  const title = `Page ${shared ? at + 1 : number(currentId)}, from ${fileOf(current).name}`;
+  const title = `Page ${number(currentId)}, from ${fileOf(current).name}`;
+
+  // The way out is shown for a few seconds when the page goes full screen.
+  useEffect(() => {
+    if (!presenting) return;
+    setHint(true);
+    const timer = setTimeout(() => setHint(false), 4000);
+    return () => clearTimeout(timer);
+  }, [presenting]);
+
+  const togglePresenting = () => setPresenting((on) => !on);
 
   useEffect(() => {
     if (!dialog.current.open) dialog.current.showModal();
     scroller.current.focus();
-    const observer = new ResizeObserver(([entry]) =>
-      setArea({ width: entry.contentRect.width, height: entry.contentRect.height }),
-    );
+    // A page is fitted inside the view less the room for its crop marks and the page buttons.
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      const padX = presentingNow.current ? 0 : padXFor(width);
+      setArea({ width: Math.max(1, width - 2 * padX), height: Math.max(1, height - 2 * padding.current), padX, padY: padding.current });
+    });
     observer.observe(scroller.current);
     return () => observer.disconnect();
   }, []);
@@ -149,16 +376,16 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   /** The displayed sizes of a page and what is on it: at 100% the whole page fits in the view. */
   function sizeOf(sheet) {
     const shaped = layoutFor(sheet[0], layout);
-    const placed = sheet.map((page, slot) => {
+    const placed = sheet.map((page) => {
       const meta = metas.current.get(keyOf(page));
       const sideways = page.rotation % 180 !== 0;
       const width = sideways ? meta.height : meta.width;
       const height = sideways ? meta.width : meta.height;
       const isImage = fileOf(page).kind === "image";
-      const layedOut = sheetFor(width, height, isImage, shaped, likes.get(page.id), page.place, slot);
+      const layedOut = sheetFor(width, height, isImage, shaped, likes.get(page.id), page.place);
       const whole = { x: 0, y: 0, width, height };
       // How wide an image is before the user resizes it.
-      const fitted = isImage ? sheetFor(width, height, true, shaped, likes.get(page.id), undefined, slot).box : null;
+      const fitted = isImage ? sheetFor(width, height, true, shaped, likes.get(page.id), undefined).box : null;
       return { page, meta, layedOut, fitted, size: layedOut?.page ?? [width, height], box: layedOut?.box ?? whole };
     });
     const [pageWidth, pageHeight] = placed[0].size;
@@ -178,14 +405,16 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
         meta,
         fitted: fitted && { width: fitted.width * scale, height: fitted.height * scale },
         box: layedOut ? onScreen(box) : { left: 0, top: 0, ...frame },
-        cell: layedOut?.cell ? onScreen(layedOut.cell) : { left: 0, top: 0, ...frame },
+        // The whole page is the cell an image may move in.
+        cell: { left: 0, top: 0, ...frame },
         // Where the margin starts, for the guide lines.
         area: layedOut?.area ? onScreen(layedOut.area) : { left: 0, top: 0, ...frame },
       })),
     };
   }
 
-  const elementOf = (id) => scroller.current.querySelector(`[data-page="${sheets.find(holds(id))[0].id}"]`);
+  // Each page has a slot as tall as the view (or the zoomed page), so one shows at a time.
+  const elementOf = (id) => scroller.current.querySelector(`[data-slot="${sheets.find(holds(id))[0].id}"]`);
 
   function scrollTo(top, left = scroller.current.scrollLeft) {
     const view = scroller.current;
@@ -198,7 +427,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   function goTo(index) {
     const sheet = sheets[index];
     if (!sheet || !ready) return;
-    scrollTo(elementOf(sheet[0].id).offsetTop - 8);
+    scrollTo(elementOf(sheet[0].id).offsetTop);
     if (!holds(currentId)(sheet)) onCurrent(sheet[0].id);
   }
 
@@ -213,10 +442,10 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     const bottom = top + view.clientHeight;
     let best;
     let most = 0;
-    for (const element of view.querySelectorAll("[data-page]")) {
+    for (const element of view.querySelectorAll("[data-slot]")) {
       const seen = Math.min(bottom, element.offsetTop + element.offsetHeight) - Math.max(top, element.offsetTop);
       const share = seen / Math.min(element.offsetHeight, view.clientHeight);
-      if (share > most + 0.01) [best, most] = [element.dataset.page, share];
+      if (share > most + 0.01) [best, most] = [element.dataset.slot, share];
     }
     // A page that holds the current image keeps it, rather than jumping to its first.
     if (best && best !== sheets[at][0].id) onCurrent(best);
@@ -233,19 +462,24 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   }
   // A new order, from a move or its undo, takes the view with the page it was on.
   useLayoutEffect(() => {
-    if (ready && started.current) scrollTo(elementOf(currentId).offsetTop - 8);
+    if (ready && started.current) scrollTo(elementOf(currentId).offsetTop);
   }, [ready, listKey]);
 
   // Opens at the page that was asked for.
   useLayoutEffect(() => {
     if (!ready || started.current) return;
     started.current = true;
-    scrollTo(elementOf(currentId).offsetTop - 8);
+    scrollTo(elementOf(currentId).offsetTop);
   }, [ready]);
+
+  // In full screen a page change, or going in and out of it, puts the view on the page in view.
+  useLayoutEffect(() => {
+    if (ready && started.current) scrollTo(elementOf(currentId).offsetTop);
+  }, [currentId, presenting]);
 
   // A resized window resizes the pages, so the page in view is brought back.
   useLayoutEffect(() => {
-    if (ready && started.current) scrollTo(elementOf(currentId).offsetTop - 8);
+    if (ready && started.current) scrollTo(elementOf(currentId).offsetTop);
   }, [area]);
 
   function changeZoom(next) {
@@ -257,6 +491,29 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     ];
     setZoom(next);
   }
+  // The device's own zoom gestures: a pinch on a touch screen, and on a trackpad (which arrives as
+  // a wheel with Ctrl held) zoom the page in steps as fine as the fingers.
+  const zoomTo = useRef(null);
+  zoomTo.current = (next) => changeZoom(Math.min(Math.max(next, ZOOMS[0]), ZOOMS.at(-1)));
+  const zoomNow = useRef(1);
+  zoomNow.current = zoom;
+  useEffect(() => {
+    const view = scroller.current;
+    const onWheel = (event) => {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      const delta = Math.max(-12, Math.min(12, event.deltaY));
+      zoomTo.current(zoomNow.current * Math.exp(-delta * 0.02));
+    };
+    view.addEventListener("wheel", onWheel, { passive: false });
+    return () => view.removeEventListener("wheel", onWheel);
+  }, []);
+  const fingers = useRef(new Map());
+  const pinch = useRef(null);
+  const spread = () => {
+    const [a, b] = [...fingers.current.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y) || 1;
+  };
   const zoomIn = () => changeZoom(ZOOMS.find((step) => step > zoom));
   const zoomOut = () => changeZoom(ZOOMS.findLast((step) => step < zoom));
 
@@ -329,15 +586,31 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     setTyped(null);
   }
 
-  async function addImage(picked) {
+  // Any number of images can be picked at once; each goes on the page, the last one selected.
+  async function addImages(list) {
     setAddError("");
     const meta = metas.current.get(keyOf(current));
-    try {
-      const added = await stampFromFile(picked, meta.page, current.rotation);
-      stamp(current.id, [...(current.stamps ?? []), added]);
-    } catch {
-      setAddError(`${picked.name}: this image could not be read.`);
+    const onPicture = fileOf(current).kind === "image";
+    const made = [];
+    const unread = [];
+    for (const picked of list) {
+      try {
+        // Both go on the output page, in the middle of it, as their own thing.
+        made.push(
+          onPicture
+            ? await stampForPicture(picked, ...(pageOfPicture() ?? [meta.width, meta.height]))
+            : await stampFromFile(picked, meta.page, current.rotation),
+        );
+      } catch {
+        unread.push(picked.name);
+      }
     }
+    if (made.length > 0) {
+      const added = fanOut(made, onPicture);
+      stamp(current.id, [...(current.stamps ?? []), ...added]);
+      setSelectedStamp(added[added.length - 1].id);
+    }
+    if (unread.length > 0) setAddError(`${unread.join(", ")}: ${unread.length === 1 ? "this image" : "these images"} could not be read.`);
   }
 
   const step = (by) => matches.length > 0 && setActive((active + by + matches.length) % matches.length);
@@ -348,9 +621,8 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     const key = event.key.toLowerCase();
     if ((event.ctrlKey || event.metaKey) && key === "f") {
       event.preventDefault();
-      setTools(true);
-      // Waits for the box to be shown.
-      requestAnimationFrame(() => findInput.current.select());
+      findInput.current.focus();
+      findInput.current.select();
       return;
     }
     // The find box and pager keep their own undo.
@@ -363,12 +635,13 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     }
     if (event.ctrlKey || event.metaKey || event.altKey || event.target.tagName === "INPUT") return;
     // In the thumbnails the arrows move a page that was picked up, or scroll them.
-    if (key.startsWith("arrow") && event.target.closest("[data-strip]")) return;
+    if (key.startsWith("arrow") && event.target.closest("[data-strip], [data-pad]")) return;
     const view = scroller.current;
     // A zoomed page is panned with the side arrows; otherwise they change page.
     const pans = view.scrollWidth > view.clientWidth;
     if (key === "arrowleft" && !pans) goTo(at - 1);
     else if (key === "arrowright" && !pans) goTo(at + 1);
+    else if (key === "f") togglePresenting();
     else if (key === "+" || key === "=") zoomIn();
     else if (key === "-") zoomOut();
     else if (key === "0") changeZoom(1);
@@ -380,188 +653,203 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   }
 
   // aria-disabled keeps focus on a button that reaches its limit, so the keys still work.
-  const button = (label, content, enabled, onClick) => (
-    <button type="button" className={tool} aria-label={label} title={label} aria-disabled={!enabled} onClick={onClick}>
+  const button = (label, content, enabled, onClick, className = ctl) => (
+    <button type="button" className={className} aria-label={label} title={label} aria-disabled={!enabled} onClick={enabled ? onClick : undefined}>
       {content}
     </button>
   );
+
+  const isImage = fileOf(current).kind === "image";
+  const stamps = current.stamps ?? [];
+  const picked = stamps.find((added) => added.id === selectedStamp);
+  const pageNumber = number(currentId);
+  // This page's own choice, named so it does not hide the place() function.
+  const own = current.place;
+  const chosenOf = (setting, dragged) => own?.[setting] ?? (own?.[dragged] === undefined ? layout[setting] : null);
+  const [chosenRow, chosenColumn] = [chosenOf("position", "cy"), chosenOf("align", "cx")];
+  // An axis with no spare room (a picture as wide as the page, say) drops out of the pad, so a
+  // full-width picture gets only top, middle and bottom, and a full-height one left, centre and right.
+  const roomY = isImage ? room("position", "cy", "top", "bottom") : true;
+  const roomX = isImage ? room("align", "cx", "left", "right") : true;
+  const padRows = roomY || !roomX ? ROWS : [null];
+  const padColumns = roomX || !roomY ? COLUMNS : [null];
+  // A place is open when it would move the picture along either axis.
+  const cells = padRows.flatMap((rowPair) =>
+    padColumns.map((columnPair) => {
+      const [row, rowName] = rowPair ?? [];
+      const [column, columnName] = columnPair ?? [];
+      return {
+        row,
+        column,
+        label: `Align ${[rowName, columnName].filter(Boolean).join(" ")}`,
+        pressed: isImage && (!row || chosenRow === row) && (!column || chosenColumn === column),
+        enabled: !disabled && isImage && ((row && moves("position", "cy", row)) || (column && moves("align", "cx", column))),
+      };
+    }),
+  );
+  // One click is one change: the axes in the pad are set together, and a resize is kept.
+  const alignTo = ({ row, column }) =>
+    place(currentId, {
+      ...own,
+      ...(row ? { position: row, cy: undefined } : {}),
+      ...(column ? { align: column, cx: undefined } : {}),
+    });
+  // An added image has its own pad, which aligns it to its page and leaves the picture alone.
+  const stampView =
+    picked && isImage
+      ? pictureViewport(...(pageOfPicture() ?? [1, 1]))
+      : picked && metas.current.get(keyOf(current))?.page
+        ? metas.current.get(keyOf(current)).page.getViewport({ scale: 1, rotation: (metas.current.get(keyOf(current)).page.rotate + current.rotation) % 360 })
+        : null;
+  const spare = stampView ? stampSpare(picked, stampView, marginOf(layout)) : { x: true, y: true };
+  const stampRows = spare.y || !spare.x ? ROWS : [null];
+  const stampColumns = spare.x || !spare.y ? COLUMNS : [null];
+  const stampCells = stampView
+    ? stampRows.flatMap((rowPair) =>
+        stampColumns.map((columnPair) => {
+          const [row, rowName] = rowPair ?? [];
+          const [column, columnName] = columnPair ?? [];
+          const target = alignedStamp(picked, stampView, row, column, marginOf(layout));
+          return {
+            label: `Align image ${[rowName, columnName].filter(Boolean).join(" ")}`,
+            pressed: !target.moves,
+            enabled: !disabled && target.moves,
+            target,
+          };
+        }),
+      )
+    : [];
+  const alignStampTo = ({ target }) =>
+    stamp(current.id, stamps.map((added) => (added.id === picked.id ? { ...added, cx: target.cx, cy: target.cy } : added)));
+  function removePicked() {
+    stamp(current.id, stamps.filter((added) => added.id !== picked.id));
+    setSelectedStamp(null);
+  }
+  // Added images are drawn in order, the last one on top. On a picture the picture itself is a layer
+  // too, which an image can go behind; so is a PDF page's own content.
+  const layerFor = (id) => ({
+    front: canRestack(stamps, id),
+    back: canRestack(stamps, id),
+  });
+  const restackBy = (id, toFront) => {
+    const next = restack(stamps, id, toFront);
+    if (next !== stamps) stamp(current.id, next);
+  };
+  // Draws the page itself, a picture or a PDF page's content, over or under the added images.
+  const pageLayer = (
+    <div className="mt-3 grid grid-cols-2 gap-2">
+      <button type="button" className={ctl} title="Draw the picture over the added images" disabled={disabled || !layerFor(null).front} onClick={() => restackBy(null, true)}>
+        To front
+      </button>
+      <button type="button" className={ctl} title="Draw the picture under the added images" disabled={disabled || !layerFor(null).back} onClick={() => restackBy(null, false)}>
+        To back
+      </button>
+    </div>
+  );
+  const keepRatio = (
+    <label className="flex items-center gap-2.5 text-sm text-ink pointer-coarse:min-h-11">
+      <input type="checkbox" className="size-5 accent-accent" checked={locked} onChange={(event) => setLocked(event.target.checked)} />
+      Keep ratio
+    </label>
+  );
+  // The magnifier and Fit: in the top bar, and over the page in full screen.
+  const zoomBlock = (className) => (
+    <div className={className}>
+      {button("Zoom out", "−", zoom > ZOOMS[0], zoomOut, bare)}
+      <span className="flex min-w-14 items-center justify-center text-sm font-medium">{Math.round(zoom * 100)}%</span>
+      {button("Zoom in", "+", zoom < ZOOMS.at(-1), zoomIn, bare)}
+      <button type="button" className={`${bare} px-3`} aria-label="Fit page" title="Fit page" onClick={() => changeZoom(1)}>
+        Fit
+      </button>
+    </div>
+  );
+  const count = `${sheets.length} ${sheets.length === 1 ? "page" : "pages"}`;
 
   return (
     <dialog
       ref={dialog}
       aria-label={title}
       onClose={onClose}
+      // Esc leaves full screen first, and only then closes the preview.
+      onCancel={(event) => {
+        if (!presenting) return;
+        event.preventDefault();
+        setPresenting(false);
+      }}
       onKeyDown={onKeyDown}
       // Only the backdrop reports the dialog itself as the target.
       onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}
-      className="m-auto h-[92dvh] w-[min(64rem,94vw)] max-w-none rounded-lg bg-stone-50 text-stone-900 backdrop:bg-black/70 compact:h-dvh compact:max-h-none compact:w-screen compact:rounded-none dark:bg-stone-900 dark:text-stone-100"
+      className="m-auto h-[calc(100dvh-1.5rem)] max-h-none w-[calc(100vw-1.5rem)] max-w-[110rem] overflow-hidden rounded-[10px] bg-page p-0 text-ink shadow-sheet backdrop:bg-black/60 lg:h-[calc(100dvh-3rem)] lg:w-[calc(100vw-3rem)]"
     >
-      <div className="relative flex h-full flex-col gap-3 p-4 compact:gap-2 compact:p-2">
-        <div className="flex items-center justify-between gap-3">
-          <p className="min-w-0 truncate text-sm font-medium">
-            {title}
-            {note && <span className="font-normal text-stone-600 dark:text-stone-400"> · {note}</span>}
+      <div className="relative flex h-full flex-col">
+        <header hidden={presenting} className="flex min-h-16 shrink-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-line px-3 py-2 min-[900px]:gap-x-3 min-[900px]:px-5">
+          <p className="order-1 mr-auto flex min-w-0 items-baseline gap-3 min-[900px]:order-none" title={title}>
+            <span className="font-display text-2xl font-bold leading-none">Preview</span>
+            <span className="truncate text-sm text-muted">
+              {count}
+              {note && ` · ${note}`}
+            </span>
           </p>
-          <button type="button" className={tool} onClick={() => dialog.current.close()}>
+          <div className={`${group} order-2 min-[900px]:order-none`}>
+            {button("Undo", <UndoIcon />, canUndo, takeBack, bare)}
+            {button("Redo", <RedoIcon />, canRedo, bringBack, bare)}
+          </div>
+          <div className="order-4 flex h-10 min-w-32 flex-1 items-center rounded border border-control bg-surface pl-3 min-[900px]:order-none min-[900px]:w-64 min-[900px]:flex-none pointer-coarse:h-11">
+            <input
+              ref={findInput}
+              type="search"
+              aria-label="Find in pages"
+              placeholder="Find in pages"
+              className="h-full min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-muted lg:text-sm"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter") return;
+                event.preventDefault();
+                step(event.shiftKey ? -1 : 1);
+              }}
+            />
+            <span
+              role="status"
+              title={noMatches ? "Images and scanned pages have no searchable text." : undefined}
+              className="shrink-0 whitespace-nowrap px-1 text-xs font-medium text-muted"
+            >
+              {!query || !ready ? "" : searching ? "…" : noMatches ? "0 found" : `${active + 1} / ${matches.length}`}
+            </span>
+            {button("Previous match", <ChevronUpIcon />, matches.length > 0, () => step(-1), `${bare} h-full`)}
+            {button("Next match", <ChevronDownIcon />, matches.length > 0, () => step(1), `${bare} h-full`)}
+          </div>
+          {zoomBlock(`${group} order-5 min-[900px]:order-none`)}
+          <button title="Close the preview"
+            type="button"
+            className="order-3 inline-flex h-10 items-center justify-center rounded bg-ink px-5 text-sm font-semibold text-surface hover:opacity-90 min-[900px]:order-none pointer-coarse:min-h-11"
+            onClick={() => dialog.current.close()}
+          >
             Done
           </button>
-        </div>
+        </header>
 
-        <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
-          <div className="flex items-center gap-2">
-            {button("Previous page", "‹", at > 0, () => goTo(at - 1))}
-            <input
-              type="text"
-              inputMode="numeric"
-              aria-label="Go to page"
-              className="w-14 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-center text-base lg:text-sm dark:border-stone-700 dark:bg-stone-900"
-              value={typed ?? at + 1}
-              onFocus={(event) => event.target.select()}
-              onChange={(event) => setTyped(event.target.value)}
-              onBlur={jump}
-              onKeyDown={(event) => event.key === "Enter" && jump()}
-            />
-            <span className="text-sm">of {sheets.length}</span>
-            {button("Next page", "›", at < sheets.length - 1, () => goTo(at + 1))}
+        {!presenting && [addError, ...problems].filter(Boolean).length > 0 && (
+          <div className="flex shrink-0 flex-col items-center gap-1.5 px-4 pt-2">
+            {[addError, ...problems].filter(Boolean).map((problem) => {
+              // A problem is a message, or a message with buttons to act on it.
+              const { text, actions = [] } = typeof problem === "string" ? { text: problem } : problem;
+              return (
+                <p key={text} role="alert" className="flex w-fit max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded bg-surface px-3 py-1.5 text-center text-sm text-red-700 shadow-sheet dark:text-red-400">
+                  <span>{text}</span>
+                  {actions.map((action) => (
+                    <button title={action.label} key={action.label} type="button" disabled={disabled} className="font-medium underline disabled:opacity-40 pointer-coarse:min-h-11" onClick={action.run}>
+                      {action.label}
+                    </button>
+                  ))}
+                </p>
+              );
+            })}
           </div>
-          <div className="flex items-center gap-2">
-            {button("Zoom out", "−", zoom > ZOOMS[0], zoomOut)}
-            {button("Fit page", `${Math.round(zoom * 100)}%`, true, () => changeZoom(1))}
-            {button("Zoom in", "+", zoom < ZOOMS.at(-1), zoomIn)}
-          </div>
-          <button type="button" className={`${tool} hidden compact:block`} aria-expanded={tools} onClick={() => setTools(!tools)}>
-            Tools
-          </button>
-          <div
-            className={`contents ${
-              tools ? "compact:flex compact:max-h-[35dvh] compact:w-full compact:flex-wrap compact:justify-center compact:gap-2 compact:overflow-y-auto" : "compact:hidden"
-            }`}
-          >
-            {onMoveTo && sheets.length > 1 && (
-              <MoveTo total={sheets.length} disabled={disabled} className={tool} onMove={send} />
-            )}
-            <div className="flex gap-2">
-              {button("Undo", "Undo", canUndo, takeBack)}
-              {button("Redo", "Redo", canRedo, bringBack)}
-            </div>
-            {pages.some((page) => fileOf(page).kind === "image") && (
-              <div className="flex flex-wrap justify-center gap-2">
-                <button
-                  type="button"
-                  className={`${tool} hidden aria-pressed:border-stone-900 aria-pressed:font-medium pointer-coarse:block dark:aria-pressed:border-stone-100`}
-                  aria-pressed={moving}
-                  disabled={fileOf(current).kind !== "image"}
-                  onClick={() => setMoving(!moving)}
-                >
-                  Move image
-                </button>
-                {PLACES.map(([setting, dragged, choices]) => {
-                  const { place } = current;
-                  const image = fileOf(current).kind === "image";
-                  const chosen = place?.[setting] ?? (place?.[dragged] === undefined ? layout[setting] : null);
-                  return (
-                    <div key={setting} className="flex gap-1">
-                      {Object.entries(choices).map(([value, text]) => (
-                        <button
-                          key={value}
-                          type="button"
-                          className={`${tool} aria-pressed:border-stone-900 aria-pressed:font-medium dark:aria-pressed:border-stone-100`}
-                          aria-pressed={image && chosen === value}
-                          disabled={disabled || !image}
-                          // Only this axis changes; a resize and the other axis are kept.
-                          onClick={() => place(currentId, { ...place, [setting]: value, [dragged]: undefined })}
-                        >
-                          {text}
-                        </button>
-                      ))}
-                    </div>
-                  );
-                })}
-                <button type="button" className={tool} disabled={disabled || !current.place} onClick={() => place(currentId)}>
-                  Reset position
-                </button>
-              </div>
-            )}
-            <div className="flex gap-2">
-              <button
-                type="button"
-                className={tool}
-                disabled={disabled || !ready || fileOf(current).kind !== "pdf"}
-                title="Add an image on top of this PDF page"
-                onClick={() => addInput.current.click()}
-              >
-                Add image
-              </button>
-              <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
-                <input
-                  type="checkbox"
-                  className="size-4"
-                  checked={locked}
-                  onChange={(event) => setLocked(event.target.checked)}
-                />
-                Keep proportions
-              </label>
-              <input
-                ref={addInput}
-                type="file"
-                hidden
-                data-testid="stamp-input"
-                accept={IMAGE_ACCEPT}
-                onChange={(event) => {
-                  if (event.target.files[0]) addImage(event.target.files[0]);
-                  event.target.value = "";
-                }}
-              />
-            </div>
-            <div className="flex gap-2">
-              <button type="button" className={tool} disabled={disabled} onClick={() => rotate(currentId, -90)}>
-                Rotate left
-              </button>
-              <button type="button" className={tool} disabled={disabled} onClick={() => rotate(currentId, 90)}>
-                Rotate right
-              </button>
-            </div>
-            <ShapeSelect
-              value={sheets[at][0].orientation ?? ""}
-              disabled={disabled}
-              onChange={(orientation) => shape(currentId, orientation)}
-            />
-            <div className="flex items-center gap-2">
-              <input
-                ref={findInput}
-                type="search"
-                aria-label="Find in pages"
-                placeholder="Find"
-                className="w-40 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-base lg:text-sm dark:border-stone-700 dark:bg-stone-900"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key !== "Enter") return;
-                  event.preventDefault();
-                  step(event.shiftKey ? -1 : 1);
-                }}
-              />
-              {/* Always takes its space, so the pages do not resize when a search starts. */}
-              <span
-                role="status"
-                title={noMatches ? "Images and scanned pages have no searchable text." : undefined}
-                className="min-w-14 text-center text-sm whitespace-nowrap text-stone-600 dark:text-stone-400"
-              >
-                {!query || !ready ? "" : searching ? "…" : noMatches ? "0 found" : `${active + 1} / ${matches.length}`}
-              </span>
-              {button("Previous match", "↑", matches.length > 0, () => step(-1))}
-              {button("Next match", "↓", matches.length > 0, () => step(1))}
-            </div>
-          </div>
-        </div>
-        {addError && (
-          <p role="alert" className="text-center text-sm text-red-700 dark:text-red-400">
-            {addError}
-          </p>
         )}
 
-        <div className="flex min-h-0 flex-1 flex-col-reverse gap-3 sm:flex-row">
-          {sheets.length > 1 && (
+        <div className={`flex min-h-0 flex-1 flex-col overflow-y-auto min-[900px]:grid min-[900px]:overflow-hidden ${presenting ? "min-[900px]:grid-cols-1" : "min-[900px]:grid-cols-[128px_minmax(0,1fr)_264px]"}`}>
+          <div hidden={presenting} className="flex shrink-0 items-center gap-2 border-b border-line px-2 min-[900px]:min-h-0 min-[900px]:flex-col min-[900px]:items-stretch min-[900px]:gap-0 min-[900px]:border-b-0 min-[900px]:border-r min-[900px]:px-0">
             <PreviewStrip
               sheets={sheets}
               at={at}
@@ -571,63 +859,383 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
               likes={likes}
               onPick={goTo}
               onMove={move}
+              onDelete={onDelete && !disabled ? removeAt : undefined}
             />
-          )}
-          <div
-            ref={scroller}
-            tabIndex={0}
-            aria-label="Pages"
-            onScroll={onScroll}
-            className="relative min-h-0 flex-1 overflow-auto overscroll-contain rounded bg-stone-200 [scrollbar-gutter:stable] dark:bg-stone-950"
-          >
-            {ready ? (
-              <div className="flex w-max min-w-full flex-col items-center gap-4 py-2">
-                {sheets.map((sheet, index) => (
-                  <PreviewSheet
-                    key={sheet[0].id}
-                    id={sheet[0].id}
-                    label={
-                      sheet.length > 1
-                        ? `Page ${index + 1}, ${sheet.length} images`
-                        : `Page ${shared ? index + 1 : number(sheet[0].id)}, from ${fileOf(sheet[0]).name}`
-                    }
-                    {...sizeOf(sheet)}
-                    fileOf={fileOf}
-                    chosen={sheet.length > 1 ? currentId : null}
-                    onChoose={(id) => id !== currentId && onCurrent(id)}
-                    movable={!disabled}
-                    touchMoving={moving}
-                    free={!locked}
-                    onPlace={place}
-                    onStamps={stamp}
-                    scroller={scroller}
-                    marks={matches
-                      .map((match, i) => ({ ...match, active: i === active }))
-                      .filter((match) => match.pageId === sheet[0].id)}
-                  />
-                ))}
-              </div>
-            ) : (
-              <p role="status" className="p-4 text-center text-sm">
-                Loading…
-              </p>
+            {onAddPages && (
+              <button
+                type="button"
+                className="shrink-0 whitespace-nowrap rounded border border-dashed border-control px-3 py-2.5 text-sm font-medium text-ink hover:bg-tint disabled:opacity-40 min-[900px]:m-3 pointer-coarse:min-h-11"
+                disabled={disabled || !ready}
+                title="Add PDF or image pages after this one"
+                onClick={() => pagesInput.current.click()}
+              >
+                + Add pages
+              </button>
             )}
           </div>
+
+          <div className="flex h-[min(72dvh,42rem)] min-w-0 shrink-0 flex-col min-[900px]:h-auto min-[900px]:min-h-0 min-[900px]:shrink">
+            <div className="relative flex min-h-0 flex-1">
+              <div
+                ref={scroller}
+                tabIndex={0}
+                aria-label="Pages"
+                data-no-outline
+                onScroll={onScroll}
+                // A press anywhere but on an added image lets go of the one that was picked.
+                onPointerDown={(event) => {
+                  if (!event.target.closest("[data-stamp]")) setSelectedStamp(null);
+                  const view = event.currentTarget;
+                  if (event.pointerType === "touch") {
+                    fingers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+                    if (fingers.current.size === 2) pinch.current = { spread: spread(), zoom };
+                    return;
+                  }
+                  if (!presenting || event.button !== 0 || event.target.closest("button, input, a")) return;
+                  grab.current = { x: event.clientX, y: event.clientY, left: view.scrollLeft, top: view.scrollTop };
+                  view.setPointerCapture(event.pointerId);
+                  setPanning(true);
+                }}
+                onPointerMove={(event) => {
+                  if (fingers.current.has(event.pointerId)) {
+                    fingers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+                    if (pinch.current && fingers.current.size === 2) zoomTo.current(pinch.current.zoom * (spread() / pinch.current.spread));
+                    return;
+                  }
+                  if (!grab.current) return;
+                  const view = event.currentTarget;
+                  view.scrollLeft = grab.current.left - (event.clientX - grab.current.x);
+                  view.scrollTop = grab.current.top - (event.clientY - grab.current.y);
+                }}
+                onPointerUp={(event) => {
+                  fingers.current.delete(event.pointerId);
+                  if (fingers.current.size < 2) pinch.current = null;
+                  grab.current = null;
+                  setPanning(false);
+                }}
+                onPointerCancel={(event) => {
+                  fingers.current.delete(event.pointerId);
+                  if (fingers.current.size < 2) pinch.current = null;
+                  grab.current = null;
+                  setPanning(false);
+                }}
+                // While dragging the page is free of its snap points; on letting go it settles on a page.
+                style={{ touchAction: "pan-x pan-y", ...(panning ? { scrollSnapType: "none" } : {}) }}
+                className={`relative min-h-0 min-w-0 flex-1 snap-y snap-mandatory overflow-auto overscroll-contain outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${presenting ? (panning ? "cursor-grabbing select-none" : "cursor-grab") : ""}`}
+              >
+                {ready ? (
+                  <div className="flex w-max min-w-full flex-col items-center" style={{ padding: `0 ${area.padX}px` }}>
+                    {sheets.map((sheet, index) => {
+                      const size = sizeOf(sheet);
+                      return (
+                      <div
+                        key={sheet[0].id}
+                        data-slot={sheet[0].id}
+                        // In full screen only the page in view is there, so scrolling cannot reach another.
+                        hidden={presenting && !holds(currentId)(sheet)}
+                        className="flex shrink-0 snap-start items-center justify-center"
+                        style={{ minHeight: Math.max(area.height, size.frame.height) + 2 * area.padY }}
+                      >
+                      <PreviewSheet
+                        cropMarks={!presenting}
+                        id={sheet[0].id}
+                        label={
+                          `Page ${number(sheet[0].id)}, from ${fileOf(sheet[0]).name}`
+                        }
+                        {...size}
+                        fileOf={fileOf}
+                        chosen={picked ? null : currentId}
+                        // Pressing a picture picks the picture, so an added image is let go of.
+                        onChoose={(id) => {
+                          setSelectedStamp(null);
+                          if (id !== currentId) onCurrent(id);
+                        }}
+                        movable={!disabled && !presenting}
+                        touchMoving={moving}
+                        free={!locked}
+                        onPlace={place}
+                        onStamps={stamp}
+                        onTransferStamp={onMoveStamp && transferStamp}
+                        onMovePicture={onMovePicture && ((fromId, toId) => movePictureTo(toId, pageOf(fromId)))}
+                        selectedStamp={selectedStamp}
+                        onSelectStamp={setSelectedStamp}
+                        scroller={scroller}
+                        marks={matches
+                          .map((match, i) => ({ ...match, active: i === active }))
+                          .filter((match) => match.pageId === sheet[0].id)}
+                      />
+                      </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p role="status" className="p-4 text-center text-sm">
+                    Loading…
+                  </p>
+                )}
+              </div>
+              {presenting && zoomBlock(`${group} absolute left-5 top-3 z-10 shadow-sheet min-[900px]:left-6`)}
+              {presenting && (
+                <button
+                  type="button"
+                  className="absolute right-5 top-3 z-10 flex size-10 items-center justify-center rounded-full bg-surface text-ink shadow-sheet hover:bg-tint min-[900px]:right-6 pointer-coarse:size-11"
+                  aria-label="Exit full screen"
+                  title="Exit full screen (Esc)"
+                  onClick={togglePresenting}
+                >
+                  <ExitFullscreenIcon size={20} />
+                </button>
+              )}
+              {button("Previous page", <ChevronLeftIcon size={22} />, at > 0, () => goTo(at - 1), `${round} left-2 min-[900px]:left-4`)}
+              {button("Next page", <ChevronRightIcon size={22} />, at < sheets.length - 1, () => goTo(at + 1), `${round} right-5 min-[900px]:right-6`)}
+            </div>
+            <div hidden={presenting} className="relative shrink-0">
+              <label className="flex h-14 shrink-0 items-center justify-center gap-2 whitespace-nowrap text-sm font-medium">
+                <span className="select-none">Page</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  aria-label="Go to page"
+                  className="h-10 w-16 rounded border border-control bg-surface px-1 text-center text-base text-ink lg:text-sm pointer-coarse:h-11"
+                  value={typed ?? at + 1}
+                  onFocus={(event) => event.target.select()}
+                  onChange={(event) => setTyped(event.target.value)}
+                  onBlur={jump}
+                  onKeyDown={(event) => event.key === "Enter" && jump()}
+                />
+                <span className="select-none">of {sheets.length}</span>
+              </label>
+              {(
+                <button
+                  type="button"
+                  className="absolute right-5 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-surface text-ink shadow-sheet hover:bg-tint min-[900px]:right-6 pointer-coarse:size-11"
+                  aria-label="Full screen"
+                  title="Full screen (F)"
+                  onClick={togglePresenting}
+                >
+                  <FullscreenIcon size={20} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <aside
+            hidden={presenting}
+            aria-label="Page tools"
+            className="flex min-h-0 shrink-0 flex-col px-3 pb-3 min-[900px]:p-4"
+          >
+            <div className="relative flex min-h-0 flex-1 flex-col">
+              <div className="min-h-0 flex-1 overflow-y-auto rounded bg-surface p-4">
+                {isImage && !picked && !fileOf(current).blank && (
+                  <>
+                    <section aria-labelledby="preview-picture">
+                      <h2 id="preview-picture" className={heading}>
+                        Picture
+                      </h2>
+                      <div className="mt-3 flex items-start gap-4">
+                        <AlignPad cells={cells} columns={padColumns.length} onPick={alignTo} />
+                        <div className="flex min-w-0 flex-col gap-3 pt-1">
+                          {keepRatio}
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-2 text-left text-sm font-medium text-ink disabled:text-muted disabled:opacity-70 pointer-coarse:min-h-11"
+                            aria-label="Reset position"
+                            title="Reset position"
+                            disabled={disabled || !current.place}
+                            onClick={() => place(currentId)}
+                          >
+                            <RotateLeftIcon size={16} />
+                            Reset
+                          </button>
+                        </div>
+                      </div>
+                      {onMovePicture && sheets.length > 1 && (
+                        <label className="mt-3 block text-sm font-medium text-ink">
+                          Move picture to page
+                          <Dropdown
+                            className="mt-1 h-10 w-full rounded border border-control bg-surface px-2 text-sm text-ink pointer-coarse:min-h-11"
+                            value=""
+                            placeholder="Choose a page…" title="Puts this picture on that page as an added image, and leaves this page white"
+                            disabled={disabled || !ready}
+                            options={sheets.filter((sheet) => sheet[0].id !== current.id).map((sheet) => ({ value: sheet[0].id, label: `Page ${number(sheet[0].id)}` }))}
+                            onChange={movePictureTo}
+                          />
+                        </label>
+                      )}
+                      {stamps.length > 0 && pageLayer}
+                      <div className="mt-3 hidden pointer-coarse:block">
+                        <button title="Move the image with a touch: tap to switch it on, then drag" type="button" className={`${ctl} w-full`} aria-pressed={moving} onClick={() => setMoving(!moving)}>
+                          Move image
+                        </button>
+                      </div>
+                    </section>
+                    <hr className="my-4 border-line" />
+                  </>
+                )}
+                {picked && (
+                  <>
+                    <section aria-labelledby="preview-image">
+                      <h2 id="preview-image" className={heading}>
+                        Image
+                      </h2>
+                      <div className="mt-3 flex items-start gap-4">
+                        {stampCells.length > 0 && <AlignPad cells={stampCells} columns={stampColumns.length} onPick={alignStampTo} />}
+                        <div className="flex min-w-0 flex-col gap-3 pt-1">{keepRatio}</div>
+                      </div>
+                      <div className="mt-3 grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          className={ctl}
+                          title="Draw this image over the others"
+                          disabled={disabled || !layerFor(picked.id).front}
+                          onClick={() => restackBy(picked.id, true)}
+                        >
+                          To front
+                        </button>
+                        <button
+                          type="button"
+                          className={ctl}
+                          title="Draw this image under the others"
+                          disabled={disabled || !layerFor(picked.id).back}
+                          onClick={() => restackBy(picked.id, false)}
+                        >
+                          To back
+                        </button>
+                      </div>
+                      {onMoveStamp && sheets.length > 1 && (
+                        <label className="mt-3 block text-sm font-medium text-ink">
+                          Move image to page
+                          <Dropdown
+                            className="mt-1 h-10 w-full rounded border border-control bg-surface px-2 text-sm text-ink pointer-coarse:min-h-11"
+                            value=""
+                            placeholder="Choose a page…"
+                            disabled={disabled || !ready}
+                            options={sheets.filter((sheet) => sheet[0].id !== current.id).map((sheet) => ({ value: sheet[0].id, label: `Page ${number(sheet[0].id)}` }))}
+                            onChange={moveImageTo}
+                          />
+                        </label>
+                      )}
+                      <div className="mt-2 flex flex-col gap-2">
+                        <button title="Take the selected image off this page" type="button" className={`${ctl} w-full`} disabled={disabled} onClick={removePicked}>
+                          Remove image
+                        </button>
+                        <button title="Add one more image on top of this page" type="button" className={`${ctl} w-full`} disabled={disabled || !ready} onClick={() => addInput.current.click()}>
+                          Add another image
+                        </button>
+                      </div>
+                    </section>
+                    <hr className="my-4 border-line" />
+                  </>
+                )}
+                <section aria-labelledby="preview-page" className="flex flex-col gap-3">
+                  <h2 id="preview-page" className={heading}>
+                    Page {pageNumber}
+                  </h2>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" className={ctl} aria-label="Rotate left" title="Rotate left" disabled={disabled} onClick={() => rotate(currentId, -90)}>
+                      <RotateLeftIcon size={16} />
+                      Left
+                    </button>
+                    <button type="button" className={ctl} aria-label="Rotate right" title="Rotate right" disabled={disabled} onClick={() => rotate(currentId, 90)}>
+                      <RotateRightIcon size={16} />
+                      Right
+                    </button>
+                  </div>
+                  <ShapeSelect stacked value={sheets[at][0].orientation ?? ""} disabled={disabled} onChange={(orientation) => shape(currentId, orientation)} />
+                  {onMoveTo && sheets.length > 1 && <MoveTo stacked total={sheets.length} disabled={disabled} className={ctl} onMove={send} />}
+                  {onDelete && (
+                    <button type="button" className={`${ctl} w-full`} title="Delete this page" disabled={disabled} onClick={removePage}>
+                      <TrashIcon size={16} />
+                      Delete page
+                    </button>
+                  )}
+                </section>
+                {/* A PDF page has no Picture section, so its layer buttons are on their own. */}
+                {!isImage && !picked && stamps.length > 0 && (
+                  <>
+                    <hr className="my-4 border-line" />
+                    <section aria-labelledby="preview-layer">
+                      <h2 id="preview-layer" className={heading}>
+                        Page layer
+                      </h2>
+                      {pageLayer}
+                    </section>
+                  </>
+                )}
+                {!picked && (
+                  <>
+                    <hr className="my-4 border-line" />
+                    <button
+                      type="button"
+                      className={`${ctl} w-full font-semibold`}
+                      disabled={disabled || !ready}
+                      title={isImage ? "Add an image on top of this picture" : "Add an image on top of this PDF page"}
+                      onClick={() => addInput.current.click()}
+                    >
+                      Add image
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          </aside>
         </div>
 
+        <input
+          ref={pagesInput}
+          type="file"
+          multiple
+          hidden
+          data-testid="preview-pages-input"
+          accept={FILE_ACCEPT}
+          onChange={(event) => {
+            const files = Array.from(event.target.files);
+            event.target.value = "";
+            if (!files.length) return;
+            // After the last page of the output page being looked at.
+            const holding = sheets[at];
+            say(`Adding ${files.length === 1 ? files[0].name : `${files.length} files`} after page ${number(holding[holding.length - 1].id)}.`);
+            onAddPages(files, holding[holding.length - 1].id);
+          }}
+        />
+        <input
+          ref={addInput}
+          type="file"
+          hidden
+          data-testid="stamp-input"
+          multiple
+          accept={IMAGE_ACCEPT}
+          onChange={(event) => {
+            const picked = Array.from(event.target.files);
+            event.target.value = "";
+            if (picked.length > 0) addImages(picked);
+          }}
+        />
+
         {/* Always present, so that screen readers hear each new message. */}
-        <div role="status" className="pointer-events-none absolute inset-x-0 bottom-7 flex justify-center">
+        <div role="status" className="pointer-events-none absolute inset-x-0 bottom-20 flex justify-center">
           {notice && (
-            <p className="pointer-events-auto flex items-center gap-3 rounded-lg bg-stone-900 px-4 py-2 text-sm text-white shadow-lg dark:bg-stone-100 dark:text-stone-900">
+            <p className="pointer-events-auto flex items-center gap-3 rounded bg-ink px-4 py-2 text-sm text-surface shadow-sheet">
               {notice.text}
               {canUndo && notice.text !== "Change undone" && (
-                <button type="button" className="font-medium underline pointer-coarse:min-h-11" onClick={takeBack}>
+                <button title="Undo the last change" type="button" className="font-medium underline pointer-coarse:min-h-11" onClick={takeBack}>
                   Undo
                 </button>
               )}
             </p>
           )}
         </div>
+        {presenting && (
+          <div role="status" className="pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-start gap-1.5 px-5 min-[900px]:px-6">
+            <p className="flex max-w-full select-none items-center gap-3 rounded-full bg-ink/80 px-4 py-1.5 text-sm text-surface shadow-sheet">
+              <span className="font-medium">
+                Page {number(currentId)} of {sheets.length}
+              </span>
+              <span className="truncate opacity-75">{fileOf(current).name}</span>
+            </p>
+            {hint && <p className="rounded-full bg-ink/80 px-3 py-1 text-xs text-surface">← → change page · Esc leaves full screen</p>}
+          </div>
+        )}
       </div>
     </dialog>
   );

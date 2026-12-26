@@ -1,12 +1,10 @@
 import { Fragment } from "react";
+import Dropdown from "./Dropdown";
 import { convertMargin, MARGIN_UNITS, marginNumber } from "@/lib/layout";
 
 const FIELDS = [
   ["size", "Page size", { a4: "A4", letter: "Letter", original: "Original image size" }],
   ["orientation", "Orientation", { auto: "Match the image", portrait: "Portrait", landscape: "Landscape" }],
-  ["perPage", "Images per page", { 1: "1", 2: "2", 4: "4", 6: "6" }],
-  ["position", "Vertical position", { top: "Top", center: "Middle", bottom: "Bottom" }],
-  ["align", "Horizontal position", { left: "Left", center: "Center", right: "Right" }],
   ["margin", "Margin", { none: "None", small: "Small (6 mm / 0.25 in)", medium: "Medium (13 mm / 0.5 in)", normal: "Normal (25 mm / 1 in)", custom: "Custom" }],
   ["quality", "Image quality", { best: "Best (largest file)", balanced: "Balanced", small: "Smallest file" }],
 ];
@@ -18,7 +16,8 @@ const MODES = {
 };
 
 const select =
-  "mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-base disabled:opacity-40 lg:text-sm dark:border-stone-700 dark:bg-stone-900";
+  "mt-1 w-full rounded-lg border border-control bg-surface px-3 py-2 text-base text-ink disabled:opacity-40 lg:text-sm";
+const choicesOf = (choices) => Object.entries(choices).map(([value, label]) => ({ value, label }));
 
 /** The number and unit under Margin, for a margin of the user's own. */
 function CustomMargin({ value, unit, disabled, onChange }) {
@@ -45,19 +44,20 @@ function CustomMargin({ value, unit, disabled, onChange }) {
         </label>
         <label>
           Unit
-          <select
+          <Dropdown
             className={select}
             value={unit}
             disabled={disabled}
+            options={[
+              { value: "mm", label: "mm" },
+              { value: "in", label: "inches" },
+            ]}
             // The number stays as typed; the unit says what it means.
-            onChange={(event) => onChange(marginNumber(value, event.target.value), event.target.value)}
-          >
-            <option value="mm">mm</option>
-            <option value="in">inches</option>
-          </select>
+            onChange={(next) => onChange(marginNumber(value, next), next)}
+          />
         </label>
       </div>
-      <p className="mt-1 text-stone-600 dark:text-stone-400">
+      <p className="mt-1 text-muted">
         About {convertMargin(value, unit, other)} {other}. Up to {max} {unit}.
       </p>
     </div>
@@ -70,7 +70,6 @@ export default function ImageOptions({ options, hasImages, hasPdf, pdfMargin, di
   // Images that follow PDF pages take their size and shape from them.
   const following = options.pages === "match" && hasPdf;
 
-  const shared = options.perPage > 1;
   // Following needs both kinds of file. Until then "match" behaves like keeping, so it
   // stands in for it, and images still follow once both are added.
   const mixed = hasImages && hasPdf;
@@ -79,7 +78,7 @@ export default function ImageOptions({ options, hasImages, hasPdf, pdfMargin, di
 
   /** The choices that make sense for a setting, or null to hide it. */
   function choicesFor(key, choices) {
-    if (["quality", "perPage", "position", "align"].includes(key)) return hasImages ? choices : null;
+    if (key === "quality") return hasImages ? choices : null;
     if (key === "margin") {
       if (!pdfMargin) return choices;
       const [sides, ends] = pdfMargin.map((points) => Math.round((points * 25.4) / 72));
@@ -88,29 +87,24 @@ export default function ImageOptions({ options, hasImages, hasPdf, pdfMargin, di
       return { none, pdf: `Same as my PDF (${size})`, ...rest };
     }
     if (!all && (!hasImages || following)) return null;
-    // Shared and converted pages all have one shape, so it cannot depend on an image.
-    if (!all && !shared) return choices;
+    // Converted pages all have one shape, so it cannot depend on an image.
+    if (!all) return choices;
     const { original, auto, ...fixed } = choices;
     return fixed;
   }
 
   return (
     <section className="space-y-2">
-      <h2 className="font-medium">Page layout</h2>
+      
       <label className="block text-sm">
         Page sizes
-        <select
+        <Dropdown
           className={select}
           value={mode}
           disabled={disabled}
-          onChange={(event) => onChange({ ...options, pages: event.target.value })}
-        >
-          {Object.entries(modes).map(([value, text]) => (
-            <option key={value} value={value}>
-              {text}
-            </option>
-          ))}
-        </select>
+          options={choicesOf(modes)}
+          onChange={(next) => onChange({ ...options, pages: next })}
+        />
       </label>
       {FIELDS.map(([key, label, every]) => {
         const choices = choicesFor(key, every);
@@ -120,21 +114,16 @@ export default function ImageOptions({ options, hasImages, hasPdf, pdfMargin, di
           <Fragment key={key}>
             <label className="block text-sm">
               {label}
-              <select
+              <Dropdown
                 className={select}
                 value={value}
-                disabled={disabled || (key === "orientation" && options.size === "original" && !all && !shared)}
-                onChange={(event) => onChange({ ...options, [key]: event.target.value })}
-              >
-                {Object.entries(choices).map(([value, text]) => (
-                  <option key={value} value={value}>
-                    {text}
-                  </option>
-                ))}
-              </select>
+                disabled={disabled || (key === "orientation" && options.size === "original" && !all)}
+                options={choicesOf(choices)}
+                onChange={(next) => onChange({ ...options, [key]: next })}
+              />
             </label>
             {key === "margin" && hasPdf && (
-            <p className="text-sm text-stone-600 dark:text-stone-400">
+            <p className="text-sm text-muted">
               {value === "pdf"
                 ? "Image pages copy your PDF’s margin. PDF pages stay as they are."
                 : "Adds space around what’s already on the page."}
@@ -152,7 +141,7 @@ export default function ImageOptions({ options, hasImages, hasPdf, pdfMargin, di
         );
       })}
       {following && hasImages && (
-        <p className="text-sm text-stone-600 dark:text-stone-400">
+        <p className="text-sm text-muted">
           Each image page takes its size from the PDF page before it.
         </p>
       )}

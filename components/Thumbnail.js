@@ -1,10 +1,44 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { sheetFor } from "@/lib/layout";
 import { paintStamps } from "@/lib/stamps";
 
 const WIDTH = 160;
+
+/** The images added on a picture, laid over its whole page. They are in thousandths of the page. */
+export function StampLayer({ stamps: all, aspect, under = false }) {
+  // Those marked behind go under the picture, the rest over it.
+  const stamps = useMemo(() => all.filter((stamp) => Boolean(stamp.behind) === under), [all, under]);
+  const [urls, setUrls] = useState([]);
+  useEffect(() => {
+    const made = stamps.map((stamp) => URL.createObjectURL(stamp.file));
+    setUrls(made);
+    return () => made.forEach((url) => URL.revokeObjectURL(url));
+  }, [stamps]);
+  return stamps.map((stamp, i) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      key={stamp.id}
+      src={urls[i]}
+      alt=""
+      draggable={false}
+      className="absolute max-w-none"
+      style={{
+        left: `${(stamp.cx - stamp.width / 2) / 10}%`,
+        top: `${stamp.cy / 10 - (stamp.height / 10) * (aspect / 2)}%`,
+        width: `${stamp.width / 10}%`,
+        // Sizes are in thousandths of the picture's width; the layer's height is its own.
+        height: `${(stamp.height / 10) * aspect}%`,
+      }}
+    />
+  ));
+}
+
+/** A page's shape in words, for the picture's description. */
+function orientationOf(width, height) {
+  return width > height ? "landscape" : width < height ? "portrait" : "square";
+}
 
 /** Renders one page, only once it scrolls into view. */
 export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like, place, stamps }) {
@@ -27,8 +61,9 @@ export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like
       const scale = WIDTH / page.getViewport({ scale: 1 }).width;
       const viewport = page.getViewport({ scale });
       const canvas = document.createElement("canvas");
-      canvas.width = Math.ceil(viewport.width);
-      canvas.height = Math.ceil(viewport.height);
+      // Whole pixels only: a partly painted last row would show as a pale line.
+      canvas.width = Math.floor(viewport.width + 0.001);
+      canvas.height = Math.floor(viewport.height + 0.001);
       await page.render({ canvas, viewport }).promise;
       if (stamps?.length) await paintStamps(canvas, viewport, stamps);
       const blob = await new Promise((resolve) => canvas.toBlob(resolve));
@@ -57,14 +92,40 @@ export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like
 
   const sideways = rotation % 180 !== 0;
   const shown = natural && (sideways ? [natural[1], natural[0]] : natural);
-  const bare = item.kind === "image" && layout.perPage > 1;
-  const sheet = shown && !bare && sheetFor(...shown, item.kind === "image", layout, like, place);
-  const alt = `${item.name}, page ${pageNumber}`;
+  const sheet = shown && sheetFor(...shown, item.kind === "image", layout, like, place);
+  // The page as it will come out: its own shape, or the sheet it is placed on.
+  const [pageWidth, pageHeight] = (sheet ? sheet.page : shown) ?? [];
+  const alt = `${item.name}, page ${pageNumber}${pageWidth ? `, ${orientationOf(pageWidth, pageHeight)}` : ""}`;
   const measure = (event) => setNatural([event.target.naturalWidth, event.target.naturalHeight]);
 
   let content;
   if (!src) {
     content = <span className="text-xs text-stone-500">{failed ? "No preview" : "Loading…"}</span>;
+  } else if (!sheet && item.kind === "image" && stamps?.length && shown) {
+    // The picture, and the images on it, in a frame the shape of the picture as turned.
+    const [across, down] = shown;
+    content = (
+      <div
+        className={`relative bg-white ${across > down ? "w-full" : "h-full"}`}
+        style={{ aspectRatio: `${across} / ${down}` }}
+      >
+        <StampLayer stamps={stamps} aspect={across / down} under />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={src}
+          alt={alt}
+          draggable={false}
+          onLoad={measure}
+          className="absolute left-1/2 top-1/2 max-w-none"
+          style={{
+            width: `${(sideways ? down / across : 1) * 100}%`,
+            height: `${(sideways ? across / down : 1) * 100}%`,
+            transform: `translate(-50%, -50%) rotate(${rotation}deg)`,
+          }}
+        />
+        <StampLayer stamps={stamps} aspect={across / down} />
+      </div>
+    );
   } else if (!sheet) {
     content = (
       // eslint-disable-next-line @next/next/no-img-element
@@ -73,7 +134,7 @@ export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like
         alt={alt}
         draggable={false}
         onLoad={measure}
-        className="max-h-full max-w-full shadow-sm"
+        className="max-h-full max-w-full bg-white"
         style={{ transform: `rotate(${rotation}deg)` }}
       />
     );
@@ -83,9 +144,14 @@ export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like
     const { box } = sheet;
     content = (
       <div
-        className={`relative shadow-sm ring-1 ring-stone-300 ${width > height ? "w-full" : "h-full"}`}
+        className={`relative bg-white ring-1 ring-stone-300 ${width > height ? "w-full" : "h-full"}`}
         style={{ aspectRatio: `${width} / ${height}` }}
       >
+        {item.kind === "image" && stamps?.length > 0 && (
+          <div className="absolute inset-0">
+            <StampLayer stamps={stamps} aspect={width / height} under />
+          </div>
+        )}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={src}
@@ -101,13 +167,18 @@ export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like
             transform: `translate(-50%, -50%) rotate(${rotation}deg)`,
           }}
         />
+        {item.kind === "image" && stamps?.length > 0 && (
+          <div className="absolute inset-0">
+            <StampLayer stamps={stamps} aspect={width / height} />
+          </div>
+        )}
       </div>
     );
   }
 
   return (
     // The box is square so a rotated page still fits inside it.
-    <div ref={holder} className="flex aspect-square items-center justify-center bg-white p-1">
+    <div ref={holder} className="flex aspect-square items-center justify-center bg-ground p-1">
       {content}
     </div>
   );

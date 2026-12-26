@@ -3,12 +3,13 @@
 import { useEffect, useState } from "react";
 import { stampBox } from "@/lib/stamps";
 import { guidesFor } from "@/lib/snap";
+import { clearThumb, lightThumb } from "@/lib/thumbs";
 import Guides from "./Guides";
 import ResizeHandles from "./ResizeHandles";
 import useDragResize from "./useDragResize";
 
 /** One added image on a PDF page in the preview: drag it, resize it or remove it. */
-export default function Stamp({ stamp, viewport, movable, free, inset, onChange, onRemove }) {
+export default function Stamp({ stamp, viewport, movable, free, inset, selected = false, onSelect, onChange, onRemove, onTransfer }) {
   const [src, setSrc] = useState(null);
   const box = stampBox(stamp, viewport);
 
@@ -33,7 +34,12 @@ export default function Stamp({ stamp, viewport, movable, free, inset, onChange,
     guides,
     free,
     enabled: () => movable,
-    onEnd(end) {
+    onStart: () => onSelect?.(stamp.id),
+    onEnd(end, event) {
+      // Let go over another page's thumbnail in the list: the image goes to that page, as it was.
+      const thumb = onTransfer && clearThumb(event);
+      // The thumbnail of its own page is no move; the image is just dropped there.
+      if (thumb && onTransfer(thumb.dataset.thumb)) return;
       const [cx, cy] = viewport.convertToPdfPoint(end.left + end.width / 2, end.top + end.height / 2);
       // On a quarter-turned stamp, the width on screen is the image's height.
       const changed = [end.width / box.width, end.height / box.height];
@@ -41,6 +47,26 @@ export default function Stamp({ stamp, viewport, movable, free, inset, onChange,
       onChange({ ...stamp, cx, cy, width: stamp.width * wider, height: stamp.height * taller });
     },
   });
+
+  // On a picture, a press here must not also move the picture the image sits on.
+  const bindHere = (handle) => {
+    const own = bind(handle);
+    return {
+      ...own,
+      onPointerDown: (event) => {
+        event.stopPropagation();
+        own.onPointerDown(event);
+      },
+      onPointerMove: (event) => {
+        // Dragging the whole image, not a handle: show which thumbnail it would go to.
+        if (!handle && onTransfer && event.buttons && src) {
+          const turned = box.angle % 180 !== 0;
+          lightThumb(event, { src, width: turned ? shown.height : shown.width, height: turned ? shown.width : shown.height, angle: box.angle });
+        }
+        own.onPointerMove(event);
+      },
+    };
+  };
 
   // The image is turned inside its box, so a quarter turn swaps its sides.
   const sideways = box.angle % 180 !== 0;
@@ -51,9 +77,9 @@ export default function Stamp({ stamp, viewport, movable, free, inset, onChange,
       {hit && <Guides guides={guides} hit={hit} bounds={bounds} />}
       <div
         data-stamp={stamp.id}
-        className={`group absolute ${movable ? "cursor-move touch-none select-none outline-1 outline-dashed outline-stone-500" : ""}`}
+        className={`group absolute ${movable ? `cursor-move touch-none select-none outline-dashed ${selected ? "outline-2 outline-[#0f766e]" : "outline-1 outline-[#8d879d]"}` : ""}`}
         style={{ left: shown.left, top: shown.top, width: shown.width, height: shown.height }}
-        {...bind()}
+        {...bindHere()}
       >
         {src && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -71,7 +97,7 @@ export default function Stamp({ stamp, viewport, movable, free, inset, onChange,
               type="button"
               aria-label={`Remove ${stamp.file.name}`}
               title="Remove image"
-              className="absolute -right-3 -top-3 z-10 flex size-6 items-center justify-center rounded-full border-2 border-white bg-stone-900 text-sm leading-none text-white"
+              className={`absolute -right-3 -top-3 z-10 flex size-6 items-center justify-center rounded-full border-2 border-white bg-[#0f766e] text-sm leading-none text-white focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:size-8 ${selected ? "" : "opacity-0"}`}
               // Keeps a press here from starting a drag.
               onPointerDown={(event) => event.stopPropagation()}
               onClick={onRemove}
@@ -79,7 +105,7 @@ export default function Stamp({ stamp, viewport, movable, free, inset, onChange,
               ×
             </button>
             {/* The remove button has the top right corner. */}
-            <ResizeHandles bind={bind} skip="1,-1" />
+            <ResizeHandles bind={bindHere} skip="1,-1" shown={selected} />
           </>
         )}
       </div>

@@ -19,6 +19,7 @@ async function version(list) {
 // OCR files are large and each device needs only one engine, so they are cached on use.
 const ocr = files.filter((file) => file.startsWith("vendor/tesseract/"));
 const shell = files.filter((file) => !ocr.includes(file));
+// The app is the home page, which is exported as index.html.
 const url = (file) => `${base}/${file === "index.html" ? "" : encodeURI(file)}`;
 
 const template = await readFile("scripts/sw-template.js", "utf8");

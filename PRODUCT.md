@@ -32,6 +32,7 @@ Privacy the user can check for themselves: there is no upload endpoint or server
 ## Capabilities and Constraints
 
 - Input: PDF, JPG, PNG, WebP, HEIC, DNG (embedded preview), GIF, BMP and AVIF.
+- Documents are turned into a PDF in the browser when they are added, and then are handled as any PDF: DOCX, ODT, ODS, ODP, RTF, HTML, Markdown, TXT, CSV, XLSX and PPTX. Text, headings, lists, tables, pictures and links come through; the layout is the app's own approximation, not the original's. Only Latin-script text is drawn (the standard PDF fonts), so other scripts appear as ?, and the file is told about it. Headers, footers, footnotes, charts, diagrams and pictures linked from the web are left out. The old binary formats (.doc, .xls, .ppt), Pages, Numbers and Keynote are refused with a message.
 - Page work: select, reorder, move to a page number, rotate, delete, set orientation, undo and redo, preview with zoom, thumbnails and text search.
 - Image work: page size, margins, several images per page, position, drag and resize with guide lines, adding an image on top of a PDF page.
 - Export: one PDF, selected pages, or split into several files (ZIP). File names can be composed from snippets.
