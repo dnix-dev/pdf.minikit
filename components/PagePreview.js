@@ -20,6 +20,7 @@ import {
   ExitFullscreenIcon,
   FullscreenIcon,
   HideUiIcon,
+  ImagePlusIcon,
   RedoIcon,
   RotateLeftIcon,
   RotateRightIcon,
@@ -64,6 +65,9 @@ const group =
 const round =
   "absolute top-1/2 z-10 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-surface text-ink shadow-sheet aria-disabled:opacity-40 lg:size-12";
 const heading = "font-display text-xl font-bold leading-tight text-ink";
+// The rotate buttons under the page number.
+const turn =
+  "flex h-10 items-center justify-center rounded-md bg-tint text-ink transition-colors duration-150 hover:bg-ground/60 disabled:opacity-40 pointer-coarse:h-11";
 
 /**
  * Nine places to put a picture: the rows are top, middle and bottom, the columns left, centre and right.
@@ -1065,7 +1069,24 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
             className="flex min-h-0 shrink-0 flex-col px-3 pb-3 min-[900px]:p-4"
           >
             <div className="relative flex min-h-0 flex-1 flex-col">
-              <div className="min-h-0 flex-1 overflow-y-auto rounded bg-surface p-4">
+              <div className="flex min-h-0 flex-1 flex-col rounded bg-surface">
+                <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
+                  <div className="flex flex-col gap-3">
+                    <h2 id="preview-page" className="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap font-display text-base font-bold leading-tight text-ink">
+                      <span>Page {pageNumber}</span>
+                      <span className="font-sans text-xs font-normal text-muted">of {sheets.length}</span>
+                    </h2>
+                    {/* The rotate buttons, in a row of their own under the title. */}
+                    <div className="grid grid-cols-2 gap-2">
+                      <button type="button" className={turn} aria-label="Rotate left" title="Rotate left" disabled={disabled} onClick={() => rotate(currentId, -90)}>
+                        <RotateLeftIcon size={18} />
+                      </button>
+                      <button type="button" className={turn} aria-label="Rotate right" title="Rotate right" disabled={disabled} onClick={() => rotate(currentId, 90)}>
+                        <RotateRightIcon size={18} />
+                      </button>
+                    </div>
+                  </div>
+                  <ShapeSelect stacked value={sheets[at][0].orientation ?? ""} disabled={disabled} onChange={(orientation) => shape(currentId, orientation)} />
                 {isImage && !picked && !fileOf(current).blank && (
                   <>
                     <section aria-labelledby="preview-picture">
@@ -1109,7 +1130,6 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                         </button>
                       </div>
                     </section>
-                    <hr className="my-4 border-line" />
                   </>
                 )}
                 {picked && (
@@ -1164,36 +1184,25 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                         </button>
                       </div>
                     </section>
-                    <hr className="my-4 border-line" />
                   </>
                 )}
-                <section aria-labelledby="preview-page" className="flex flex-col gap-3">
-                  <h2 id="preview-page" className={heading}>
-                    Page {pageNumber}
-                  </h2>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button type="button" className={ctl} aria-label="Rotate left" title="Rotate left" disabled={disabled} onClick={() => rotate(currentId, -90)}>
-                      <RotateLeftIcon size={16} />
-                      Left
-                    </button>
-                    <button type="button" className={ctl} aria-label="Rotate right" title="Rotate right" disabled={disabled} onClick={() => rotate(currentId, 90)}>
-                      <RotateRightIcon size={16} />
-                      Right
-                    </button>
-                  </div>
-                  <ShapeSelect stacked value={sheets[at][0].orientation ?? ""} disabled={disabled} onChange={(orientation) => shape(currentId, orientation)} />
                   {onMoveTo && sheets.length > 1 && <MoveTo stacked total={sheets.length} disabled={disabled} className={ctl} onMove={send} />}
-                  {onDelete && (
-                    <button type="button" className={`${ctl} w-full`} title="Delete this page" disabled={disabled} onClick={removePage}>
-                      <TrashIcon size={16} />
-                      Delete page
+                  {/* Full width, but grey like the other tools so it does not shout. */}
+                  {!picked && (
+                    <button
+                      type="button"
+                      className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-tint text-sm font-semibold text-ink transition-colors duration-150 hover:bg-ground/60 disabled:opacity-40 pointer-coarse:h-14"
+                      title={isImage ? "Add an image on top of this picture" : "Add an image on top of this PDF page"}
+                      disabled={disabled || !ready}
+                      onClick={() => addInput.current.click()}
+                    >
+                      <ImagePlusIcon size={18} />
+                      Add image
                     </button>
                   )}
-                </section>
                 {/* A PDF page has no Picture section, so its layer buttons are on their own. */}
                 {!isImage && !picked && stamps.length > 0 && (
                   <>
-                    <hr className="my-4 border-line" />
                     <section aria-labelledby="preview-layer">
                       <h2 id="preview-layer" className={heading}>
                         Page layer
@@ -1202,19 +1211,20 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                     </section>
                   </>
                 )}
-                {!picked && (
-                  <>
-                    <hr className="my-4 border-line" />
+                </div>
+                {onDelete && (
+                  <div className="shrink-0 border-t border-line px-4 py-1">
                     <button
                       type="button"
-                      className={`${ctl} w-full font-semibold`}
-                      disabled={disabled || !ready}
-                      title={isImage ? "Add an image on top of this picture" : "Add an image on top of this PDF page"}
-                      onClick={() => addInput.current.click()}
+                      className="flex h-12 w-full items-center justify-center gap-2 rounded text-sm font-medium text-muted transition-colors duration-150 hover:text-[#d93025] focus-visible:text-[#d93025] disabled:opacity-40 dark:hover:text-[#f28b82] dark:focus-visible:text-[#f28b82] pointer-coarse:h-14"
+                      title="Delete this page"
+                      disabled={disabled}
+                      onClick={removePage}
                     >
-                      Add image
+                      <TrashIcon size={16} />
+                      Delete page
                     </button>
-                  </>
+                  </div>
                 )}
               </div>
             </div>
