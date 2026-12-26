@@ -14,6 +14,12 @@
   /* The accent is ink. The tint is the light grey of a selected or hovered surface. */
   --accent: #201e2b;
   --tint: #ecebf0;
+  /* The text or icon on an accent fill, the accent as text or a line (a pale accent needs a
+     darker one for that), and the accent drawn over a white page. The colour schemes below
+     change these four, and nothing else. */
+  --on-accent: #ffffff;
+  --accent-fg: var(--accent);
+  --on-page: #201e2b;
   /* The ground behind a page thumbnail, so a white page shows its shape. */
   --ground: #dddbe4;
   --sheet-shadow: 0 1px 2px rgba(33, 30, 43, 0.12), 0 16px 40px rgba(33, 30, 43, 0.08);
@@ -28,9 +34,107 @@
   --line: #3a3746;
   --control: #77718a;
   --accent: #e8eaed;
+  --on-accent: #1f1d27;
   --tint: #2a2835;
   --ground: #6f6a82;
   --sheet-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 16px 40px rgba(0, 0, 0, 0.35);
+}
+
+/* The dots of the accent colour picker: each scheme's own accent, in the light and in the dark
+   theme, so a dot always shows the colour that choosing it gives (test/scheme-contrast.test.js). */
+:root {
+  --dot-ink: #201e2b;
+  --dot-blue: #2b64c9;
+  --dot-purple: #6c3cd1;
+  --dot-orange: #9a4a1b;
+  --dot-pink: #b03066;
+  --dot-maroon: #7a1410;
+  --dot-teal: #317a80;
+  --dot-graphite: #586270;
+}
+:root.dark {
+  --dot-ink: #e8eaed;
+  --dot-blue: #8ab4f8;
+  --dot-purple: #b9a0f5;
+  --dot-orange: #f0a070;
+  --dot-pink: #f08cb0;
+  --dot-maroon: #f08a85;
+  --dot-teal: #7fd1d6;
+  --dot-graphite: #aeb7c4;
+}
+
+/* Colour schemes: the accent colours, besides the default ink. The choice is the data-scheme
+   attribute on <html>, set before the first paint (lib/scheme.js). Each pair of text and fill
+   is at least 4.5:1, and test/scheme-contrast.test.js keeps it so. */
+:root[data-scheme="blue"] {
+  --accent: #2b64c9;
+  --tint: #e8eefa;
+  --on-page: #2b64c9;
+}
+:root.dark[data-scheme="blue"] {
+  --accent: #8ab4f8;
+  --on-accent: #0a1b36;
+  --tint: #232a3d;
+}
+:root[data-scheme="purple"] {
+  --accent: #6c3cd1;
+  --tint: #efe9fb;
+  --on-page: #6c3cd1;
+}
+:root.dark[data-scheme="purple"] {
+  --accent: #b9a0f5;
+  --on-accent: #1c0f3a;
+  --tint: #2a2440;
+}
+:root[data-scheme="orange"] {
+  --accent: #9a4a1b;
+  --tint: #f8ece4;
+  --on-page: #9a4a1b;
+}
+:root.dark[data-scheme="orange"] {
+  --accent: #f0a070;
+  --on-accent: #2e1405;
+  --tint: #382a20;
+}
+:root[data-scheme="pink"] {
+  --accent: #b03066;
+  --tint: #f9e8ef;
+  --on-page: #b03066;
+}
+:root.dark[data-scheme="pink"] {
+  --accent: #f08cb0;
+  --on-accent: #3a0d20;
+  --tint: #3a2530;
+}
+:root[data-scheme="maroon"] {
+  --accent: #7a1410;
+  --tint: #f6e7e6;
+  --on-page: #7a1410;
+}
+:root.dark[data-scheme="maroon"] {
+  --accent: #f08a85;
+  --on-accent: #3a0a08;
+  --tint: #382524;
+}
+:root[data-scheme="teal"] {
+  --accent: #317a80;
+  --tint: #f1f7f8;
+  --on-page: #317a80;
+}
+:root.dark[data-scheme="teal"] {
+  --accent: #7fd1d6;
+  --on-accent: #062a2c;
+  --tint: #1f3335;
+}
+:root[data-scheme="graphite"] {
+  --accent: #586270;
+  --tint: #eceef1;
+  --on-page: #586270;
+}
+:root.dark[data-scheme="graphite"] {
+  --accent: #aeb7c4;
+  --on-accent: #1c2128;
+  --tint: #2c3036;
 }
 
 /* Tokens as Tailwind colours: bg-page, bg-surface, text-ink, text-muted, border-line,
@@ -43,6 +147,8 @@
   --color-line: var(--line);
   --color-control: var(--control);
   --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-accent-fg: var(--accent-fg);
   --color-tint: var(--tint);
   --color-ground: var(--ground);
   --shadow-sheet: var(--sheet-shadow);
@@ -67,7 +173,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-fg);
   outline-offset: 2px;
 }
 
@@ -133,14 +239,14 @@ textarea:focus-visible,
 .cat-wedge:hover,
 .cat-wedge:focus-visible,
 .cat-wedge[data-on] {
-  color: var(--accent);
+  color: var(--accent-fg);
   transform: scale(1.06);
 }
 .cat-wedge:hover > path,
 .cat-wedge:focus-visible > path,
 .cat-wedge[data-on] > path {
   fill: var(--tint);
-  stroke: var(--accent);
+  stroke: var(--accent-fg);
   stroke-width: 2.5;
 }
 @media (prefers-reduced-motion: reduce) {

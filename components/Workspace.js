@@ -42,6 +42,7 @@ import PageTile, { FILE_DRAG } from "./PageTile";
 import { CloseIcon, ImageMoveIcon, ImagePlusIcon, RedoIcon, RotateLeftIcon, RotateRightIcon, TrashIcon, UndoIcon } from "./PreviewIcons";
 import ShapeSelect from "./ShapeSelect";
 import ThemeSelect from "./ThemeSelect";
+import SchemeSelect from "./SchemeSelect";
 import useCatMode from "./useCatMode";
 import useMarquee from "./useMarquee";
 
@@ -639,7 +640,7 @@ export default function Workspace() {
   const group =
     "flex h-10 shrink-0 items-stretch divide-x divide-line overflow-hidden rounded border border-control bg-surface pointer-coarse:h-11";
   const link =
-    "rounded px-1 text-sm font-semibold text-accent underline underline-offset-2 disabled:opacity-40 pointer-coarse:min-h-11 pointer-coarse:px-2";
+    "rounded px-1 text-sm font-semibold text-accent-fg underline underline-offset-2 disabled:opacity-40 pointer-coarse:min-h-11 pointer-coarse:px-2";
   const none = busy || selected.size === 0;
 
   function tile(page) {
@@ -697,7 +698,7 @@ export default function Workspace() {
       }}
     >
       {marquee && (
-        <div aria-hidden className="pointer-events-none absolute z-40 border border-accent bg-accent/15" style={marquee} />
+        <div aria-hidden className="pointer-events-none absolute z-40 border border-accent-fg bg-accent/15" style={marquee} />
       )}
       {/* Always present, so that screen readers hear each file. */}
       <div role="status" className="pointer-events-none fixed inset-x-0 top-3 z-40 flex justify-center px-4">
@@ -715,6 +716,7 @@ export default function Workspace() {
         </div>
         <div className="flex shrink-0 items-center gap-4">
           {hasWork && <p className="text-xs text-muted lg:text-sm max-sm:hidden">Files never leave your device</p>}
+          <SchemeSelect />
           <ThemeSelect />
         </div>
       </header>
@@ -727,7 +729,7 @@ export default function Workspace() {
           {wheel && <CatWheel anchor={wheel} pinned={wheel.pinned} hop={!!catControl.current?.canHop?.()} onPick={pickCatAction} onClose={closeWheel} />}
           <div
             className={`@container relative flex flex-1 flex-col justify-center gap-5 bg-surface px-7 shadow-sheet lg:gap-7 lg:px-28 [@media(max-height:640px)]:gap-3 [@media(max-height:640px)]:lg:gap-3 ${
-              dropping ? "outline-2 -outline-offset-8 outline-dashed outline-accent" : ""
+              dropping ? "outline-2 -outline-offset-8 outline-dashed outline-accent-fg" : ""
             }`}
           >
             <span aria-hidden className="absolute left-2.5 top-2.5 size-6 border-b border-r border-control lg:left-6 lg:top-6 lg:size-7 [@media(max-height:640px)]:size-4" />
@@ -751,7 +753,7 @@ export default function Workspace() {
                     event.target.value = "";
                   }}
                 />
-                <span className="flex h-[52px] items-center justify-center rounded-lg bg-ink px-8 text-[15px] font-semibold text-surface peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent lg:h-14 lg:text-base">
+                <span className="flex h-[52px] items-center justify-center rounded-lg bg-accent px-8 text-[15px] font-semibold text-on-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-fg lg:h-14 lg:text-base">
                   Choose files
                 </span>
               </label>
@@ -899,7 +901,7 @@ export default function Workspace() {
                     </span>
                     <button
                       type="button"
-                      className="inline-flex h-7 w-7 items-center justify-center rounded text-accent hover:bg-tint disabled:opacity-40 pointer-coarse:h-11 pointer-coarse:w-11"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded text-accent-fg hover:bg-tint disabled:opacity-40 pointer-coarse:h-11 pointer-coarse:w-11"
                       disabled={none}
                       data-cat-run
                       title="Clear the selection"

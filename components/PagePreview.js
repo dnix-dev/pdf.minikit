@@ -867,7 +867,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
           {zoomBlock(`${group} order-5 min-[900px]:order-none`, true)}
           <button title="Close the preview"
             type="button"
-            className="order-3 inline-flex h-10 items-center justify-center rounded bg-ink px-5 text-sm font-semibold text-surface hover:opacity-90 min-[900px]:order-none pointer-coarse:min-h-11"
+            className="order-3 inline-flex h-10 items-center justify-center rounded bg-accent px-5 text-sm font-semibold text-on-accent hover:opacity-90 min-[900px]:order-none pointer-coarse:min-h-11"
             onClick={() => dialog.current.close()}
           >
             Done
