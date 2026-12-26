@@ -20,6 +20,7 @@ import {
   ExitFullscreenIcon,
   FullscreenIcon,
   HideUiIcon,
+  ImagePlusIcon,
   RedoIcon,
   RotateLeftIcon,
   RotateRightIcon,
@@ -50,8 +51,8 @@ const COLUMNS = [
 
 // Room round a page in the preview, for its crop marks and the page buttons.
 const PAD_Y = 30;
-// Full screen gives the page the whole view; the controls lie over it.
-const PAD_Y_FULL = 0;
+// Full screen gives the page the whole view; the toolbar lies over it, so Fit leaves its room at the top.
+const PAD_Y_FULL = 56;
 const padXFor = (width) => (width >= 640 ? 72 : 20);
 
 // Buttons: bordered, on the surface. `bare` ones sit inside a bordered group.
@@ -61,9 +62,15 @@ const bare =
   "inline-flex h-full min-w-10 items-center justify-center px-2 text-sm font-medium text-ink hover:bg-tint aria-disabled:opacity-40 aria-disabled:hover:bg-transparent pointer-coarse:min-w-11";
 const group =
   "flex h-10 shrink-0 items-stretch divide-x divide-line overflow-hidden rounded border border-control bg-surface pointer-coarse:h-11";
+// The buttons of the full screen toolbar: no borders of their own.
+const tool =
+  "inline-flex h-9 min-w-9 items-center justify-center rounded px-2 text-sm font-medium text-ink hover:bg-tint aria-disabled:opacity-40 aria-disabled:hover:bg-transparent pointer-coarse:h-11 pointer-coarse:min-w-11";
 const round =
   "absolute top-1/2 z-10 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-surface text-ink shadow-sheet aria-disabled:opacity-40 lg:size-12";
 const heading = "font-display text-xl font-bold leading-tight text-ink";
+// The rotate buttons under the page number.
+const turn =
+  "flex h-10 items-center justify-center rounded-md bg-tint text-ink transition-colors duration-150 hover:bg-ground/60 disabled:opacity-40 pointer-coarse:h-11";
 
 /**
  * Nine places to put a picture: the rows are top, middle and bottom, the columns left, centre and right.
@@ -355,6 +362,17 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     const timer = setTimeout(() => setCleanHint(false), 3000);
     return () => clearTimeout(timer);
   }, [clean]);
+
+  // The button that was pressed to go full screen or clear is gone once the view changes, and focus
+  // would fall to the page behind, so H, F and the arrows would do nothing. The page view takes it.
+  const firstView = useRef(true);
+  useEffect(() => {
+    if (firstView.current) {
+      firstView.current = false;
+      return;
+    }
+    scroller.current?.focus({ preventScroll: true });
+  }, [presenting, clean]);
 
   const togglePresenting = () => setPresenting((on) => !on);
 
@@ -769,7 +787,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     </label>
   );
   // The magnifier and Fit: in the top bar, and over the page in full screen.
-  const zoomBlock = (className) => (
+  const zoomBlock = (className, withFullscreen = false) => (
     <div className={className}>
       {button("Zoom out", "−", zoom > ZOOMS[0], zoomOut, bare)}
       <span className="flex min-w-14 items-center justify-center text-sm font-medium">{Math.round(zoom * 100)}%</span>
@@ -777,6 +795,17 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
       <button type="button" className={`${bare} px-3`} aria-label="Fit page" title="Fit page" onClick={() => changeZoom(1)}>
         Fit
       </button>
+      {withFullscreen && (
+        <button
+          type="button"
+          className={`${bare} !min-w-9 !px-0 pointer-coarse:!min-w-11`}
+          aria-label={presenting ? "Exit fullscreen" : "Enter fullscreen"}
+          title={presenting ? "Exit fullscreen" : "Enter fullscreen"}
+          onClick={togglePresenting}
+        >
+          {presenting ? <ExitFullscreenIcon size={18} /> : <FullscreenIcon size={18} />}
+        </button>
+      )}
     </div>
   );
   const count = `${sheets.length} ${sheets.length === 1 ? "page" : "pages"}`;
@@ -795,7 +824,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
       onKeyDown={onKeyDown}
       // Only the backdrop reports the dialog itself as the target.
       onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}
-      className="m-auto h-[calc(100dvh-1.5rem)] max-h-none w-[calc(100vw-1.5rem)] max-w-[110rem] overflow-hidden rounded-[10px] bg-page p-0 text-ink shadow-sheet backdrop:bg-black/60 lg:h-[calc(100dvh-3rem)] lg:w-[calc(100vw-3rem)]"
+      className={presenting ? "m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden rounded-none bg-page p-0 text-ink backdrop:bg-transparent" : "m-auto h-[calc(100dvh-1.5rem)] max-h-none w-[calc(100vw-1.5rem)] max-w-[110rem] overflow-hidden rounded-[10px] bg-page p-0 text-ink shadow-sheet backdrop:bg-black/60 lg:h-[calc(100dvh-3rem)] lg:w-[calc(100vw-3rem)]"}
     >
       <div className="relative flex h-full flex-col">
         <header hidden={presenting} className="flex min-h-16 shrink-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-line px-3 py-2 min-[900px]:gap-x-3 min-[900px]:px-5">
@@ -835,7 +864,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
             {button("Previous match", <ChevronUpIcon />, matches.length > 0, () => step(-1), `${bare} h-full`)}
             {button("Next match", <ChevronDownIcon />, matches.length > 0, () => step(1), `${bare} h-full`)}
           </div>
-          {zoomBlock(`${group} order-5 min-[900px]:order-none`)}
+          {zoomBlock(`${group} order-5 min-[900px]:order-none`, true)}
           <button title="Close the preview"
             type="button"
             className="order-3 inline-flex h-10 items-center justify-center rounded bg-ink px-5 text-sm font-semibold text-surface hover:opacity-90 min-[900px]:order-none pointer-coarse:min-h-11"
@@ -992,28 +1021,22 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                   </p>
                 )}
               </div>
-              {presenting && !clean && zoomBlock(`${group} absolute left-5 top-3 z-10 shadow-sheet min-[900px]:left-6`)}
               {presenting && !clean && (
-                <button
-                  type="button"
-                  className="absolute right-[72px] top-3 z-10 flex size-10 items-center justify-center rounded-full bg-surface text-ink shadow-sheet hover:bg-tint min-[900px]:right-[76px] pointer-coarse:size-11"
-                  aria-label="Clear display"
-                  title="Clear display: hide the buttons and facts (H)"
-                  onClick={() => setClean(true)}
-                >
-                  <HideUiIcon size={20} />
-                </button>
-              )}
-              {presenting && !clean && (
-                <button
-                  type="button"
-                  className="absolute right-5 top-3 z-10 flex size-10 items-center justify-center rounded-full bg-surface text-ink shadow-sheet hover:bg-tint min-[900px]:right-6 pointer-coarse:size-11"
-                  aria-label="Exit full screen"
-                  title="Exit full screen (Esc)"
-                  onClick={togglePresenting}
-                >
-                  <ExitFullscreenIcon size={20} />
-                </button>
+                <div role="toolbar" aria-label="Full screen tools" className="absolute right-3 top-3 z-10 flex items-center rounded-[8px] bg-surface p-1 shadow-sheet">
+                  {button("Zoom out", "−", zoom > ZOOMS[0], zoomOut, tool)}
+                  <span className="flex min-w-14 items-center justify-center text-sm font-medium">{Math.round(zoom * 100)}%</span>
+                  {button("Zoom in", "+", zoom < ZOOMS.at(-1), zoomIn, tool)}
+                  <button type="button" className={`${tool} px-3`} aria-label="Fit page" title="Fit page" onClick={() => changeZoom(1)}>
+                    Fit
+                  </button>
+                  <span aria-hidden="true" className="mx-1 h-5 w-px bg-line" />
+                  <button type="button" className={tool} aria-label="Clear display" title="Clear display: hide the buttons and facts (H)" onClick={() => setClean(true)}>
+                    <HideUiIcon size={18} />
+                  </button>
+                  <button type="button" className={tool} aria-label="Exit fullscreen" title="Exit fullscreen (Esc)" onClick={togglePresenting}>
+                    <ExitFullscreenIcon size={18} />
+                  </button>
+                </div>
               )}
               {!(presenting && clean) && button("Previous page", <ChevronLeftIcon size={22} />, at > 0, () => goTo(at - 1), `${round} left-2 min-[900px]:left-4`)}
               {!(presenting && clean) && button("Next page", <ChevronRightIcon size={22} />, at < sheets.length - 1, () => goTo(at + 1), `${round} right-5 min-[900px]:right-6`)}
@@ -1034,17 +1057,6 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                 />
                 <span className="select-none">of {sheets.length}</span>
               </label>
-              {(
-                <button
-                  type="button"
-                  className="absolute right-5 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-surface text-ink shadow-sheet hover:bg-tint min-[900px]:right-6 pointer-coarse:size-11"
-                  aria-label="Full screen"
-                  title="Full screen (F)"
-                  onClick={togglePresenting}
-                >
-                  <FullscreenIcon size={20} />
-                </button>
-              )}
             </div>
           </div>
 
@@ -1054,7 +1066,24 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
             className="flex min-h-0 shrink-0 flex-col px-3 pb-3 min-[900px]:p-4"
           >
             <div className="relative flex min-h-0 flex-1 flex-col">
-              <div className="min-h-0 flex-1 overflow-y-auto rounded bg-surface p-4">
+              <div className="flex min-h-0 flex-1 flex-col rounded bg-surface">
+                <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
+                  <div className="flex flex-col gap-3">
+                    <h2 id="preview-page" className="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap font-display text-base font-bold leading-tight text-ink">
+                      <span>Page {pageNumber}</span>
+                      <span className="font-sans text-xs font-normal text-muted">of {sheets.length}</span>
+                    </h2>
+                    {/* The rotate buttons, in a row of their own under the title. */}
+                    <div className="grid grid-cols-2 gap-2">
+                      <button type="button" className={turn} aria-label="Rotate left" title="Rotate left" disabled={disabled} onClick={() => rotate(currentId, -90)}>
+                        <RotateLeftIcon size={18} />
+                      </button>
+                      <button type="button" className={turn} aria-label="Rotate right" title="Rotate right" disabled={disabled} onClick={() => rotate(currentId, 90)}>
+                        <RotateRightIcon size={18} />
+                      </button>
+                    </div>
+                  </div>
+                  <ShapeSelect stacked value={sheets[at][0].orientation ?? ""} disabled={disabled} onChange={(orientation) => shape(currentId, orientation)} />
                 {isImage && !picked && !fileOf(current).blank && (
                   <>
                     <section aria-labelledby="preview-picture">
@@ -1098,7 +1127,6 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                         </button>
                       </div>
                     </section>
-                    <hr className="my-4 border-line" />
                   </>
                 )}
                 {picked && (
@@ -1153,36 +1181,25 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                         </button>
                       </div>
                     </section>
-                    <hr className="my-4 border-line" />
                   </>
                 )}
-                <section aria-labelledby="preview-page" className="flex flex-col gap-3">
-                  <h2 id="preview-page" className={heading}>
-                    Page {pageNumber}
-                  </h2>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button type="button" className={ctl} aria-label="Rotate left" title="Rotate left" disabled={disabled} onClick={() => rotate(currentId, -90)}>
-                      <RotateLeftIcon size={16} />
-                      Left
-                    </button>
-                    <button type="button" className={ctl} aria-label="Rotate right" title="Rotate right" disabled={disabled} onClick={() => rotate(currentId, 90)}>
-                      <RotateRightIcon size={16} />
-                      Right
-                    </button>
-                  </div>
-                  <ShapeSelect stacked value={sheets[at][0].orientation ?? ""} disabled={disabled} onChange={(orientation) => shape(currentId, orientation)} />
                   {onMoveTo && sheets.length > 1 && <MoveTo stacked total={sheets.length} disabled={disabled} className={ctl} onMove={send} />}
-                  {onDelete && (
-                    <button type="button" className={`${ctl} w-full`} title="Delete this page" disabled={disabled} onClick={removePage}>
-                      <TrashIcon size={16} />
-                      Delete page
+                  {/* Full width, but grey like the other tools so it does not shout. */}
+                  {!picked && (
+                    <button
+                      type="button"
+                      className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-tint text-sm font-semibold text-ink transition-colors duration-150 hover:bg-ground/60 disabled:opacity-40 pointer-coarse:h-14"
+                      title={isImage ? "Add an image on top of this picture" : "Add an image on top of this PDF page"}
+                      disabled={disabled || !ready}
+                      onClick={() => addInput.current.click()}
+                    >
+                      <ImagePlusIcon size={18} />
+                      Add image
                     </button>
                   )}
-                </section>
                 {/* A PDF page has no Picture section, so its layer buttons are on their own. */}
                 {!isImage && !picked && stamps.length > 0 && (
                   <>
-                    <hr className="my-4 border-line" />
                     <section aria-labelledby="preview-layer">
                       <h2 id="preview-layer" className={heading}>
                         Page layer
@@ -1191,19 +1208,20 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                     </section>
                   </>
                 )}
-                {!picked && (
-                  <>
-                    <hr className="my-4 border-line" />
+                </div>
+                {onDelete && (
+                  <div className="shrink-0 border-t border-line px-4 py-1">
                     <button
                       type="button"
-                      className={`${ctl} w-full font-semibold`}
-                      disabled={disabled || !ready}
-                      title={isImage ? "Add an image on top of this picture" : "Add an image on top of this PDF page"}
-                      onClick={() => addInput.current.click()}
+                      className="flex h-12 w-full items-center justify-center gap-2 rounded text-sm font-medium text-muted transition-colors duration-150 hover:text-[#d93025] focus-visible:text-[#d93025] disabled:opacity-40 dark:hover:text-[#f28b82] dark:focus-visible:text-[#f28b82] pointer-coarse:h-14"
+                      title="Delete this page"
+                      disabled={disabled}
+                      onClick={removePage}
                     >
-                      Add image
+                      <TrashIcon size={16} />
+                      Delete page
                     </button>
-                  </>
+                  </div>
                 )}
               </div>
             </div>

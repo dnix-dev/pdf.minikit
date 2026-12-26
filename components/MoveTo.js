@@ -37,19 +37,29 @@ export default function MoveTo({ total, disabled, onMove, className, stacked = f
 
   if (stacked) {
     return (
-      <form className="flex flex-col gap-1.5" onSubmit={submit}>
+      <form
+        title={invalid ? hint : `Move this page before or after another page: type the position it should take, 1 to ${total}`}
+        className="flex flex-col gap-1.5"
+        onSubmit={submit}
+      >
         <label htmlFor={`${id}-move`} className="text-[13px] text-muted">
-          Move to position
+          Move page to position
         </label>
-        <div className="flex gap-2">
+        {/* The same box and arrow as the workspace toolbar, in one grey field; Enter sends it too. */}
+        <div className={`flex h-12 items-center rounded-lg bg-tint pl-3.5 pr-1.5 pointer-coarse:h-14 ${invalid ? "ring-1 ring-red-600 dark:ring-red-400" : ""}`}>
           <input
             id={`${id}-move`}
             {...field}
-            placeholder={`1–${total}`}
-            className={`h-10 min-w-0 flex-1 rounded border bg-surface px-3 text-base placeholder:text-muted disabled:opacity-40 lg:text-sm pointer-coarse:h-11 ${invalid ? "border-red-600 text-red-600 dark:border-red-400 dark:text-red-400" : "border-control text-ink"}`}
+            placeholder="#"
+            className={`min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted disabled:opacity-40 ${invalid ? "text-red-600 dark:text-red-400" : "text-ink"}`}
           />
-          <button title="Move the selected pages to this position" type="submit" className={className} disabled={disabled || !typed || invalid}>
-            Move
+          <button
+            type="submit"
+            aria-label="Move"
+            className="flex h-9 w-10 items-center justify-center rounded-md bg-ink text-surface transition-colors duration-150 disabled:bg-transparent disabled:text-muted disabled:opacity-60 pointer-coarse:h-11 pointer-coarse:w-12"
+            disabled={disabled || !typed || invalid}
+          >
+            <ArrowRightIcon size={16} />
           </button>
         </div>
         {invalid && (
