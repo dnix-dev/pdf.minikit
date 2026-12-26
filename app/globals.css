@@ -11,8 +11,9 @@
   --muted: #565163;
   --line: #d3d0dc;
   --control: #8d879d;
-  --accent: #0f766e;
-  --tint: #e0f2ef;
+  /* The accent is ink. The tint is the light grey of a selected or hovered surface. */
+  --accent: #201e2b;
+  --tint: #ecebf0;
   /* The ground behind a page thumbnail, so a white page shows its shape. */
   --ground: #dddbe4;
   --sheet-shadow: 0 1px 2px rgba(33, 30, 43, 0.12), 0 16px 40px rgba(33, 30, 43, 0.08);
@@ -26,8 +27,8 @@
   --muted: #b4b0c2;
   --line: #3a3746;
   --control: #77718a;
-  --accent: #2dd4bf;
-  --tint: #123a35;
+  --accent: #e8eaed;
+  --tint: #2a2835;
   --ground: #6f6a82;
   --sheet-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 16px 40px rgba(0, 0, 0, 0.35);
 }
@@ -74,6 +75,17 @@ body {
 [data-add-tile]:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 0;
+}
+
+/* A number field without the small increase and decrease buttons; the number is still typed. */
+.no-spin {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.no-spin::-webkit-inner-spin-button,
+.no-spin::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 /* Text and number fields, and views marked data-no-outline, draw no outline when focused. */

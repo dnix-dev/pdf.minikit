@@ -41,7 +41,7 @@ export default function PageTile({ page, file, number, pageNumber, letter, layou
       }}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={`group relative select-none rounded border p-2 pb-2.5 ${
-        selected ? "border-accent bg-tint ring-1 ring-accent" : "border-line bg-surface"
+        selected ? "border-accent bg-tint ring-1 ring-inset ring-accent" : "border-line bg-surface"
       } ${isDragging ? "z-10 opacity-70 shadow-sheet" : ""} ${target || fileOver ? "outline-2 outline-offset-2 outline-accent" : ""}`}
     >
       {/* The gap before this page: pointing at it (or tabbing to the button) shows a round +, which takes no room in the grid. */}

@@ -23,9 +23,27 @@ const bricolage = localFont({
   ],
 });
 
+// The address the site is served from. Set NEXT_PUBLIC_SITE_URL if it moves to another domain.
+const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://pdf.ndcls.dev";
+const TITLE = "PDF minikit";
+const DESCRIPTION =
+  "Combine PDFs, images and documents into one PDF in your browser. Reorder, rotate and split pages. Files never leave your device.";
+
 export const metadata = {
-  title: "PDF minikit",
-  description: "Combine PDFs and images in your browser. Files never leave your device.",
+  metadataBase: new URL(SITE),
+  title: TITLE,
+  description: DESCRIPTION,
+  // The app is the home page, so this is the address search engines and shared links should use.
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    url: "/",
+    siteName: TITLE,
+    title: TITLE,
+    description: DESCRIPTION,
+  },
+  // The card image comes from twitter-image.png, next to this file.
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
 };
 
 export const viewport = {
