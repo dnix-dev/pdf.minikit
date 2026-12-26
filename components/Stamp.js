@@ -77,7 +77,7 @@ export default function Stamp({ stamp, viewport, movable, free, inset, selected 
       {hit && <Guides guides={guides} hit={hit} bounds={bounds} />}
       <div
         data-stamp={stamp.id}
-        className={`group absolute ${movable ? `cursor-move touch-none select-none outline-dashed ${selected ? "outline-2 outline-[#5b45b0]" : "outline-1 outline-[#8d879d]"}` : ""}`}
+        className={`group absolute ${movable ? `cursor-move touch-none select-none outline-dashed ${selected ? "outline-2 outline-[#0f766e]" : "outline-1 outline-[#8d879d]"}` : ""}`}
         style={{ left: shown.left, top: shown.top, width: shown.width, height: shown.height }}
         {...bindHere()}
       >
@@ -97,7 +97,7 @@ export default function Stamp({ stamp, viewport, movable, free, inset, selected 
               type="button"
               aria-label={`Remove ${stamp.file.name}`}
               title="Remove image"
-              className={`absolute -right-3 -top-3 z-10 flex size-6 items-center justify-center rounded-full border-2 border-white bg-[#5b45b0] text-sm leading-none text-white focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:size-8 ${selected ? "" : "opacity-0"}`}
+              className={`absolute -right-3 -top-3 z-10 flex size-6 items-center justify-center rounded-full border-2 border-white bg-[#0f766e] text-sm leading-none text-white focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:size-8 ${selected ? "" : "opacity-0"}`}
               // Keeps a press here from starting a drag.
               onPointerDown={(event) => event.stopPropagation()}
               onClick={onRemove}

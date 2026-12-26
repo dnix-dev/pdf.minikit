@@ -46,7 +46,7 @@ import useMarquee from "./useMarquee";
 
 // The action wheel round the cat is hidden for now: set this to true to bring it back.
 const CAT_WHEEL = false;
-const COLOURS = ["#2563eb", "#d97706", "#059669", "#db2777", "#7c3aed", "#0891b2"];
+const COLOURS = ["#2563eb", "#d97706", "#059669", "#db2777", "#65a30d", "#0891b2"];
 
 const formatSize = (bytes) =>
   bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;

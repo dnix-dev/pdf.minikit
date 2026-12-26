@@ -57,7 +57,7 @@ function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick
         {/* The page number, on the thumbnail itself. */}
         <span
           aria-hidden="true"
-          className={`pointer-events-none absolute bottom-1 left-1 min-w-5 rounded px-1 text-center text-xs font-semibold leading-5 ${current ? "bg-accent text-white" : "bg-ink/70 text-surface"}`}
+          className={`pointer-events-none absolute bottom-1 left-1 min-w-5 rounded px-1 text-center text-xs font-semibold leading-5 ${current ? "bg-accent text-surface" : "bg-ink/70 text-surface"}`}
         >
           {number}
         </span>

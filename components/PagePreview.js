@@ -991,7 +991,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
             </div>
             <div hidden={presenting} className="relative shrink-0">
               <label className="flex h-14 shrink-0 items-center justify-center gap-2 whitespace-nowrap text-sm font-medium">
-                Page
+                <span className="select-none">Page</span>
                 <input
                   type="text"
                   inputMode="numeric"
@@ -1003,7 +1003,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                   onBlur={jump}
                   onKeyDown={(event) => event.key === "Enter" && jump()}
                 />
-                of {sheets.length}
+                <span className="select-none">of {sheets.length}</span>
               </label>
               {(
                 <button
@@ -1227,7 +1227,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
         </div>
         {presenting && (
           <div role="status" className="pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-start gap-1.5 px-5 min-[900px]:px-6">
-            <p className="flex max-w-full items-center gap-3 rounded-full bg-ink/80 px-4 py-1.5 text-sm text-surface shadow-sheet">
+            <p className="flex max-w-full select-none items-center gap-3 rounded-full bg-ink/80 px-4 py-1.5 text-sm text-surface shadow-sheet">
               <span className="font-medium">
                 Page {number(currentId)} of {sheets.length}
               </span>

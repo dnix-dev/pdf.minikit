@@ -11,8 +11,8 @@
   --muted: #565163;
   --line: #d3d0dc;
   --control: #8d879d;
-  --accent: #5b45b0;
-  --tint: #efecfa;
+  --accent: #0f766e;
+  --tint: #e0f2ef;
   /* The ground behind a page thumbnail, so a white page shows its shape. */
   --ground: #dddbe4;
   --sheet-shadow: 0 1px 2px rgba(33, 30, 43, 0.12), 0 16px 40px rgba(33, 30, 43, 0.08);
@@ -26,8 +26,8 @@
   --muted: #b4b0c2;
   --line: #3a3746;
   --control: #77718a;
-  --accent: #b4a2f5;
-  --tint: #2a2542;
+  --accent: #2dd4bf;
+  --tint: #123a35;
   --ground: #6f6a82;
   --sheet-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 16px 40px rgba(0, 0, 0, 0.35);
 }
