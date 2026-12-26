@@ -18,6 +18,7 @@ import { cacheOcr, registerServiceWorker } from "@/lib/offline";
 import { fileLetter } from "@/lib/letters";
 import { findDuplicate } from "@/lib/duplicates";
 import { IMAGE_ACCEPT } from "@/lib/image-types";
+import FooterPopup from "./FooterPopup";
 import { commit, createHistory, redo, undo } from "@/lib/history";
 import { DEFAULT_IMAGE_OPTIONS, layoutFor, references, sheetFor } from "@/lib/layout";
 import { isDocument } from "@/lib/convert/index";
@@ -45,6 +46,7 @@ import ThemeSelect from "./ThemeSelect";
 import SchemeSelect from "./SchemeSelect";
 import useCatMode from "./useCatMode";
 import useMarquee from "./useMarquee";
+import { newId } from "@/lib/ids";
 
 // The action wheel round the cat is hidden for now: set this to true to bring it back.
 const CAT_WHEEL = false;
@@ -321,7 +323,7 @@ export default function Workspace() {
       try {
         const same = !allowRepeat && (await findDuplicate(file, addedFiles.current));
         if (same) {
-          setRepeats((current) => [...current, { id: crypto.randomUUID(), file, beforeId, as: same.name }]);
+          setRepeats((current) => [...current, { id: newId(), file, beforeId, as: same.name }]);
           continue;
         }
         const item = await loadFile(file);
@@ -334,7 +336,7 @@ export default function Workspace() {
         }));
       } catch (error) {
         const message = error instanceof RejectedFile ? error.message : "This file could not be read.";
-        setRejected((current) => [...current, { id: crypto.randomUUID(), name: file.name, message }]);
+        setRejected((current) => [...current, { id: newId(), name: file.name, message }]);
       }
     }
     setLoading((count) => count - 1);
@@ -441,7 +443,7 @@ export default function Workspace() {
       const { page: [pageWidth, pageHeight], box } = sheetFor(width, height, true, layoutFor(page, imageOptions), likes.get(page.id), page.place);
       // On its page, in thousandths of the page's width, as an added image is kept.
       const placed = {
-        id: crypto.randomUUID(),
+        id: newId(),
         file: await turnedPicture(fileOf(page).file, page.rotation),
         cx: ((box.x + box.width / 2) / pageWidth) * 1000,
         cy: (1 - (box.y + box.height / 2) / pageHeight) * 1000,
@@ -507,7 +509,7 @@ export default function Workspace() {
       changeInPreview((current) => stampPage(current, page.id, [...(page.stamps ?? []), ...fanOut(made, onPicture)]));
     }
     if (unread.length > 0) {
-      setRejected(unread.map((picked) => ({ id: crypto.randomUUID(), name: picked.name, message: "This image could not be read." })));
+      setRejected(unread.map((picked) => ({ id: newId(), name: picked.name, message: "This image could not be read." })));
     }
   }
 
@@ -717,7 +719,7 @@ export default function Workspace() {
         <div className="flex shrink-0 items-center gap-4">
           {hasWork && <p className="text-xs text-muted lg:text-sm max-sm:hidden">Files never leave your device</p>}
           {/* One pill: the accent button, a divider, and the theme buttons. The accent panel opens from it. */}
-          <div data-appearance className="relative z-30 flex h-10 shrink-0 items-center rounded-full bg-surface p-1 shadow-sheet pointer-coarse:h-[52px]">
+          <div data-appearance className="relative z-30 flex h-10 shrink-0 items-center rounded-full bg-[color-mix(in_oklab,var(--surface)_55%,transparent)] p-1 pointer-coarse:min-[900px]:h-[52px]">
             <SchemeSelect />
             <span aria-hidden className="mx-1 h-[18px] w-px bg-line" />
             <ThemeSelect />
@@ -1122,26 +1124,28 @@ export default function Workspace() {
             <strong className="font-semibold">Files never leave your device.</strong> Turn off your Wi-Fi and try it.
           </p>
         )}
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        {/* On a phone the row of links takes the whole width, so that the cat icon can sit at its right end */}
+        <div className={`flex flex-wrap items-center gap-x-6 gap-y-2 ${hasWork ? "" : "max-[899px]:w-full"}`}>
           <details className="pointer-coarse:hidden relative">
             <summary className="cursor-pointer font-medium">Keyboard shortcuts</summary>
-            <p className="absolute bottom-full right-0 z-30 mb-2 w-80 max-w-[85vw] rounded-lg border border-line bg-surface p-4 text-muted shadow-sheet">
+            <FooterPopup>
               Ctrl or ⌘ + A select all · Delete remove · P preview · R rotate right · Shift + R rotate left ·
               Ctrl or ⌘ + Z undo · Ctrl or ⌘ + Shift + Z redo · Esc clear
-            </p>
+            </FooterPopup>
           </details>
           <details className="relative">
             <summary className="cursor-pointer font-medium pointer-coarse:min-h-11 pointer-coarse:leading-[2.75rem]">How to check this</summary>
-            <p className="absolute bottom-full right-0 z-30 mb-2 w-80 max-w-[85vw] rounded-lg border border-line bg-surface p-4 text-muted shadow-sheet">
+            <FooterPopup>
               Your files are read and processed inside this browser tab. There is no upload, no
               account and no analytics. To check, open your browser’s developer tools, watch the
               Network tab while you export, or turn off your internet connection and keep working.
               Offline text reading is ready after you have added one image while online.
-            </p>
+            </FooterPopup>
           </details>
           {catWorks && cats.mode !== null && (!hasWork || wide) && (
             <CatMenu
               up
+              className="max-[899px]:ml-auto"
               mode={cats.mode}
               paused={catPaused}
               locked={cats.locked}

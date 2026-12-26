@@ -28,6 +28,7 @@ import {
   UndoIcon,
 } from "./PreviewIcons";
 import ShapeSelect from "./ShapeSelect";
+import { newId } from "@/lib/ids";
 
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
 // Each row moves an image along one axis: the setting, its drag coordinate and buttons.
@@ -279,7 +280,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     try {
       // On its page, in thousandths of the page's width, as an added image is kept.
       const placed = {
-        id: crypto.randomUUID(),
+        id: newId(),
         file: await turnedPicture(fileOf(from).file, from.rotation),
         cx: ((box.x + box.width / 2) / pageWidth) * 1000,
         cy: (1 - (box.y + box.height / 2) / pageHeight) * 1000,

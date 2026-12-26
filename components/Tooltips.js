@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { EDGE } from "./useKeepInWindow";
 
 const SELECTOR = "[title], [data-tip]";
 const DELAY = 450;
@@ -87,10 +88,10 @@ export default function Tooltips() {
     if (!tip || !box.current) return setPlace(null);
     const { width, height } = box.current.getBoundingClientRect();
     const { rect } = tip;
-    const above = rect.top - height - 8 >= 4;
+    const above = rect.top - height - 8 >= EDGE;
     setPlace({
-      left: Math.max(4, Math.min(rect.left + rect.width / 2 - width / 2, window.innerWidth - width - 4)),
-      top: above ? rect.top - height - 8 : Math.min(rect.bottom + 8, window.innerHeight - height - 4),
+      left: Math.max(EDGE, Math.min(rect.left + rect.width / 2 - width / 2, window.innerWidth - width - EDGE)),
+      top: above ? rect.top - height - 8 : Math.min(rect.bottom + 8, window.innerHeight - height - EDGE),
     });
   }, [tip]);
 
@@ -99,7 +100,7 @@ export default function Tooltips() {
     <div
       ref={box}
       role="tooltip"
-      className="pointer-events-none fixed z-[300] max-w-[18rem] rounded bg-ink px-2.5 py-1.5 text-xs font-medium leading-snug text-surface shadow-sheet"
+      className="pointer-events-none fixed z-[300] max-w-[min(18rem,calc(100vw-1.5rem))] rounded bg-ink px-2.5 py-1.5 text-xs font-medium leading-snug text-surface shadow-sheet"
       style={place ?? { left: 0, top: 0, visibility: "hidden" }}
     >
       {tip.text}
