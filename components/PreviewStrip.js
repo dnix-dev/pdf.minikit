@@ -42,7 +42,7 @@ function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick
         {...(sortable ? listeners : {})}
         aria-current={current ? "page" : undefined}
         aria-label={`Page ${number}`}
-        className="relative block w-full select-none overflow-hidden rounded border border-[#dddbe4] bg-white aria-[current]:border-accent-fg aria-[current]:ring-2 aria-[current]:ring-accent-fg"
+        className="relative block w-full select-none overflow-hidden rounded border border-line bg-white aria-[current]:border-accent-fg aria-[current]:ring-2 aria-[current]:ring-accent-fg"
         onClick={onPick}
       >
         <Thumbnail

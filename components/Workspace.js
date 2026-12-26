@@ -732,10 +732,10 @@ export default function Workspace() {
               dropping ? "outline-2 -outline-offset-8 outline-dashed outline-accent-fg" : ""
             }`}
           >
-            <span aria-hidden className="absolute left-2.5 top-2.5 size-6 border-b border-r border-control lg:left-6 lg:top-6 lg:size-7 [@media(max-height:640px)]:size-4" />
-            <span aria-hidden className="absolute right-2.5 top-2.5 size-6 border-b border-l border-control lg:right-6 lg:top-6 lg:size-7 [@media(max-height:640px)]:size-4" />
-            <span aria-hidden className="absolute bottom-2.5 left-2.5 size-6 border-r border-t border-control lg:bottom-6 lg:left-6 lg:size-7 [@media(max-height:640px)]:size-4" />
-            <span aria-hidden className="absolute bottom-2.5 right-2.5 size-6 border-l border-t border-control lg:bottom-6 lg:right-6 lg:size-7 [@media(max-height:640px)]:size-4" />
+            <span aria-hidden className="absolute left-2.5 top-2.5 size-6 border-b border-r border-line lg:left-6 lg:top-6 lg:size-7 [@media(max-height:640px)]:size-4" />
+            <span aria-hidden className="absolute right-2.5 top-2.5 size-6 border-b border-l border-line lg:right-6 lg:top-6 lg:size-7 [@media(max-height:640px)]:size-4" />
+            <span aria-hidden className="absolute bottom-2.5 left-2.5 size-6 border-r border-t border-line lg:bottom-6 lg:left-6 lg:size-7 [@media(max-height:640px)]:size-4" />
+            <span aria-hidden className="absolute bottom-2.5 right-2.5 size-6 border-l border-t border-line lg:bottom-6 lg:right-6 lg:size-7 [@media(max-height:640px)]:size-4" />
             <h2 className="whitespace-nowrap font-display font-bold leading-[1.05] tracking-[-0.02em]" style={{ fontSize: "min(7.5rem, calc(100cqw / 10.6), 11vh)" }}>
               Drop your pages here.
             </h2>

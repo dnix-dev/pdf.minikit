@@ -255,7 +255,7 @@ export default function PreviewSheet({ id, label, frame, items, fileOf, chosen, 
     <div ref={element} data-page={id} role="group" aria-label={label} className="relative shrink-0 rounded-sm bg-white shadow-sheet" style={frame}>
       {/* Crop marks round the corners, as on the home page's drop sheet. */}
       {cropMarks && CORNERS.map((corner) => (
-        <span key={corner} aria-hidden="true" className={`pointer-events-none absolute size-5 border-control ${corner}`} />
+        <span key={corner} aria-hidden="true" className={`pointer-events-none absolute size-5 border-line ${corner}`} />
       ))}
       {pictureStamps(true)}
       {items.map((item) => (

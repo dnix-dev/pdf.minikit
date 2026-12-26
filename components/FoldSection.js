@@ -11,7 +11,7 @@ export const SECTION =
 
 /** A section's heading, with its caret. It stays at the top of the section while the rest of it scrolls. */
 export const SUMMARY =
-  "cursor-pointer font-display text-lg font-bold pointer-coarse:min-h-11 pointer-coarse:leading-[2.75rem] px-4 pb-3 pt-4 min-[900px]:sticky min-[900px]:top-0 min-[900px]:z-10 min-[900px]:bg-surface";
+  "cursor-pointer font-display text-base font-bold pointer-coarse:min-h-11 pointer-coarse:leading-[2.75rem] px-4 pb-3 pt-4 min-[900px]:sticky min-[900px]:top-0 min-[900px]:z-10 min-[900px]:bg-surface";
 
 const KEY = "minikit-sections";
 
