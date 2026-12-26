@@ -108,7 +108,6 @@ export default function SchemeSelect() {
                   role="radio"
                   aria-checked={on}
                   aria-label={label}
-                  title={label}
                   tabIndex={on ? 0 : -1}
                   data-scheme-choice={value}
                   className="flex size-9 items-center justify-center rounded-full"
