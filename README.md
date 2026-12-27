@@ -2,7 +2,7 @@
 
 Combine, split, reorder and lay out PDFs, images and documents in your browser, then download the result as one PDF or as several files in a ZIP.
 
-**Files never leave your device.** There is no upload endpoint and no server-side processing. The built app's content security policy blocks outside connections, and the browser's Network tab shows no file requests. After the first visit it also works offline.
+**Files never leave your device.** There is no upload endpoint and no server-side processing. The built app's content security policy blocks outside connections, and the browser's Network tab shows no file requests. After the first visit it also works offline. Reading text in images offline needs one image added while online first.
 
 ![The workspace, with two pages selected](docs/screenshots/workspace.png)
 
@@ -34,7 +34,7 @@ The app has a dark theme as well:
 
 ## Run it
 
-You need Node.js 20 or newer.
+You need Node.js 22.13 or newer.
 
 ```sh
 npm install

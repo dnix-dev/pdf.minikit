@@ -39,7 +39,7 @@ Privacy the user can check for themselves: there is no upload endpoint or server
 - Text in added images is made selectable by OCR in the browser, English only.
 - Password-protected and unreadable files are rejected with a message, and the other files stay loaded.
 - Page-level editing only. No rewriting of existing text, form filling or signing.
-- Files are never stored. Only settings are kept in the browser: theme, file name pattern, which side panel sections are open, and the state of the cat.
+- Files are never stored. Only settings are kept in the browser: theme, accent colour, file name pattern, which side panel sections are open, and the state of the cat.
 - Static export (Next.js), no server, no accounts.
 - English only.
 - A small cat lives on the page as decoration. It can be paused, put to sleep, hidden or brought back from a menu in the footer, and it never gets in the way of the controls.
