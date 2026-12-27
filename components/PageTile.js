@@ -62,6 +62,7 @@ export default function PageTile({ page, file, number, pageNumber, letter, layou
         </button>
       </span>
       <button title="Click to select, double-click to preview"
+        data-tip-once="page-clicks"
         type="button"
         className="block w-full touch-manipulation"
         aria-pressed={selected}

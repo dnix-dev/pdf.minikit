@@ -849,7 +849,7 @@ export default function Workspace() {
                     <span aria-hidden className="px-1 text-sm font-medium">
                       {pageCount}
                     </span>
-                    <button data-cat-run title="Select every page" type="button" className={link} disabled={busy || pages.length === 0} onClick={() => setSelected(new Set(pages.map((page) => page.id)))}>
+                    <button data-cat-run type="button" className={link} disabled={busy || pages.length === 0} onClick={() => setSelected(new Set(pages.map((page) => page.id)))}>
                       Select all
                     </button>
                   </>
