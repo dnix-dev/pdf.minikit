@@ -517,7 +517,7 @@ export default function Workspace() {
     changePages((current) => deletePages(current, selected));
   }
 
-  async function exportFiles(outputs) {
+  async function exportFiles(outputs, details) {
     setExportError("");
     setProgress("Starting…");
     try {
@@ -534,7 +534,7 @@ export default function Workspace() {
           ),
         })),
       );
-      download(await buildFiles(sized, files, imageOptions, setProgress));
+      download(await buildFiles(sized, files, { ...imageOptions, details }, setProgress));
     } catch (error) {
       console.error(error);
       setExportError(

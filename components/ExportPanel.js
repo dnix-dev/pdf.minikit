@@ -1,8 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { fileLetter } from "@/lib/letters";
+import { NO_DETAILS } from "@/lib/metadata";
 import { fillName, savedName, saveName, SNIPPETS, splitBaseName } from "@/lib/names";
 import { parseRanges } from "@/lib/ranges";
+import Dropdown from "./Dropdown";
 import FoldSection, { SUMMARY, useOpen } from "./FoldSection";
 
 const button = "rounded px-3 py-2 text-sm font-medium disabled:opacity-40 pointer-coarse:min-h-11";
@@ -11,7 +14,12 @@ const secondary = `${button} border border-control bg-surface text-ink hover:bg-
 // The chips are short, so that all four fit in one row.
 const SHORT = { "File name": "Name", "Page count": "Pages" };
 const field =
-  "mt-1 w-full rounded border border-control bg-surface px-3 py-2 text-base text-ink placeholder:text-muted lg:text-sm";
+  "mt-1 w-full rounded border border-control bg-surface px-3 py-2 text-base text-ink placeholder:text-muted/80 lg:text-sm";
+
+const DETAIL_HINTS = {
+  subject: "What the document is about",
+  keywords: "lease, 2026",
+};
 
 /** The place in a text box nearest to the pointer, counted in characters. */
 function caretAt(field, clientX) {
@@ -39,6 +47,11 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
     saveName(next);
   };
   const [ranges, setRanges] = useState("");
+  // Written into every exported PDF. Held only while the page is open: these can be as private as the files.
+  // Only the fields typed in; the rest show what the source file came with.
+  const [typed, setTyped] = useState({});
+  // The file picked to fill them in from.
+  const [picked, setPicked] = useState(null);
   const [error, setError] = useState("");
   const input = useRef(null);
   // The name and its snippets start folded away, to leave room for the pages' tools.
@@ -47,6 +60,13 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
   const [dragging, setDragging] = useState(false);
 
   const chosen = pages.filter((page) => selected.has(page.id));
+  // All from one file, so that two files' details are never mixed: the one picked, or else the first,
+  // in page order, that has any.
+  const sources = [...new Set(pages.map((page) => page.fileId))]
+    .map((id) => files.find((file) => file.id === id))
+    .filter((file) => file?.details);
+  const source = sources.find((file) => file.id === picked) ?? sources[0];
+  const details = { ...NO_DETAILS, ...source?.details, ...typed };
   // With every page chosen, exporting the chosen pages is exporting the whole file.
   const everything = chosen.length > 0 && chosen.length === pages.length;
   const disabled = busy || pages.length === 0;
@@ -86,6 +106,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
         // Numbers are finished pages, so images that share one stay together.
         pages: group.flatMap((position) => sheets[position]),
       })),
+      details,
     );
   }
 
@@ -154,6 +175,38 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
             >
               Split every page
             </button>
+          </div>
+        </FoldSection>
+        <FoldSection name="details" title="PDF details">
+          <div className="space-y-2 px-4 pb-4">
+            {sources.length > 1 && (
+              <label className="block text-sm font-medium">
+                Fill in from
+                <Dropdown
+                  className={`${field} font-normal`}
+                  value={source.id}
+                  options={sources.map((file) => ({ value: file.id, label: `${fileLetter(files.indexOf(file))} · ${file.name}` }))}
+                  onChange={(id) => {
+                    setPicked(id);
+                    // Picking a file fills every field from it, over anything typed.
+                    setTyped({});
+                  }}
+                />
+              </label>
+            )}
+            {Object.keys(NO_DETAILS).map((key) => (
+              <label key={key} className="block text-sm font-medium capitalize">
+                {key}
+                <input
+                  className={field}
+                  value={details[key]}
+                  placeholder={DETAIL_HINTS[key]}
+                  autoComplete="off"
+                  onChange={(event) => setTyped({ ...typed, [key]: event.target.value })}
+                />
+              </label>
+            ))}
+            <p className="text-xs text-muted">Optional, filled in from your PDF if it has them. Saved inside each exported PDF, and forgotten when you close the tab.</p>
           </div>
         </FoldSection>
       </div>
@@ -256,7 +309,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
           type="button"
           className={`${primary} h-11 w-full`}
           disabled={disabled}
-          onClick={() => onExport([{ name: filled(), pages }])}
+          onClick={() => onExport([{ name: filled(), pages }], details)}
         >
           Export as one PDF
         </button>
@@ -268,7 +321,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
                 className={`${secondary} h-11 w-full`}
                 disabled={busy}
                 onClick={() =>
-                  onExport([{ name: `${splitBaseName(chosen, files, filled())}-selected.pdf`, pages: chosen }])
+                  onExport([{ name: `${splitBaseName(chosen, files, filled())}-selected.pdf`, pages: chosen }], details)
                 }
               >
                 Export selected ({chosen.length})
