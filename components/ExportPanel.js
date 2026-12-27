@@ -56,10 +56,11 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
   };
   const [ranges, setRanges] = useState("");
   // Written into every exported PDF. Held only while the page is open: these can be as private as the files.
-  // Only the fields typed in; the rest show what the source file came with.
-  const [typed, setTyped] = useState({});
-  // The file picked to fill them in from.
+  // Which file's details are used: null for the first that has any, "none", or `{ id, at }`, where
+  // `at` is its place in the Files list, so that the next one can stand in if it is removed.
   const [picked, setPicked] = useState(null);
+  // All four values as soon as one is edited, so that nothing done to the files can change them.
+  const [custom, setCustom] = useState(null);
   const [error, setError] = useState("");
   const input = useRef(null);
   const [detailsOpen, setDetailsOpen] = useOpen("details", false);
@@ -70,13 +71,34 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
   const [dragging, setDragging] = useState(false);
 
   const chosen = pages.filter((page) => selected.has(page.id));
-  // All from one file, so that two files' details are never mixed: the one picked, or else the first,
-  // in page order, that has any.
-  const sources = [...new Set(pages.map((page) => page.fileId))]
-    .map((id) => files.find((file) => file.id === id))
-    .filter((file) => file?.details);
-  const source = sources.find((file) => file.id === picked) ?? sources[0];
-  const details = { ...NO_DETAILS, ...source?.details, ...typed };
+  // All four come from one file, so that two files' values are never mixed.
+  const sources = files.filter((file) => file.details);
+  let source = sources[0];
+  if (picked === "none") source = undefined;
+  else if (picked) {
+    const chosenFile = sources.find((file) => file.id === picked.id);
+    source = chosenFile ?? sources.find((file) => files.indexOf(file) >= picked.at) ?? sources[0];
+    const at = files.indexOf(source);
+    // Adjusted while rendering, as React suggests for state that follows the props.
+    if (source?.id !== picked.id || at !== picked.at) setPicked(source ? { id: source.id, at } : null);
+  }
+  const details = custom ?? { ...NO_DETAILS, ...source?.details };
+  const edit = (key, value) => setCustom({ ...details, [key]: value });
+  const fileName = (file) => `${fileLetter(files.indexOf(file))} · ${file.name}`;
+  // The picker, in full inside the details and as a chip on the Export heading: one choice and one list.
+  const sourceValue = custom ? "custom" : (source?.id ?? "none");
+  const sourceOptions = [
+    ...sources.map((file) => {
+      const { title, author, subject, keywords } = file.details;
+      return { value: file.id, label: fileName(file), dot: file.colour, hint: [title, author].filter(Boolean).join(" · ") || subject || keywords };
+    }),
+    { value: "none", label: "None", hint: "Empty fields" },
+  ];
+  const chooseSource = (id) => {
+    setPicked(id === "none" ? id : { id, at: files.findIndex((file) => file.id === id) });
+    setCustom(null);
+  };
+  const detailsShown = open && detailsOpen;
   // With every page chosen, exporting the chosen pages is exporting the whole file.
   const everything = chosen.length > 0 && chosen.length === pages.length;
   const filledIn = Object.values(details).some((value) => value.trim());
@@ -203,12 +225,36 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
         </FoldSection>
         {/* On the Export heading's row, but beside the section rather than in its summary, so that pressing it does not fold Export. */}
         <div className="relative z-20 h-0 shrink-0">
+          {sources.length > 1 && !detailsShown && (
+            <div className="absolute right-14 top-3 pointer-coarse:top-[22px]">
+              <Dropdown
+                className="h-8 !justify-start !gap-1.5 rounded-[6px] bg-tint px-2.5 text-xs font-medium text-ink hover:bg-well"
+                ariaLabel={`Use details from: ${custom ? "Custom" : (source?.name ?? "None")}`}
+                title=""
+                value={sourceValue}
+                options={sourceOptions}
+                onChange={chooseSource}
+                // Its right edge is the panel's margin: past the details button and the gap before it.
+                above={{ width: 224, inset: 40 }}
+                face={
+                  custom || !source ? (
+                    <span>{custom ? "Custom" : "None"}</span>
+                  ) : (
+                    <>
+                      <span aria-hidden className="size-2 rounded-full" style={{ background: source.colour }} />
+                      <span>{fileLetter(files.indexOf(source))}</span>
+                    </>
+                  )
+                }
+              />
+            </div>
+          )}
           <button
             type="button"
             className="absolute right-4 top-3 flex size-8 items-center justify-center rounded-[6px] bg-tint text-muted hover:bg-well hover:text-ink pointer-coarse:top-[22px]"
             title="PDF details"
             aria-label={filledIn ? "PDF details, filled in" : "PDF details"}
-            aria-expanded={open && detailsOpen}
+            aria-expanded={detailsShown}
             onClick={toggleDetails}
           >
             <FileInfoIcon size={16} />
@@ -297,17 +343,15 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
               </summary>
               <div className="space-y-1.5 pt-2.5">
                 {sources.length > 1 && (
-                  <label className={row}>
-                    <span className={rowLabel}>Fill in from</span>
+                  <label className="block pb-1">
+                    <span className="mb-1 block text-xs text-muted">Use details from</span>
                     <Dropdown
-                      className={`${rowValue} focus-visible:!outline-none`}
-                      value={source.id}
-                      options={sources.map((file) => ({ value: file.id, label: `${fileLetter(files.indexOf(file))} · ${file.name}` }))}
-                      onChange={(id) => {
-                        setPicked(id);
-                        // Picking a file fills every field from it, over anything typed.
-                        setTyped({});
-                      }}
+                      className="h-[34px] w-full rounded border border-control bg-surface px-3 text-[13px] font-medium pointer-coarse:h-11"
+                      title=""
+                      value={sourceValue}
+                      placeholder="Custom"
+                      options={sourceOptions}
+                      onChange={chooseSource}
                     />
                   </label>
                 )}
@@ -320,10 +364,19 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
                       value={details[key]}
                       placeholder={DETAIL_HINTS[key]}
                       autoComplete="off"
-                      onChange={(event) => setTyped({ ...typed, [key]: event.target.value })}
+                      onChange={(event) => edit(key, event.target.value)}
                     />
                   </label>
                 ))}
+                {custom && (source || (picked === "none" && sources.length > 1)) && (
+                  <button
+                    type="button"
+                    className="block max-w-full truncate rounded pt-1 text-xs font-semibold text-accent-fg underline underline-offset-2 pointer-coarse:min-h-11"
+                    onClick={() => setCustom(null)}
+                  >
+                    Reset to {source ? fileName(source) : "None"}
+                  </button>
+                )}
               </div>
             </details>
           </div>
@@ -331,6 +384,19 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
       </div>
 
       <div className="shrink-0 space-y-3 border-t border-line bg-surface px-4 pb-4 pt-3 max-[899px]:sticky max-[899px]:bottom-0 max-[899px]:z-10">
+        {/* The details' title, at hand while they are out of sight. Not in a form, so Enter does nothing. */}
+        {pages.length > 0 && !detailsShown && (
+          <label className={`${row} focus-within:bg-surface`}>
+            <span className="w-11 shrink-0 text-xs font-semibold text-muted">Title</span>
+            <input
+              className={`${rowValue} placeholder:text-muted/90`}
+              value={details.title}
+              placeholder="Add a PDF title"
+              autoComplete="off"
+              onChange={(event) => edit("title", event.target.value)}
+            />
+          </label>
+        )}
         {first && !disabled && (
           <p className="truncate text-center text-sm text-muted" title={filled()}>
             Saves as <span className="font-semibold text-ink">{filled()}</span>

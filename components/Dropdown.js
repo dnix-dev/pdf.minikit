@@ -6,15 +6,18 @@ import { CheckIcon, ChevronDownIcon } from "./PreviewIcons";
 
 const MENU_MAX = 256;
 const ROW = 36;
+const HINT_ROW = 52;
 
 /**
  * A drop-down menu that is drawn by the page, not by the browser.
  * `icon`, when given, is all the button shows (the menu still lists the labels).
- * `options` are `{ value, label, disabled? }`. `value` is the chosen one, or one that is not in the list to show
+ * `options` are `{ value, label, disabled?, dot?, hint? }`: `dot` is a colour shown before the label, `hint` a second line under it in the menu. `value` is the chosen one, or one that is not in the list to show
  * `placeholder` (a menu of actions has no chosen item). `className` styles the button that opens it.
+ * `face`, when given, is what the button shows before its chevron, in place of the chosen label.
+ * `above`, `{ width, inset }`, makes the menu that wide, open upwards, and end `inset` pixels to the right of the button.
  * Keys: arrows, Home, End, Enter or Space to choose, Escape to close, letters to jump.
  */
-export default function Dropdown({ value, options, onChange, placeholder = "", disabled = false, className = "", ariaLabel, title, menuClassName = "", icon = null }) {
+export default function Dropdown({ value, options, onChange, placeholder = "", disabled = false, className = "", ariaLabel, title, menuClassName = "", icon = null, face = null, above = null }) {
   const id = useId();
   const button = useRef(null);
   const menu = useRef(null);
@@ -23,6 +26,9 @@ export default function Dropdown({ value, options, onChange, placeholder = "", d
   const [place, setPlace] = useState(null);
 
   const chosen = options.find((option) => option.value === value);
+  // Where any option has a dot, the others keep its room, so that the labels line up.
+  const dotted = options.some((option) => option.dot);
+  const dot = (option) => dotted && <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: option?.dot }} />;
   const enabled = options.map((option, i) => (option.disabled ? -1 : i)).filter((i) => i >= 0);
 
   function show() {
@@ -50,12 +56,13 @@ export default function Dropdown({ value, options, onChange, placeholder = "", d
   useLayoutEffect(() => {
     if (!open) return setPlace(null);
     const rect = button.current.getBoundingClientRect();
-    const height = Math.min(MENU_MAX, options.length * ROW + 8);
+    const height = Math.min(MENU_MAX, options.reduce((sum, option) => sum + (option.hint ? HINT_ROW : ROW), 8));
     const below = window.innerHeight - rect.bottom;
-    const up = below < height + 8 && rect.top > below;
-    const width = Math.max(rect.width, 140);
+    const up = above ? true : below < height + 8 && rect.top > below;
+    const width = above?.width ?? Math.max(rect.width, 140);
+    const left = above ? rect.right + above.inset - width : rect.left;
     setPlace({
-      left: Math.max(4, Math.min(rect.left, window.innerWidth - width - 4)),
+      left: Math.max(4, Math.min(left, window.innerWidth - width - 4)),
       width,
       ...(up ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
       maxHeight: Math.max(96, Math.min(MENU_MAX, (up ? rect.top : below) - 12)),
@@ -128,9 +135,19 @@ export default function Dropdown({ value, options, onChange, placeholder = "", d
       >
         {icon ? (
           <span aria-hidden className="mx-auto flex">{icon}</span>
+        ) : face ? (
+          <>
+            {face}
+            <span aria-hidden className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`}>
+              <ChevronDownIcon size={14} />
+            </span>
+          </>
         ) : (
           <>
-            <span className={`min-w-0 truncate ${chosen ? "" : "text-muted"}`}>{chosen ? chosen.label : placeholder}</span>
+            <span className="flex min-w-0 flex-1 items-center gap-2">
+              {dot(chosen)}
+              <span className={`min-w-0 truncate ${chosen || dotted ? "" : "text-muted"}`}>{chosen ? chosen.label : placeholder}</span>
+            </span>
             <span aria-hidden className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`}>
               <ChevronDownIcon size={16} />
             </span>
@@ -161,7 +178,13 @@ export default function Dropdown({ value, options, onChange, placeholder = "", d
               onPointerEnter={() => !option.disabled && setActive(i)}
               onClick={() => choose(i)}
             >
-              <span className="min-w-0 truncate">{option.label}</span>
+              <span className="flex min-w-0 flex-1 items-center gap-2">
+                {dot(option)}
+                <span className="min-w-0">
+                  <span className="block truncate">{option.label}</span>
+                  {option.hint && <span className="block truncate text-xs font-normal text-muted">{option.hint}</span>}
+                </span>
+              </span>
               {option.value === value && <CheckIcon size={14} />}
             </li>
           ))}
