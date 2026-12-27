@@ -7,6 +7,24 @@ import { EDGE } from "./useKeepInWindow";
 const SELECTOR = "[title], [data-tip]";
 const DELAY = 450;
 
+// A tip on an element with `data-tip-once="name"` is shown once, then never again, on any element with that name.
+const seen = new Set();   // for when storage is blocked: seen until the page is closed
+function alreadySeen(name) {
+  try {
+    return seen.has(name) || localStorage.getItem(`tip-seen:${name}`) !== null;
+  } catch {
+    return seen.has(name);
+  }
+}
+function markSeen(name) {
+  seen.add(name);
+  try {
+    localStorage.setItem(`tip-seen:${name}`, "1");
+  } catch {
+    // Storage can be blocked.
+  }
+}
+
 // Takes the text over from the browser's own tooltip: the `title` is moved to `data-tip`, so the browser has nothing left to show.
 // A button with no text and no name of its own keeps the words as its name for screen readers.
 function tipOf(element) {
@@ -40,7 +58,10 @@ export default function Tooltips() {
     };
     const show = (element) => {
       const text = tipOf(element);
-      if (text && element.isConnected) setTip({ text, rect: element.getBoundingClientRect() });
+      const once = element.dataset.tipOnce;
+      if (!text || !element.isConnected || (once && alreadySeen(once))) return;
+      if (once) markSeen(once);
+      setTip({ text, rect: element.getBoundingClientRect() });
     };
     // Looked up from the point under the mouse, since a disabled button reports no events of its own.
     const move = (event) => {

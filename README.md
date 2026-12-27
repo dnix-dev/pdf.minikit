@@ -2,7 +2,7 @@
 
 Combine, split, reorder and lay out PDFs, images and documents in your browser, then download the result as one PDF or as several files in a ZIP.
 
-**Files never leave your device.** There is no upload endpoint and no server-side processing. The built app's content security policy blocks outside connections, and the browser's Network tab shows no file requests. After the first visit it also works offline.
+**Files never leave your device.** There is no upload endpoint and no server-side processing. The built app's content security policy blocks outside connections, and the browser's Network tab shows no file requests. After the first visit it also works offline. Reading text in images offline needs one image added while online first.
 
 ![The workspace, with two pages selected](docs/screenshots/workspace.png)
 
@@ -12,7 +12,7 @@ Combine, split, reorder and lay out PDFs, images and documents in your browser, 
 - **Work on pages.** Select with a click, Select all or a dragged box. Reorder by dragging, move to a page number, rotate, delete, set the orientation, and undo and redo.
 - **Lay out images.** Choose the page size and margins, place an image, drag and resize it with guide lines, and add images on top of any page, each with its own layer order. An added image can be moved to another page by dragging it onto that page.
 - **Preview before you export.** Zoom, thumbnails, text search, a full screen view, and a clear display that hides every control. What the preview shows is what gets exported.
-- **Export.** One PDF, the selected pages, or several files in a ZIP. File names can be built from snippets.
+- **Export.** One PDF, the selected pages, or several files in a ZIP. File names can be built from snippets, and you can set the PDF's title, author, subject and keywords, which start as a source PDF's own. With several PDFs, you pick which one.
 - **Make it yours.** A light, dark or system theme, and eight accent colours (ink, blue, purple, orange, pink, maroon, teal and graphite). The whole colour scheme follows the accent you pick.
 - **Search scanned images.** Text in added images is made selectable by OCR in the browser (English only).
 
@@ -34,7 +34,7 @@ The app has a dark theme as well:
 
 ## Run it
 
-You need Node.js 20 or newer.
+You need Node.js 22.13 or newer.
 
 ```sh
 npm install

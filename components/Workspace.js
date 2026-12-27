@@ -517,7 +517,7 @@ export default function Workspace() {
     changePages((current) => deletePages(current, selected));
   }
 
-  async function exportFiles(outputs) {
+  async function exportFiles(outputs, details) {
     setExportError("");
     setProgress("Starting…");
     try {
@@ -534,7 +534,7 @@ export default function Workspace() {
           ),
         })),
       );
-      download(await buildFiles(sized, files, imageOptions, setProgress));
+      download(await buildFiles(sized, files, { ...imageOptions, details }, setProgress));
     } catch (error) {
       console.error(error);
       setExportError(
@@ -849,7 +849,7 @@ export default function Workspace() {
                     <span aria-hidden className="px-1 text-sm font-medium">
                       {pageCount}
                     </span>
-                    <button data-cat-run title="Select every page" type="button" className={link} disabled={busy || pages.length === 0} onClick={() => setSelected(new Set(pages.map((page) => page.id)))}>
+                    <button data-cat-run type="button" className={link} disabled={busy || pages.length === 0} onClick={() => setSelected(new Set(pages.map((page) => page.id)))}>
                       Select all
                     </button>
                   </>

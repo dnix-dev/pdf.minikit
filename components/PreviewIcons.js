@@ -46,6 +46,12 @@ export const RotateRightIcon = make(
     <path d="M21 3v5h-5" />
   </>,
 );
+export const FileInfoIcon = make(
+  <>
+    <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z" />
+    <path d="M14 3v5h5M12 17v-4M12 10h.01" />
+  </>,
+);
 export const ChevronUpIcon = make(<path d="m6 15 6-6 6 6" />);
 export const ChevronDownIcon = make(<path d="m6 9 6 6 6-6" />);
 export const ChevronLeftIcon = make(<path d="m15 6-6 6 6 6" />);
