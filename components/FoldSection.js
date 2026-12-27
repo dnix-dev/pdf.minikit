@@ -42,9 +42,13 @@ export function useOpen(name, fallback) {
   return [open, set];
 }
 
-/** A `<details>` that the page holds open or shut, so that its state can be kept. */
-export default function FoldSection({ name, title, defaultOpen = false, children }) {
-  const [open, setOpen] = useOpen(name, defaultOpen);
+/**
+ * A `<details>` that the page holds open or shut, so that its state can be kept. `state`, a
+ * `[open, setOpen]` pair, is for a parent that opens the section itself.
+ */
+export default function FoldSection({ name, title, defaultOpen = false, state, children }) {
+  const own = useOpen(name, defaultOpen);
+  const [open, setOpen] = state ?? own;
   return (
     <details open={open} className={SECTION}>
       <summary
