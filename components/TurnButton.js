@@ -9,7 +9,6 @@ export default function TurnButton({ label, onTurn, place = "inside" }) {
     <button
       type="button"
       aria-label={label}
-      title={label}
       className={`absolute ${PLACES[place]} left-1/2 z-10 flex size-10 -translate-x-1/2 items-center justify-center rounded-full border-2 border-white bg-[var(--on-page)] text-white shadow-sheet`}
       // Keeps a press here from starting a drag, or letting go of the image.
       onPointerDown={(event) => event.stopPropagation()}

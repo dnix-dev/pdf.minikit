@@ -97,7 +97,6 @@ export default function Stamp({ stamp, viewport, movable, free, inset, selected 
             <button
               type="button"
               aria-label={`Remove ${stamp.file.name}`}
-              title="Remove image"
               className={`absolute -right-3 -top-3 z-10 flex size-6 items-center justify-center rounded-full border-2 border-white bg-[var(--on-page)] text-sm leading-none text-white focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:size-8 ${selected ? "" : "opacity-0"}`}
               // Keeps a press here from starting a drag.
               onPointerDown={(event) => event.stopPropagation()}

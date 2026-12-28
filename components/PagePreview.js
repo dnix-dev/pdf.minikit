@@ -90,10 +90,6 @@ const segment =
 const tile =
   "flex min-w-0 flex-col items-center justify-center gap-2 rounded-lg py-2.5 text-[13px] font-medium text-ink hover:bg-tint aria-expanded:bg-tint disabled:opacity-40 disabled:hover:bg-transparent";
 
-// One of the picture's three places in the side panel, named from its label.
-const choice =
-  "h-10 rounded-lg text-sm font-medium capitalize text-ink disabled:opacity-40 disabled:hover:bg-transparent pointer-coarse:h-11";
-
 /**
  * Nine places to put a picture: the rows are top, middle and bottom, the columns left, centre and right.
  * `cells` hold each one's name, whether it is the current place and whether it would move the picture.
@@ -894,8 +890,6 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     const viewport = viewportOf(page);
     if (viewport) stamp(id, page.stamps.map((other) => (other.id === added.id ? turnedStamp(added, viewport, degrees) : other)));
   };
-  // With room along one axis only, the side panel names the three places in place of the pad.
-  const inOneRow = cells.length === 3;
   const resetPosition = (className) => (
     <button
       type="button"
@@ -919,7 +913,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
           {narrow ? (
             <>
               <h2 id="preview-picture" className={heading}>
-                Picture
+                Image
               </h2>
               <div className="mt-3 flex items-start gap-4">
                 <AlignPad cells={cells} columns={padColumns.length} onPick={alignTo} />
@@ -949,32 +943,14 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
             <>
               <div className="flex items-center justify-between gap-3">
                 <h2 id="preview-picture" className={heading}>
-                  Picture
+                  Image
                 </h2>
                 {resetPosition("inline-flex h-9 items-center gap-1.5 rounded-lg px-2 -mr-2 text-sm font-medium text-ink hover:bg-tint disabled:text-muted disabled:opacity-60 disabled:hover:bg-transparent pointer-coarse:h-11")}
               </div>
-              <div className="mt-3">
-                {inOneRow ? (
-                  <div role="group" aria-label="Picture position" className="grid grid-cols-3 gap-1 rounded-xl bg-tint p-1">
-                    {cells.map((cell) => (
-                      <button
-                        key={cell.label}
-                        type="button"
-                        className={`${choice} ${cell.pressed ? "bg-surface shadow-sm" : "hover:bg-well/60"}`}
-                        aria-label={cell.label}
-                        aria-pressed={cell.pressed}
-                        disabled={!cell.enabled && !cell.pressed}
-                        onClick={() => cell.enabled && alignTo(cell)}
-                      >
-                        {cell.label.replace("Align ", "")}
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <AlignPad cells={cells} columns={padColumns.length} onPick={alignTo} />
-                )}
+              <div className={`mt-3 flex gap-4 ${padRows.length === 1 ? "items-center" : "items-start"}`}>
+                <AlignPad cells={cells} columns={padColumns.length} onPick={alignTo} />
+                <div className={`min-w-0 ${padRows.length === 1 ? "" : "pt-1"}`}>{keepRatio}</div>
               </div>
-              <div className="mt-3">{keepRatio}</div>
               {coveredLayer}
               {touchHint}
               <div className="mt-4 grid grid-cols-2 gap-1 border-t border-line pt-3">
@@ -1457,9 +1433,9 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                         onMovePicture={onMovePicture && ((fromId, toId) => movePictureTo(toId, pageOf(fromId)))}
                         selectedStamp={selectedStamp}
                         onSelectStamp={setSelectedStamp}
-                        // On a phone, a picked image has a button under it that turns it.
-                        onTurnStamp={narrow ? turnStamp : undefined}
-                        onTurnPicture={narrow ? (id) => rotate(id, 90) : undefined}
+                        // A picked image, and a page's picture, have a button that turns them.
+                        onTurnStamp={turnStamp}
+                        onTurnPicture={(id) => rotate(id, 90)}
                         scroller={scroller}
                         marks={matches
                           .map((match, i) => ({ ...match, active: i === active }))
