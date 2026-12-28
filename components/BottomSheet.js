@@ -63,7 +63,7 @@ export default function BottomSheet({ title, onClose, opener, footer, children }
       onKeyDown={(event) => event.stopPropagation()}
       // Only the backdrop reports the dialog itself as the target.
       onClick={(event) => event.target === event.currentTarget && onClose()}
-      className="mx-auto mb-0 mt-auto max-h-[85dvh] w-full max-w-full overflow-hidden rounded-t-[20px] bg-surface p-0 text-ink shadow-sheet backdrop:bg-black/40"
+      className="mx-auto mb-0 mt-auto max-h-[85dvh] w-full max-w-full tablet:max-w-xl overflow-hidden rounded-t-[20px] bg-surface p-0 text-ink shadow-sheet backdrop:bg-black/40"
       // Moved only while pulled: a transform would also move the drop-down menus drawn in here.
       style={{
         ...(pulled ? { transform: `translateY(${pulled}px)` } : null),

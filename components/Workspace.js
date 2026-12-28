@@ -729,7 +729,7 @@ export default function Workspace() {
         {selected.size === 0 ? pageCount : `${selected.size} selected`}
       </p>
       {/* The cat stands on the top edge of the sheet, below this row. */}
-      <div ref={setPhoneZone} aria-hidden className="relative min-w-0 flex-1 self-stretch">
+      <div ref={setPhoneZone} aria-hidden className="relative min-w-0 flex-1 self-stretch tablet:order-last tablet:w-28 tablet:flex-none">
         {phoneZoneWidth >= 48 && catShown && (
           <Cat mode="roam" intro={false} routine="phone" size={0.5} hibernating={cats.mode === "hibernating"} onWake={cats.woken} paused={catPaused} controlRef={catControl} className="absolute inset-x-0 -bottom-2 z-10 short:-bottom-1" />
         )}
@@ -758,7 +758,7 @@ export default function Workspace() {
     </button>
   );
   const phoneActions = (
-    <div role="toolbar" aria-label="Page actions" className="grid grid-cols-4 gap-1.5 [@media(max-height:639px)]:max-h-[82px] [@media(max-height:639px)]:overflow-y-auto short:!flex short:!max-h-none short:overflow-x-auto">
+    <div role="toolbar" aria-label="Page actions" className="grid grid-cols-4 gap-1.5 tablet:!grid-cols-8 [@media(max-height:639px)]:max-h-[82px] [@media(max-height:639px)]:overflow-y-auto short:!flex short:!max-h-none short:overflow-x-auto">
       {button("Rotate left", <RotateLeftIcon />, none, () => changePages((current) => rotatePages(current, selected, -90)))}
       {button("Rotate right", <RotateRightIcon />, none, () => changePages((current) => rotatePages(current, selected, 90)))}
       <Dropdown
@@ -870,7 +870,7 @@ export default function Workspace() {
                 pages.
               </h2>
               <p className="mt-4 text-sm text-muted">Sort them, then export one PDF.</p>
-              <label className="mt-6 w-full cursor-pointer">
+              <label className="mt-6 w-full cursor-pointer tablet:max-w-sm">
                 <input type="file" multiple accept={FILE_ACCEPT} className="peer sr-only" disabled={progress !== ""} onChange={chooseFiles} />
                 <span className="flex h-[52px] items-center justify-center gap-3 rounded-[10px] bg-accent text-[15px] font-semibold text-on-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-fg">
                   <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
@@ -886,7 +886,7 @@ export default function Workspace() {
                   </li>
                 ))}
               </ul>
-              <details className="group mt-1 w-full">
+              <details className="group mt-1 w-full tablet:max-w-sm">
                 <summary className="flex min-h-10 cursor-pointer list-none items-center justify-center gap-1 text-xs text-muted [&::-webkit-details-marker]:hidden">
                   <span className="group-open:hidden">All formats</span>
                   <span className="hidden group-open:inline">Hide formats</span>
@@ -1124,7 +1124,7 @@ export default function Workspace() {
                   onDragEnd={dropped}
                 >
                   <SortableContext items={pages.map((page) => page.id)} strategy={rectSortingStrategy}>
-                    <ol className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] items-start gap-3 min-[900px]:gap-3.5 phone:grid-cols-2 phone:!gap-2.5 short:!grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]">
+                    <ol className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] items-start gap-3 min-[900px]:gap-3.5 phone:grid-cols-2 phone:!gap-2.5 tablet:!grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] short:!grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]">
                       {pages.map(tile)}
                       <li className="flex">
                         <AddTile
