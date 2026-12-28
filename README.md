@@ -12,9 +12,19 @@ Combine, split, reorder and lay out PDFs, images and documents in your browser, 
 - **Work on pages.** Select with a click, Select all or a dragged box. Reorder by dragging, move to a page number, rotate, delete, set the orientation, and undo and redo.
 - **Lay out images.** Choose the page size and margins, place an image, drag and resize it with guide lines, and add images on top of any page, each with its own layer order. An added image can be moved to another page by dragging it onto that page.
 - **Preview before you export.** Zoom, thumbnails, text search, a full screen view, and a clear display that hides every control. What the preview shows is what gets exported.
-- **Export.** One PDF, the selected pages, or several files in a ZIP. File names can be built from snippets, and you can set the PDF's title, author, subject and keywords, which start as a source PDF's own. With several PDFs, you pick which one.
+- **Export.** One PDF, the selected pages, or several files in a ZIP (on larger screens). File names can be built from snippets, and you can set the PDF's title, author, subject and keywords, which start as a source PDF's own. With several PDFs, you pick which one.
 - **Make it yours.** A light, dark or system theme, and eight accent colours (ink, blue, purple, orange, pink, maroon, teal and graphite). The whole colour scheme follows the accent you pick.
 - **Search scanned images.** Text in added images is made selectable by OCR in the browser (English only).
+
+### On a phone
+
+Screens up to 640px wide get their own layout:
+
+- **Pages** are in two columns. Tap to select, double-tap to preview, and drag a page by its handle to reorder it. The actions for the selected pages are in a bar at the foot of the screen.
+- **Export** is in the same bar, with a sheet for the file name and the PDF's details.
+- **The preview** fills the screen. Swipe to turn the page and pinch to zoom. Tap a picture before you drag or resize it.
+
+Removing a whole file, the page size, margin and image quality settings, and splitting into a ZIP are not on phones yet.
 
 | Preview | Full screen |
 | --- | --- |
