@@ -82,7 +82,7 @@ export default function SchemeSelect() {
         aria-expanded={open}
         aria-label="Accent colour"
         title="Accent colour"
-        className="flex size-8 items-center justify-center rounded-full hover:bg-[color-mix(in_oklab,var(--accent)_6%,transparent)] pointer-coarse:min-[900px]:size-11"
+        className="flex size-8 items-center justify-center rounded-full hover:bg-[color-mix(in_oklab,var(--accent)_6%,transparent)] pointer-coarse:min-[900px]:size-11 phone:-mx-1 phone:size-10"
         onClick={() => setOpen((on) => !on)}
       >
         <span aria-hidden style={{ background: `var(--dot-${current.value})`, boxShadow: "0 0 0 3px color-mix(in oklab, var(--accent) 18%, transparent)" }} className="size-[14px] rounded-full" />
@@ -115,7 +115,7 @@ export default function SchemeSelect() {
                   aria-label={label}
                   tabIndex={on ? 0 : -1}
                   data-scheme-choice={value}
-                  className="flex size-9 items-center justify-center rounded-full"
+                  className="flex size-9 items-center justify-center rounded-full phone:size-10"
                   onClick={() => choose(value)}
                   onMouseEnter={() => setHint(value)}
                   onFocus={() => setHint(value)}

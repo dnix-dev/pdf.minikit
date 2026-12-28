@@ -9,7 +9,7 @@ import Thumbnail from "./Thumbnail";
 /** What a file dragged from the Files list carries: its id. */
 export const FILE_DRAG = "application/x-minikit-file";
 
-export default function PageTile({ page, file, number, pageNumber, letter, layout, like, place, selected, disabled, onSelect, onInsert, onPreview, onDelete, onDropFile }) {
+export default function PageTile({ page, file, number, pageNumber, letter, layout, like, place, selected, disabled, onSelect, onInsert, onPreview, onDelete, onDropFile, handleDrag = false }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging, isOver, active } =
     useSortable({ id: page.id, disabled });
   // A file from the Files list is being dragged over this page.
@@ -24,7 +24,8 @@ export default function PageTile({ page, file, number, pageNumber, letter, layou
     <li
       ref={setNodeRef}
       data-tile={page.id}
-      {...pointerListeners}
+      // With `handleDrag` only the handle drags, so that a swipe anywhere else scrolls.
+      {...(handleDrag ? {} : pointerListeners)}
       onDragOver={(event) => {
         if (!disabled && event.dataTransfer.types.includes(FILE_DRAG)) {
           event.preventDefault();
@@ -40,12 +41,12 @@ export default function PageTile({ page, file, number, pageNumber, letter, layou
         onDropFile(page.id, id);
       }}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={`group relative select-none rounded border p-2 pb-2.5 ${
+      className={`group relative select-none rounded border p-2 pb-2.5 phone:rounded-[8px] phone:p-1.5 ${
         selected ? "border-accent-fg bg-tint ring-1 ring-inset ring-accent-fg" : "border-line bg-surface"
       } ${isDragging ? "z-10 opacity-70 shadow-sheet" : ""} ${target || fileOver ? "outline-2 outline-offset-2 outline-accent-fg" : ""}`}
     >
       {/* The gap before this page: pointing at it (or tabbing to the button) shows a round +, which takes no room in the grid. */}
-      <span className="group/gap absolute -left-[13px] inset-y-0 w-3 min-[900px]:-left-[15px] min-[900px]:w-3.5">
+      <span className="group/gap absolute -left-[13px] inset-y-0 w-3 phone:hidden min-[900px]:-left-[15px] min-[900px]:w-3.5">
         <button
           type="button"
           className="absolute left-1/2 top-1/3 z-10 flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-accent text-on-accent opacity-0 ring-[3px] ring-surface group-hover/gap:opacity-100 focus-visible:opacity-100 disabled:hidden pointer-coarse:size-8 [@media(hover:none)]:opacity-100"
@@ -78,7 +79,7 @@ export default function PageTile({ page, file, number, pageNumber, letter, layou
           })
         }
       >
-        <span className="block overflow-hidden rounded bg-well">
+        <span className="block overflow-hidden rounded bg-well phone:[&>div]:aspect-auto phone:[&>div]:h-[170px]">
         <Thumbnail item={file} pageNumber={page.index + 1} rotation={page.rotation} layout={layout} like={like} place={place} stamps={page.stamps} />
         </span>
       </button>
@@ -91,7 +92,7 @@ export default function PageTile({ page, file, number, pageNumber, letter, layou
       {/* Over the top right of the thumbnail: shown when the card is pointed at or has keyboard focus, and always on touch screens. */}
       <button
         type="button"
-        className="absolute right-[14px] top-[14px] z-10 flex size-7 items-center justify-center rounded-full bg-surface text-ink opacity-0 shadow-[0_1px_4px_rgba(0,0,0,0.18)] group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 hover:bg-ink hover:text-surface focus-visible:bg-ink focus-visible:text-surface disabled:hidden pointer-coarse:size-11 [@media(hover:none)]:opacity-100"
+        className="absolute right-[14px] top-[14px] z-10 flex size-7 phone:hidden items-center justify-center rounded-full bg-surface text-ink opacity-0 shadow-[0_1px_4px_rgba(0,0,0,0.18)] group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 hover:bg-ink hover:text-surface focus-visible:bg-ink focus-visible:text-surface disabled:hidden pointer-coarse:size-11 [@media(hover:none)]:opacity-100"
         disabled={disabled}
         aria-label={`Preview page ${pageNumber ?? number}`}
         title="Preview"
@@ -107,7 +108,7 @@ export default function PageTile({ page, file, number, pageNumber, letter, layou
       {/* Beside the magnifying glass; deleting can be undone with Undo. */}
       <button
         type="button"
-        className="absolute right-[48px] top-[14px] z-10 flex size-7 items-center justify-center rounded-full bg-surface text-ink opacity-0 shadow-[0_1px_4px_rgba(0,0,0,0.18)] group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 hover:bg-[#d93025] hover:text-white focus-visible:bg-[#d93025] focus-visible:text-white disabled:hidden pointer-coarse:right-[64px] pointer-coarse:size-11 [@media(hover:none)]:opacity-100"
+        className="absolute right-[48px] top-[14px] z-10 flex size-7 phone:hidden items-center justify-center rounded-full bg-surface text-ink opacity-0 shadow-[0_1px_4px_rgba(0,0,0,0.18)] group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 hover:bg-[#d93025] hover:text-white focus-visible:bg-[#d93025] focus-visible:text-white disabled:hidden pointer-coarse:right-[64px] pointer-coarse:size-11 [@media(hover:none)]:opacity-100"
         disabled={disabled}
         aria-label={`Delete page ${pageNumber ?? number}`}
         title="Delete page"
@@ -129,9 +130,10 @@ export default function PageTile({ page, file, number, pageNumber, letter, layou
           ref={setActivatorNodeRef}
           {...attributes}
           onKeyDown={onKeyDown}
+          {...(handleDrag ? pointerListeners : {})}
           aria-label={`Move ${what}`}
           title="Drag to move this page, or focus it and use the arrow keys"
-          className="cursor-grab rounded px-1.5 text-muted hover:text-ink pointer-coarse:px-3 pointer-coarse:py-2"
+          className="cursor-grab rounded px-1.5 text-muted hover:text-ink pointer-coarse:px-3 pointer-coarse:py-2 phone:flex phone:size-10 phone:touch-none phone:items-center phone:justify-center phone:p-0"
         >
           ⠿
         </button>

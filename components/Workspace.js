@@ -22,9 +22,12 @@ import FooterPopup from "./FooterPopup";
 import { commit, createHistory, redo, undo } from "@/lib/history";
 import { DEFAULT_IMAGE_OPTIONS, layoutFor, references, sheetFor } from "@/lib/layout";
 import { isDocument } from "@/lib/convert/index";
+import { DOC_NAMES } from "@/lib/convert/index";
+import { IMAGE_NAMES } from "@/lib/image-types";
 import { FILE_ACCEPT, FILE_NAMES, loadFile, RejectedFile } from "@/lib/load-file";
 import { marginKey, pdfInset } from "@/lib/margins";
 import { deletePages, insertPages, groupPages, movePage, moveTo, pagesOf, moveStamp, placePage, rotatePages, select, shapePages, stampPage } from "@/lib/pages";
+import BottomSheet from "./BottomSheet";
 import Cat from "./Cat";
 import CatTest from "./CatTest";
 import Logo from "./Logo";
@@ -40,7 +43,7 @@ import MoveTo from "./MoveTo";
 import PagePreview from "./PagePreview";
 import { blankPicture, fanOut, pictureViewport, stampForPicture, stampFromFile, transferredStamp, turnedPicture } from "@/lib/stamps";
 import PageTile, { FILE_DRAG } from "./PageTile";
-import { CloseIcon, ImageMoveIcon, ImagePlusIcon, RedoIcon, RotateLeftIcon, RotateRightIcon, TrashIcon, UndoIcon } from "./PreviewIcons";
+import { ChevronDownIcon, CloseIcon, ImageMoveIcon, ImagePlusIcon, RedoIcon, RotateLeftIcon, RotateRightIcon, TrashIcon, UndoIcon, ArrowRightIcon, EyeIcon, FilePlusIcon, OrientationIcon } from "./PreviewIcons";
 import ShapeSelect from "./ShapeSelect";
 import ThemeSelect from "./ThemeSelect";
 import SchemeSelect from "./SchemeSelect";
@@ -171,6 +174,11 @@ export default function Workspace() {
   const insertBefore = useRef(null);
   const stampInput = useRef(null);
   const [phone, setPhone] = useState(false);
+  // The phone layout: the same width as the `phone` variant in the styles.
+  const [narrow, setNarrow] = useState(false);
+  // On a phone: the button that opened the Move sheet (null while shut), and what is typed in it.
+  const [moveFrom, setMoveFrom] = useState(null);
+  const [moveTyped, setMoveTyped] = useState("");
   const [previewId, setPreviewId] = useState(null);
   // The pages the preview is limited to, or null when it covers all of them.
   const [previewOnly, setPreviewOnly] = useState(null);
@@ -354,7 +362,8 @@ export default function Workspace() {
   }
 
   function selectPage(id, keys) {
-    setSelected(select(pages, selected, id, anchor.current, keys));
+    // A phone has no Ctrl key, so each tap adds the page to the selection or takes it out.
+    setSelected(select(pages, selected, id, anchor.current, narrow ? { ...keys, toggle: true } : keys));
     if (!keys.range) anchor.current = id;
   }
 
@@ -588,7 +597,7 @@ export default function Workspace() {
       sizes.disconnect();
       changes.disconnect();
     };
-  }, [hasWork, syncLedges]);
+  }, [hasWork, syncLedges, narrow]);
   useEffect(() => {
     if (hasWork) return;
     const fit = () => {
@@ -629,11 +638,18 @@ export default function Workspace() {
     return () => query.removeEventListener("change", update);
   }, []);
   useEffect(() => {
+    const query = window.matchMedia("(max-width: 640px)");
+    const update = () => setNarrow(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  useEffect(() => {
     if (!hasWork || !catZone.current) return;
     const observer = new ResizeObserver(([entry]) => setZoneWidth(entry.contentRect.width));
     observer.observe(catZone.current);
     return () => observer.disconnect();
-  }, [hasWork]);
+  }, [hasWork, narrow]);
   // Buttons: bordered, on the surface. `bare` ones sit inside a bordered group.
   const ctl =
     "inline-flex h-10 items-center justify-center whitespace-nowrap rounded border border-control bg-surface px-3 text-sm font-medium text-ink hover:bg-tint disabled:opacity-40 disabled:hover:bg-surface pointer-coarse:min-h-11";
@@ -663,9 +679,15 @@ export default function Workspace() {
         onPreview={openPreview}
         onDelete={(id) => changePages((current) => deletePages(current, new Set([id])))}
         onDropFile={dropFileOn}
+        handleDrag={narrow}
       />
     );
   }
+
+  const chooseFiles = (event) => {
+    addFiles(event.target.files);
+    event.target.value = "";
+  };
 
   const onlyPage = selected.size === 1 ? pages.find((page) => selected.has(page.id)) : undefined;
   const stampTarget = onlyPage;
@@ -673,12 +695,124 @@ export default function Workspace() {
   const setShape = (ids, orientation) => changePages((current) => shapePages(current, ids, orientation));
   const shapes = new Set(pages.filter((page) => selected.has(page.id)).map((page) => page.orientation ?? ""));
 
+  // ---- The phone's top row, its buttons for the selected pages, and its Move sheet.
+  const step =
+    "flex size-10 items-center justify-center text-ink disabled:opacity-40";
+  const phoneLink = "min-h-10 px-1 text-sm font-semibold underline underline-offset-2 disabled:opacity-40";
+  const phoneTop = (
+    <div className="flex shrink-0 items-center gap-3 px-4 pb-2">
+      <div className="flex shrink-0 divide-x divide-line rounded-[10px] bg-surface shadow-sheet">
+        <button type="button" className={step} aria-label="Undo" disabled={busy || history.past.length === 0} onClick={() => setHistory(undo)}>
+          <UndoIcon />
+        </button>
+        <button type="button" className={step} aria-label="Redo" disabled={busy || history.future.length === 0} onClick={() => setHistory(redo)}>
+          <RedoIcon />
+        </button>
+      </div>
+      <p aria-live="polite" className="min-w-0 flex-1 truncate text-sm font-medium">
+        {selected.size === 0 ? pageCount : `${selected.size} selected`}
+      </p>
+      {selected.size === 0 ? (
+        <button type="button" className={phoneLink} disabled={busy || pages.length === 0} onClick={() => setSelected(new Set(pages.map((page) => page.id)))}>
+          Select all
+        </button>
+      ) : (
+        <button type="button" className={phoneLink} disabled={busy} onClick={() => setSelected(new Set())}>
+          Clear
+        </button>
+      )}
+    </div>
+  );
+  const action = "flex h-[50px] w-full flex-col items-center justify-center gap-0.5 rounded-[10px] bg-tint px-0.5 text-center text-[11px] font-medium leading-tight text-ink disabled:opacity-40";
+  const face = (icon, label) => (
+    <span className="flex flex-col items-center gap-0.5 whitespace-nowrap">
+      {icon}
+      {label}
+    </span>
+  );
+  const button = (label, icon, disabled, onClick, popup) => (
+    <button type="button" className={action} aria-haspopup={popup} disabled={disabled} onClick={onClick}>
+      {face(icon, label)}
+    </button>
+  );
+  const phoneActions = (
+    <div role="toolbar" aria-label="Page actions" className="grid grid-cols-4 gap-1.5 [@media(max-height:639px)]:max-h-[82px] [@media(max-height:639px)]:overflow-y-auto">
+      {button("Rotate left", <RotateLeftIcon />, none, () => changePages((current) => rotatePages(current, selected, -90)))}
+      {button("Rotate right", <RotateRightIcon />, none, () => changePages((current) => rotatePages(current, selected, 90)))}
+      <Dropdown
+        ariaLabel="Orientation"
+        title=""
+        className={`${action} !justify-center`}
+        icon={face(<OrientationIcon size={18} />, "Orientation")}
+        value={shapes.size > 1 ? "mixed" : ([...shapes][0] ?? "")}
+        options={[
+          { value: "", label: "Auto" },
+          { value: "portrait", label: "Portrait" },
+          { value: "landscape", label: "Landscape" },
+        ]}
+        disabled={none}
+        onChange={(orientation) => setShape(selected, orientation || undefined)}
+      />
+      {button("Add image", <ImagePlusIcon size={18} />, busy || !stampTarget, () => stampInput.current.click())}
+      {button("Move to", <ArrowRightIcon size={18} />, none, (event) => {
+        setMoveTyped("");
+        setMoveFrom(event.currentTarget);
+      }, "dialog")}
+      {button("Insert after", <FilePlusIcon size={18} />, busy || !stampTarget, () => chooseInsert(pages[pages.indexOf(stampTarget) + 1]?.id ?? null))}
+      {button("Preview", <EyeIcon size={18} />, busy, previewSelected)}
+      {button("Delete", <TrashIcon />, none, removeSelected)}
+    </div>
+  );
+  const moveWanted = moveTyped ? Number.parseInt(moveTyped, 10) : 0;
+  const moveValid = moveWanted >= 1 && moveWanted <= sheets.length;
+  const moveSheet = moveFrom && selected.size > 0 && (
+    <BottomSheet
+      title={selected.size === 1 ? `Move page ${pages.indexOf(stampTarget) + 1} to` : `Move ${selected.size} pages to`}
+      opener={moveFrom}
+      onClose={() => setMoveFrom(null)}
+      footer={
+        <button type="submit" form="move-pages" className="flex h-12 w-full items-center justify-center rounded-[10px] bg-accent text-sm font-semibold text-on-accent disabled:opacity-40" disabled={!moveValid}>
+          Move
+        </button>
+      }
+    >
+      <form
+        id="move-pages"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!moveValid) return;
+          sendTo(selected, moveWanted);
+          setMoveFrom(null);
+        }}
+      >
+        <label className="flex h-12 items-center rounded-[10px] bg-tint pl-3 focus-within:ring-2 focus-within:ring-accent-fg">
+          <span className="w-[72px] shrink-0 text-xs text-muted">Position</span>
+          <input
+            data-autofocus
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            autoComplete="off"
+            className="h-full min-w-0 flex-1 rounded-[10px] bg-transparent pr-3 text-base text-ink"
+            value={moveTyped}
+            aria-invalid={(moveTyped !== "" && !moveValid) || undefined}
+            aria-describedby="move-range"
+            onChange={(event) => setMoveTyped(event.target.value.replace(/\D/g, "").slice(0, String(sheets.length).length))}
+          />
+        </label>
+        <p id="move-range" className={`pt-2 text-center text-xs ${moveTyped && !moveValid ? "text-red-600 dark:text-red-400" : "text-muted"}`}>
+          1 to {sheets.length}
+        </p>
+      </form>
+    </BottomSheet>
+  );
+
 
   return (
     <>
     <Tooltips />
     <main
-      className={`mx-auto flex w-full max-w-[100rem] flex-col px-4 pb-0 lg:px-12 ${hasWork ? "min-h-dvh gap-2 min-[900px]:h-dvh" : "h-dvh gap-4 [@media(max-height:640px)]:gap-2"}`}
+      className={`mx-auto flex w-full max-w-[100rem] flex-col px-4 pb-0 lg:px-12 ${hasWork ? "min-h-dvh gap-2 min-[900px]:h-dvh phone:h-dvh phone:min-h-0 phone:overflow-hidden phone:pt-[env(safe-area-inset-top)]" : "h-dvh gap-4 [@media(max-height:640px)]:gap-2 phone:!h-auto phone:min-h-dvh phone:!gap-2 phone:pl-[max(1rem,env(safe-area-inset-left))] phone:pr-[max(1rem,env(safe-area-inset-right))] phone:pt-[env(safe-area-inset-top)] phone:pb-[env(safe-area-inset-bottom)]"}`}
       // Only files are caught here, so that text can still be dropped into a text box.
       onDragEnter={(event) => {
         if (!event.dataTransfer.types.includes("Files")) return;
@@ -719,7 +853,7 @@ export default function Workspace() {
         <div className="flex shrink-0 items-center gap-4">
           {hasWork && <p className="text-xs text-muted lg:text-sm max-sm:hidden">Files never leave your device</p>}
           {/* One pill: the accent button, a divider, and the theme buttons. The accent panel opens from it. */}
-          <div data-appearance className="relative z-30 flex h-10 shrink-0 items-center rounded-full bg-[color-mix(in_oklab,var(--surface)_55%,transparent)] p-1 pointer-coarse:min-[900px]:h-[52px]">
+          <div data-appearance className="relative z-30 flex h-10 shrink-0 items-center rounded-full bg-[color-mix(in_oklab,var(--surface)_55%,transparent)] p-1 pointer-coarse:min-[900px]:h-[52px] phone:h-8 phone:p-0">
             <SchemeSelect />
             <span aria-hidden className="mx-1 h-[18px] w-px bg-line" />
             <ThemeSelect />
@@ -729,12 +863,12 @@ export default function Workspace() {
 
       {!hasWork && (
         // The cat sits on the top edge of the sheet, so the sheet needs room above it.
-        <div ref={landing} className={`relative flex min-h-0 flex-1 ${catWorks && cats.mode !== "removed" ? "mt-[3.25rem] lg:mt-[3.25rem] [@media(max-height:640px)]:mt-[3.25rem] [@media(max-height:640px)]:lg:mt-[3.25rem]" : "mt-4"}`}>
+        <div ref={landing} className={`relative flex min-h-0 flex-1 phone:!flex-[1_0_auto] ${catWorks && cats.mode !== "removed" ? "mt-[3.25rem] lg:mt-[3.25rem] [@media(max-height:640px)]:mt-[3.25rem] [@media(max-height:640px)]:lg:mt-[3.25rem]" : "mt-4"}`}>
           {/* As wide as the sheet, so the cat can walk along its edge and never past it. */}
           {catShown && <Cat mode="roam" size={landingSize} paused={catPaused} hibernating={cats.mode === "hibernating"} onWake={cats.woken} onAvailable={setCatWorks} onTap={() => openWheel(true)} onHover={() => openWheel(false)} controlRef={catControl} className="absolute inset-x-0 bottom-full z-10" />}
           {wheel && <CatWheel anchor={wheel} pinned={wheel.pinned} hop={!!catControl.current?.canHop?.()} onPick={pickCatAction} onClose={closeWheel} />}
           <div
-            className={`@container relative flex flex-1 flex-col justify-center gap-5 bg-surface px-7 shadow-sheet lg:gap-7 lg:px-28 [@media(max-height:640px)]:gap-3 [@media(max-height:640px)]:lg:gap-3 ${
+            className={`@container relative flex flex-1 flex-col justify-center gap-5 bg-surface px-7 shadow-sheet lg:gap-7 lg:px-28 [@media(max-height:640px)]:gap-3 [@media(max-height:640px)]:lg:gap-3 phone:px-6 phone:py-12 ${
               dropping ? "outline-2 -outline-offset-8 outline-dashed outline-accent-fg" : ""
             }`}
           >
@@ -742,6 +876,46 @@ export default function Workspace() {
             <span aria-hidden className="absolute right-2.5 top-2.5 size-6 border-b border-l border-line lg:right-6 lg:top-6 lg:size-7 [@media(max-height:640px)]:size-4" />
             <span aria-hidden className="absolute bottom-2.5 left-2.5 size-6 border-r border-t border-line lg:bottom-6 lg:left-6 lg:size-7 [@media(max-height:640px)]:size-4" />
             <span aria-hidden className="absolute bottom-2.5 right-2.5 size-6 border-l border-t border-line lg:bottom-6 lg:right-6 lg:size-7 [@media(max-height:640px)]:size-4" />
+            {/* A phone's own words and controls. */}
+            <div className="hidden flex-col items-center text-center phone:flex">
+              <h2 className="font-display text-4xl font-bold leading-[1.1] tracking-[-0.02em]">
+                Add your <br />
+                pages.
+              </h2>
+              <p className="mt-4 text-sm text-muted">Sort them, then export one PDF.</p>
+              <label className="mt-6 w-full cursor-pointer">
+                <input type="file" multiple accept={FILE_ACCEPT} className="peer sr-only" disabled={progress !== ""} onChange={chooseFiles} />
+                <span className="flex h-[52px] items-center justify-center gap-3 rounded-[10px] bg-accent text-[15px] font-semibold text-on-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-fg">
+                  <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
+                  Choose files
+                </span>
+              </label>
+              <ul aria-label="What you can add" className="mt-4 flex flex-wrap justify-center gap-1.5 text-xs">
+                {["PDF", "Documents", "Photos"].map((kind) => (
+                  <li key={kind} className="rounded-full bg-tint px-2.5 py-1">
+                    {kind}
+                  </li>
+                ))}
+              </ul>
+              <details className="group mt-1 w-full">
+                <summary className="flex min-h-10 cursor-pointer list-none items-center justify-center gap-1 text-xs text-muted [&::-webkit-details-marker]:hidden">
+                  <span className="group-open:hidden">All formats</span>
+                  <span className="hidden group-open:inline">Hide formats</span>
+                  <span aria-hidden className="flex group-open:rotate-180">
+                    <ChevronDownIcon size={14} />
+                  </span>
+                </summary>
+                <dl className="border-t border-line pt-3 text-left text-[11px] leading-relaxed">
+                  <dt className="font-semibold">Documents</dt>
+                  <dd className="text-muted">PDF, {DOC_NAMES.replace(" and ", ", ")}</dd>
+                  <dt className="mt-2 font-semibold">Images</dt>
+                  <dd className="text-muted">{IMAGE_NAMES.replace(" and ", ", ")}</dd>
+                </dl>
+              </details>
+            </div>
+            <div className="contents phone:hidden">
             <h2 className="whitespace-nowrap font-display font-bold leading-[1.05] tracking-[-0.02em]" style={{ fontSize: "min(7.5rem, calc(100cqw / 10.6), 11vh)" }}>
               Drop your pages here.
             </h2>
@@ -754,16 +928,14 @@ export default function Workspace() {
                   accept={FILE_ACCEPT}
                   className="peer sr-only"
                   disabled={progress !== ""}
-                  onChange={(event) => {
-                    addFiles(event.target.files);
-                    event.target.value = "";
-                  }}
+                  onChange={chooseFiles}
                 />
                 <span className="flex h-[52px] items-center justify-center rounded-lg bg-accent px-8 text-[15px] font-semibold text-on-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-fg lg:h-14 lg:text-base">
                   Choose files
                 </span>
               </label>
               <span className="max-w-xl text-xs text-muted lg:text-[13px]">{FILE_NAMES}. Documents are turned into PDF pages.</span>
+            </div>
             </div>
           </div>
         </div>
@@ -822,8 +994,21 @@ export default function Workspace() {
         }}
       />
 
+      <input
+        ref={stampInput}
+        type="file"
+        hidden
+        data-testid="toolbar-stamp-input"
+        multiple
+        accept={IMAGE_ACCEPT}
+        onChange={(event) => {
+          const picked = Array.from(event.target.files);
+          event.target.value = "";
+          if (picked.length > 0 && stampTarget) addImageToPage(picked);
+        }}
+      />
       {warnings.length > 0 && (
-        <ul role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+        <ul role="status" className="rounded-lg border phone:max-h-28 phone:shrink-0 phone:overflow-y-auto border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
           {warnings.map((warning, i) => (
             <li key={i}>{warning}</li>
           ))}
@@ -831,8 +1016,9 @@ export default function Workspace() {
       )}
 
       {hasWork && (
-        <div className="flex flex-col gap-5 min-[900px]:min-h-0 min-[900px]:flex-1 min-[900px]:flex-row">
-          <section aria-label="Pages" className="flex min-w-0 flex-col min-[900px]:min-h-0 min-[900px]:flex-1">
+        <div className="flex flex-col gap-5 min-[900px]:min-h-0 min-[900px]:flex-1 min-[900px]:flex-row phone:-mx-4 phone:min-h-0 phone:flex-1 phone:gap-0">
+          <section aria-label="Pages" className="flex min-w-0 flex-col min-[900px]:min-h-0 min-[900px]:flex-1 phone:min-h-0 phone:flex-1">
+            {narrow ? phoneTop : (
             <div className="flex items-end gap-3">
               <div ref={toolbar} role="toolbar" aria-label="Page actions" className="relative mb-3 flex shrink-0 flex-nowrap items-center gap-2 max-[899px]:min-w-0 max-[899px]:shrink max-[899px]:flex-wrap [&>*]:shrink-0">
                 <div ref={ledgeLayer} aria-hidden className="pointer-events-none absolute inset-0 max-[899px]:hidden" />
@@ -918,19 +1104,6 @@ export default function Workspace() {
                     </button>
                   </>
                 )}
-                <input
-                  ref={stampInput}
-                  type="file"
-                  hidden
-                  data-testid="toolbar-stamp-input"
-                  multiple
-                  accept={IMAGE_ACCEPT}
-                  onChange={(event) => {
-                    const picked = Array.from(event.target.files);
-                    event.target.value = "";
-                    if (picked.length > 0 && stampTarget) addImageToPage(picked);
-                  }}
-                />
                 {/* Always present, so that screen readers hear the count change. */}
                 <span aria-live="polite" className="sr-only">
                   {selected.size} selected of {pageCount}
@@ -944,13 +1117,14 @@ export default function Workspace() {
                 {wheel && <CatWheel anchor={wheel} pinned={wheel.pinned} hop={!!catControl.current?.canHop?.()} onPick={pickCatAction} onClose={closeWheel} />}
               </div>
             </div>
+            )}
 
             <div className="relative min-h-0 flex-1 bg-surface shadow-sheet">
               <span aria-hidden className="pointer-events-none absolute max-[899px]:hidden left-2.5 top-2.5 z-10 size-4 border-b border-r border-control" />
               <span aria-hidden className="pointer-events-none absolute max-[899px]:hidden right-2.5 top-2.5 z-10 size-4 border-b border-l border-control" />
               <span aria-hidden className="pointer-events-none absolute max-[899px]:hidden bottom-2.5 left-2.5 z-10 size-4 border-r border-t border-control" />
               <span aria-hidden className="pointer-events-none absolute max-[899px]:hidden bottom-2.5 right-2.5 z-10 size-4 border-l border-t border-control" />
-              <div ref={sheetScroll} data-sheet className="p-3 min-[900px]:absolute min-[900px]:inset-0 min-[900px]:overflow-y-auto min-[900px]:overscroll-contain min-[900px]:p-7">
+              <div ref={sheetScroll} data-sheet className="p-3 phone:absolute phone:inset-0 phone:overflow-y-auto phone:overscroll-contain min-[900px]:absolute min-[900px]:inset-0 min-[900px]:overflow-y-auto min-[900px]:overscroll-contain min-[900px]:p-7">
                 <DndContext
                   id="pages"
                   sensors={sensors}
@@ -958,11 +1132,12 @@ export default function Workspace() {
                   onDragEnd={dropped}
                 >
                   <SortableContext items={pages.map((page) => page.id)} strategy={rectSortingStrategy}>
-                    <ol className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] items-start gap-3 min-[900px]:gap-3.5">
+                    <ol className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] items-start gap-3 min-[900px]:gap-3.5 phone:grid-cols-2 phone:gap-2.5">
                       {pages.map(tile)}
                       <li className="flex">
                         <AddTile
                           total={pages.length}
+                          compact={narrow}
               types={FILE_NAMES}
                           disabled={busy}
                           onClick={() => chooseInsert(null)}
@@ -988,7 +1163,7 @@ export default function Workspace() {
           >
             {/* A second ledge for the cat, along the whole top edge of this panel: it can leap across to it and back, and walk under the theme switch above. */}
             {hasWork && wide && <div ref={ledgeB} aria-hidden className="pointer-events-none absolute inset-x-0 bottom-full z-10 max-[899px]:hidden" style={{ height: 90 }} />}
-            <ExportPanel pages={pages} sheets={sheets} files={files} selected={selected} busy={busy} onPreview={previewSelected} onExport={exportFiles} progress={progress} failure={exportError}>
+            <ExportPanel pages={pages} sheets={sheets} files={files} selected={selected} busy={busy} onPreview={previewSelected} onExport={exportFiles} progress={progress} failure={exportError} phone={narrow} actions={phoneActions}>
               <FoldSection name="files" title={`Files (${files.length})`} defaultOpen>
                 <ul className="space-y-3 px-4 pb-4">
                   {files.map((item, index) => (
@@ -1046,6 +1221,8 @@ export default function Workspace() {
           </aside>
         </div>
       )}
+
+      {narrow && moveSheet}
 
       {previewIndex >= 0 && (
         <PagePreview
@@ -1118,15 +1295,27 @@ export default function Workspace() {
         />
       )}
 
-      <footer className={`mt-auto flex flex-wrap items-center gap-x-6 gap-y-2 text-sm [@media(max-height:640px)]:py-2 [@media(max-height:640px)]:lg:min-h-0 ${hasWork ? "justify-end py-3" : "justify-between py-5 lg:min-h-20"}`}>
+      <footer className={`mt-auto flex flex-wrap items-center gap-x-6 gap-y-2 text-sm [@media(max-height:640px)]:py-2 [@media(max-height:640px)]:lg:min-h-0 ${hasWork ? "justify-end py-3 phone:hidden" : "justify-between py-5 lg:min-h-20 phone:flex-col phone:!items-stretch phone:!gap-1 phone:!py-2"}`}>
         {!hasWork && (
-          <p>
+          <div className="hidden items-center gap-3 px-1 text-[13px] leading-snug phone:flex">
+            <svg viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <rect x="5" y="10.5" width="14" height="10" rx="2" />
+              <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
+            </svg>
+            <p>
+              <strong className="block font-semibold">Files never leave your device.</strong>
+              Turn off Wi-Fi and try it.
+            </p>
+          </div>
+        )}
+        {!hasWork && (
+          <p className="phone:hidden">
             <strong className="font-semibold">Files never leave your device.</strong> Turn off your Wi-Fi and try it.
           </p>
         )}
         {/* On a phone the row of links takes the whole width, so that the cat icon can sit at its right end */}
         <div className={`flex flex-wrap items-center gap-x-6 gap-y-2 ${hasWork ? "" : "max-[899px]:w-full"}`}>
-          <details className="pointer-coarse:hidden relative">
+          <details className={`pointer-coarse:hidden relative ${hasWork ? "" : "phone:hidden"}`}>
             <summary className="cursor-pointer font-medium">Keyboard shortcuts</summary>
             <FooterPopup>
               Ctrl or ⌘ + A select all · Delete remove · P preview · R rotate right · Shift + R rotate left ·
@@ -1134,7 +1323,7 @@ export default function Workspace() {
             </FooterPopup>
           </details>
           <details className="relative">
-            <summary className="cursor-pointer font-medium pointer-coarse:min-h-11 pointer-coarse:leading-[2.75rem]">How to check this</summary>
+            <summary className={`cursor-pointer font-medium pointer-coarse:min-h-11 pointer-coarse:leading-[2.75rem] ${hasWork ? "" : "phone:flex phone:min-h-10 phone:list-none phone:items-center phone:text-[13px] phone:font-normal phone:underline phone:underline-offset-2 phone:[&::-webkit-details-marker]:hidden"}`}>How to check this</summary>
             <FooterPopup>
               Your files are read and processed inside this browser tab. There is no upload, no
               account and no analytics. To check, open your browser’s developer tools, watch the
@@ -1145,7 +1334,7 @@ export default function Workspace() {
           {catWorks && cats.mode !== null && (!hasWork || wide) && (
             <CatMenu
               up
-              className="max-[899px]:ml-auto"
+              className={`max-[899px]:ml-auto ${hasWork ? "" : "phone:[&_[aria-haspopup=menu]]:size-10 phone:[&_[aria-haspopup=menu]]:rounded-[10px] phone:[&_[aria-haspopup=menu]]:border-0 phone:[&_[aria-haspopup=menu]]:bg-[color-mix(in_oklab,var(--surface)_55%,transparent)]"}`}
               mode={cats.mode}
               paused={catPaused}
               locked={cats.locked}

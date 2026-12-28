@@ -7,6 +7,7 @@ import { fileLetter } from "@/lib/letters";
 import { NO_DETAILS } from "@/lib/metadata";
 import { fillName, savedName, saveName, SNIPPETS, splitBaseName } from "@/lib/names";
 import { parseRanges } from "@/lib/ranges";
+import BottomSheet from "./BottomSheet";
 import Dropdown from "./Dropdown";
 import FoldSection, { useOpen } from "./FoldSection";
 
@@ -48,7 +49,7 @@ function caretAt(field, clientX) {
  * to the bottom. On small screens the panel is an ordinary part of the page, and only the
  * export buttons stay on screen.
  */
-export default function ExportPanel({ pages, sheets, files, selected, busy, onPreview, onExport, progress, failure, children }) {
+export default function ExportPanel({ pages, sheets, files, selected, busy, onPreview, onExport, progress, failure, phone = false, actions, children }) {
   const [name, setTypedName] = useState(savedName);
   const setName = (next) => {
     setTypedName(next);
@@ -67,6 +68,8 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
   const [open, setOpen] = useOpen("export", false);
   const detailsBox = useRef(null);
   const titleInput = useRef(null);
+  // On a phone: the button that opened the export sheet, or null while it is shut.
+  const [sheetFrom, setSheetFrom] = useState(null);
   // A snippet is being dragged, so the box shows where it can go.
   const [dragging, setDragging] = useState(false);
 
@@ -177,6 +180,154 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
     setDragging(false);
     const field = input.current;
     insert(event.dataTransfer.getData("text/plain"), event.target === field ? caretAt(field, event.clientX) : undefined);
+  }
+
+  const exportAll = () => onExport([{ name: filled(), pages }], details);
+  const exportChosen = () => onExport([{ name: `${splitBaseName(chosen, files, filled())}-selected.pdf`, pages: chosen }], details);
+  const status = (
+    <>
+      <p role="status" className="text-sm text-muted empty:hidden">
+        {progress}
+      </p>
+      {failure && (
+        <p role="alert" className="rounded border border-red-300 bg-red-50 p-2 text-sm text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
+          {failure}
+        </p>
+      )}
+    </>
+  );
+
+  if (phone) {
+    const phoneRow = "flex h-11 items-center rounded-[10px] bg-tint pl-3 focus-within:ring-2 focus-within:ring-accent-fg";
+    const phoneLabel = "w-[72px] shrink-0 text-xs text-muted";
+    // 16px: below that, an iPhone zooms the page in when the box is tapped.
+    const phoneValue = "h-full min-w-0 flex-1 rounded-[10px] bg-transparent pr-3 text-base text-ink placeholder:text-muted/90";
+    const detailRow = (key) => (
+      <label key={key} className={phoneRow}>
+        <span className={`${phoneLabel} capitalize`}>{key}</span>
+        <input
+          className={phoneValue}
+          value={details[key]}
+          placeholder={key === "title" ? "Add a PDF title" : DETAIL_HINTS[key]}
+          autoComplete="off"
+          onChange={(event) => edit(key, event.target.value)}
+        />
+      </label>
+    );
+    const big = "flex h-12 items-center justify-center rounded-[10px] text-sm font-semibold disabled:opacity-40";
+    const solid = `${big} bg-accent text-on-accent`;
+    const outline = `${big} border border-control bg-surface text-ink`;
+    return (
+      <>
+        <div className="shrink-0 space-y-2 border-t border-line bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          {status}
+          {chosen.length > 0 ? (
+            <>
+              {actions}
+              <div className="flex gap-2">
+                <button type="button" className={`${outline} flex-[2]`} disabled={disabled} onClick={exportAll}>
+                  Export all
+                </button>
+                <button type="button" className={`${solid} flex-[3]`} disabled={busy} onClick={exportChosen}>
+                  Export selected ({chosen.length})
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                className="relative flex size-12 shrink-0 items-center justify-center rounded-[10px] bg-tint text-ink"
+                aria-label={filledIn ? "PDF details, filled in" : "PDF details"}
+                aria-haspopup="dialog"
+                onClick={(event) => setSheetFrom(event.currentTarget)}
+              >
+                <FileInfoIcon size={20} />
+                {filledIn && <span aria-hidden className="absolute right-2 top-2 size-[7px] rounded-full bg-accent" />}
+              </button>
+              <button type="button" className={`${solid} flex-1`} disabled={disabled} onClick={exportAll}>
+                Export as one PDF
+              </button>
+            </div>
+          )}
+        </div>
+        {sheetFrom && (
+          <BottomSheet
+            title="Export"
+            opener={sheetFrom}
+            onClose={() => setSheetFrom(null)}
+            footer={
+              <>
+                {status}
+                {first && !disabled && (
+                  <p className="truncate text-center text-sm text-muted" title={filled()}>
+                    Saves as <span className="font-semibold text-ink">{filled()}</span>
+                  </p>
+                )}
+                <button type="button" className={`${solid} w-full`} disabled={disabled} onClick={exportAll}>
+                  Export as one PDF
+                </button>
+              </>
+            }
+          >
+            <div className="space-y-2">
+              {!detailsOpen && detailRow("title")}
+              <div className={phoneRow}>
+                <label htmlFor="export-name" className={phoneLabel}>
+                  Name
+                </label>
+                <input
+                  id="export-name"
+                  ref={input}
+                  className={phoneValue}
+                  value={name}
+                  placeholder="merged"
+                  spellCheck={false}
+                  onChange={(event) => setName(event.target.value)}
+                />
+                {name && (
+                  <button type="button" className="flex size-11 shrink-0 items-center justify-center text-lg text-muted" aria-label="Clear file name" onClick={() => setName("")}>
+                    ×
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Add to the file name">
+                {Object.entries(SNIPPETS).map(([snippet, label]) => (
+                  <button key={snippet} type="button" className="h-10 rounded-full bg-tint px-3 text-xs font-medium" aria-label={`Add ${label.toLowerCase()} to the file name`} onClick={() => insert(snippet)}>
+                    + {SHORT[label] ?? label}
+                  </button>
+                ))}
+              </div>
+              <button type="button" className="flex h-11 w-full items-center justify-between text-sm font-semibold" aria-expanded={detailsOpen} onClick={() => setDetailsOpen(!detailsOpen)}>
+                PDF details
+                <span aria-hidden className={`flex transition-transform ${detailsOpen ? "rotate-180" : ""}`}>
+                  <ChevronDownIcon size={16} />
+                </span>
+              </button>
+              {detailsOpen && Object.keys(NO_DETAILS).map(detailRow)}
+              {sources.length > 1 && (
+                <label className="block">
+                  <span className="mb-1 block text-xs text-muted">Use details from</span>
+                  <Dropdown
+                    className="h-11 w-full rounded-[10px] border border-control bg-surface px-3 text-sm font-medium"
+                    title=""
+                    value={sourceValue}
+                    placeholder="Custom"
+                    options={sourceOptions}
+                    onChange={chooseSource}
+                  />
+                </label>
+              )}
+              {custom && (source || (picked === "none" && sources.length > 1)) && (
+                <button type="button" className="block min-h-10 max-w-full truncate text-xs font-semibold text-accent-fg underline underline-offset-2" onClick={() => setCustom(null)}>
+                  Reset to {source ? fileName(source) : "None"}
+                </button>
+              )}
+            </div>
+          </BottomSheet>
+        )}
+      </>
+    );
   }
 
   return (

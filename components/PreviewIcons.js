@@ -65,6 +65,18 @@ export const TrashIcon = make(
   </>,
 );
 
+export const EyeIcon = make(
+  <>
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+    <circle cx="12" cy="12" r="3" />
+  </>,
+);
+export const FilePlusIcon = make(
+  <>
+    <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z" />
+    <path d="M14 3v5h5M12 11.5v6M9 14.5h6" />
+  </>,
+);
 export const SunIcon = make(
   <>
     <circle cx="12" cy="12" r="4" />
