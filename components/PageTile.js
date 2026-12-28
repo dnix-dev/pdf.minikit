@@ -81,7 +81,7 @@ export default function PageTile({ page, file, number, pageNumber, letter, layou
         }
       >
         <span className="block overflow-hidden rounded bg-well phone:[&>div]:aspect-auto phone:[&>div]:h-[170px] short:[&>div]:!h-[100px]">
-        <Thumbnail item={file} pageNumber={page.index + 1} rotation={page.rotation} layout={layout} like={like} place={place} stamps={page.stamps} />
+        <Thumbnail item={file} pageNumber={page.index + 1} rotation={page.rotation} layout={layout} like={like} place={place} photo={page} stamps={page.stamps} />
         </span>
       </button>
       {/* Selection is shown by the outline, the fill and this check mark. */}

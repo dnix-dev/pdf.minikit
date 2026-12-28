@@ -15,6 +15,8 @@ import MoveImagePopover from "./MoveImagePopover";
 import MoveSheet from "./MoveSheet";
 import MoveTo from "./MoveTo";
 import PreviewSheet from "./PreviewSheet";
+import TransformControls from "./TransformControls";
+import { flipPicture, flipStamp, liftedPicture, pictureAngle, stampAngle, turnPicture, turnStampTo } from "@/lib/picture-edit";
 import PreviewStrip from "./PreviewStrip";
 import {
   ChevronDownIcon,
@@ -32,6 +34,8 @@ import {
   RedoIcon,
   RotateLeftIcon,
   RotateRightIcon,
+  ToBackIcon,
+  ToFrontIcon,
   TrashIcon,
   UndoIcon,
 } from "./PreviewIcons";
@@ -84,9 +88,7 @@ const heading = "font-display text-xl font-bold leading-tight text-ink";
 const turn =
   "flex h-10 items-center justify-center rounded-md bg-tint text-ink transition-colors duration-150 hover:bg-well/60 disabled:opacity-40 pointer-coarse:h-11";
 
-// The two halves of the image's layer control, and the three actions under it.
-const segment =
-  "h-10 rounded-lg bg-surface text-sm font-medium text-ink shadow-sm hover:bg-well/60 disabled:opacity-40 disabled:shadow-none disabled:hover:bg-surface pointer-coarse:h-11";
+// The actions under an image's controls.
 const tile =
   "flex min-w-0 flex-col items-center justify-center gap-2 rounded-lg py-2.5 text-[13px] font-medium text-ink hover:bg-tint aria-expanded:bg-tint disabled:opacity-40 disabled:hover:bg-transparent";
 
@@ -165,8 +167,11 @@ async function measurePage(file, page) {
  * A scrolling view of `pages` in a modal, with zoom and text search.
  * `currentId` is the page in view; `onCurrent` reports when it changes.
  */
-export default function PagePreview({ pages, files, layout, likes, currentId, number, note, disabled, onCurrent, canUndo, canRedo, onUndo, onRedo, onShape, onPlace, onStamps, onMoveStamp, onMovePicture, onRotate, onMove, onMoveTo, onDelete, onAddPages, problems = [], addedStamp = null, onClose }) {
+export default function PagePreview({ pages: kept, files, layout, likes, currentId, number, note, disabled, onCurrent, canUndo, canRedo, onUndo, onRedo, onShape, onPlace, onStamps, onMoveStamp, onMovePicture, onRotate, onSpin, onReplacePage, onMove, onMoveTo, onDelete, onAddPages, problems = [], addedStamp = null, onClose }) {
   const dialog = useRef(null);
+  // A page as it would be with the flip or angle being chosen, shown before it is kept.
+  const [draft, setDraft] = useState(null);
+  const pages = draft ? kept.map((page) => (page.id === draft.id ? draft : page)) : kept;
   const scroller = useRef(null);
   const findInput = useRef(null);
   const addInput = useRef(null);
@@ -246,6 +251,10 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   function rotate(id, degrees) {
     onRotate(id, degrees);
     say("Page rotated");
+  }
+  function spin(id) {
+    onSpin(id);
+    say("Image rotated");
   }
   function place(id, next) {
     say(placeNotice(pageOf(id).place, next));
@@ -329,7 +338,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
         height: (box.height / pageWidth) * 1000,
         turn: 0,
       };
-      const moved = transferredStamp(placed, pictureViewport(pageWidth, pageHeight), to);
+      const moved = transferredStamp(liftedPicture(from, placed), pictureViewport(pageWidth, pageHeight), to);
       await onMovePicture(from.id, target.id, moved, await blankPicture(width, height));
       say(`Picture moved to page ${number(target.id)}`);
       setSelectedStamp(moved.id);
@@ -830,6 +839,41 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
       Keep ratio
     </label>
   );
+  // In the side panel, the two layer buttons stand beside the pad, and Keep ratio is a switch.
+  const layers = (id, over) => (
+    <div role="group" aria-label="Layer" className="flex min-w-0 flex-1 flex-col gap-2">
+      {[
+        [true, "To front", <ToFrontIcon key="front" size={16} />, `Draw ${over} over`],
+        [false, "To back", <ToBackIcon key="back" size={16} />, `Draw ${over} under`],
+      ].map(([toFront, name, icon, title]) => (
+        <button
+          key={name}
+          type="button"
+          className="flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-tint px-2 text-[13px] font-medium text-ink hover:bg-well/60 disabled:opacity-40 pointer-coarse:min-h-11"
+          title={title}
+          disabled={disabled || !layerFor(id)[toFront ? "front" : "back"]}
+          onClick={() => restackBy(id, toFront)}
+        >
+          {icon}
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+  const ratioSwitch = (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={locked}
+      className="group mt-3 flex min-h-9 w-full items-center justify-between gap-3 rounded-lg text-left text-sm font-medium text-ink pointer-coarse:min-h-11"
+      onClick={() => setLocked(!locked)}
+    >
+      Keep ratio
+      <span aria-hidden className="relative h-6 w-10 shrink-0 rounded-full bg-control transition-colors group-aria-checked:bg-accent">
+        <span className="absolute left-0.5 top-0.5 size-5 rounded-full bg-surface transition-transform group-aria-checked:translate-x-4 group-aria-checked:bg-on-accent" />
+      </span>
+    </button>
+  );
   // The magnifier and Fit: in the top bar, and over the page in full screen.
   const zoomBlock = (className, withFullscreen = false) => (
     <div className={className}>
@@ -890,37 +934,104 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     const viewport = viewportOf(page);
     if (viewport) stamp(id, page.stamps.map((other) => (other.id === added.id ? turnedStamp(added, viewport, degrees) : other)));
   };
-  const resetPosition = (className) => (
-    <button
-      type="button"
-      className={className}
-      aria-label="Reset position"
-      title="Reset position"
-      disabled={disabled || !current.place}
-      onClick={() => place(currentId)}
-    >
-      <RotateLeftIcon size={16} />
-      Reset
-    </button>
-  );
   // The one way back to an image the picture is covering, which cannot be picked.
   const coveredLayer = stamps.some((added) => added.behind) && pageLayer;
   const touchHint = <p className="mt-3 hidden text-xs text-muted pointer-coarse:block">Tap the picture on the page, then drag it or its dots.</p>;
   const hasPicture = isImage && !picked && !fileOf(current).blank;
+  // Flip and rotate, for the picture or the picked image. Each change starts from the page as it is kept.
+  const keptPage = kept.find((page) => page.id === current.id) ?? current;
+  const commit = () => {
+    if (!draft) return;
+    if (JSON.stringify(draft) !== JSON.stringify(keptPage)) {
+      onReplacePage(draft);
+      say("Image rotated");
+    }
+    setDraft(null);
+  };
+  const flipped = (next) => {
+    setDraft(null);
+    onReplacePage(next);
+    say("Image flipped");
+  };
+  const withPicked = (change) => ({
+    ...keptPage,
+    stamps: keptPage.stamps.map((added) => (added.id === picked.id ? change(added, viewportOf(keptPage)) : added)),
+  });
+  const transforms = picked
+    ? stampView && (
+        <TransformControls
+          key={picked.id}
+          panel={!narrow}
+          flipped={{ x: Boolean(picked.flipX), y: Boolean(picked.flipY) }}
+          angle={stampAngle(picked, stampView)}
+          disabled={disabled}
+          onFlip={(axis) => flipped(withPicked((added, viewport) => flipStamp(added, viewport, axis)))}
+          onPreview={(angle) => setDraft(withPicked((added, viewport) => turnStampTo(added, viewport, angle)))}
+          onCommit={commit}
+        />
+      )
+    : hasPicture && (
+        <TransformControls
+          key={current.id}
+          panel={!narrow}
+          // A flip as seen is one of the file's own two, which swap on a sideways page.
+          flipped={(current.rotation - (current.spun ?? 0)) % 180 ? { x: Boolean(current.flipY), y: Boolean(current.flipX) } : { x: Boolean(current.flipX), y: Boolean(current.flipY) }}
+          angle={pictureAngle(current)}
+          disabled={disabled}
+          onFlip={(axis) => flipped(flipPicture(keptPage, axis))}
+          onPreview={(angle) => setDraft(turnPicture(keptPage, angle))}
+          onCommit={commit}
+        />
+      );
+  // The section's heading, with Reset beside it: it takes off what `changed` says is there.
+  const titleRow = (id, changed, reset) => (
+    <div className="flex items-center justify-between gap-3">
+      {/* In the side panel it is the size of the page number's heading above. */}
+      <h2 id={id} className={narrow ? heading : "font-display text-base font-bold leading-tight text-ink"}>
+        Image
+      </h2>
+      <button
+        type="button"
+        className="-mr-2 inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-ink hover:bg-tint disabled:text-muted disabled:opacity-60 disabled:hover:bg-transparent pointer-coarse:h-11"
+        aria-label="Reset image"
+        title="Reset image"
+        disabled={disabled || !changed}
+        onClick={() => {
+          setDraft(null);
+          onReplacePage(reset());
+          say("Image reset");
+        }}
+      >
+        <RotateLeftIcon size={14} />
+        Reset
+      </button>
+    </div>
+  );
+  const unflipped = { flipX: false, flipY: false };
+  // The picture as it was added: upright on its page, unmirrored, and where the layout puts it.
+  const pictureTitle = () =>
+    titleRow(
+      "preview-picture",
+      current.place || pictureAngle(current) || current.flipX || current.flipY,
+      () => ({ ...turnPicture(keptPage, 0), ...unflipped, place: undefined }),
+    );
+  // An added image keeps where it was put and its size; only its turning and mirroring come off.
+  const imageTitle = () =>
+    titleRow(
+      "preview-image",
+      (stampView && stampAngle(picked, stampView)) || picked.flipX || picked.flipY,
+      () => withPicked((added, viewport) => ({ ...turnStampTo(added, viewport, 0), ...unflipped })),
+    );
   const pictureSection = hasPicture && (
       <>
         <section aria-labelledby="preview-picture">
           {narrow ? (
             <>
-              <h2 id="preview-picture" className={heading}>
-                Image
-              </h2>
+              {pictureTitle()}
+              {transforms}
               <div className="mt-3 flex items-start gap-4">
                 <AlignPad cells={cells} columns={padColumns.length} onPick={alignTo} />
-                <div className="flex min-w-0 flex-col gap-3 pt-1">
-                  {keepRatio}
-                  {resetPosition("inline-flex items-center gap-2 text-left text-sm font-medium text-ink disabled:text-muted disabled:opacity-70 pointer-coarse:min-h-11")}
-                </div>
+                <div className="min-w-0 pt-1">{keepRatio}</div>
               </div>
               {sizeRow("picture", resizePicture(1 / 1.1), resizePicture(1.1))}
               {onMovePicture && sheets.length > 1 && (
@@ -941,17 +1052,14 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
             </>
           ) : (
             <>
-              <div className="flex items-center justify-between gap-3">
-                <h2 id="preview-picture" className={heading}>
-                  Image
-                </h2>
-                {resetPosition("inline-flex h-9 items-center gap-1.5 rounded-lg px-2 -mr-2 text-sm font-medium text-ink hover:bg-tint disabled:text-muted disabled:opacity-60 disabled:hover:bg-transparent pointer-coarse:h-11")}
-              </div>
-              <div className={`mt-3 flex gap-4 ${padRows.length === 1 ? "items-center" : "items-start"}`}>
+              {pictureTitle()}
+              {transforms}
+              <div className="mt-3 flex items-stretch gap-2">
                 <AlignPad cells={cells} columns={padColumns.length} onPick={alignTo} />
-                <div className={`min-w-0 ${padRows.length === 1 ? "" : "pt-1"}`}>{keepRatio}</div>
+                {/* Here only to bring back an image the picture is covering, which cannot be picked. */}
+                {stamps.some((added) => added.behind) && layers(null, "the picture")}
               </div>
-              {coveredLayer}
+              {ratioSwitch}
               {touchHint}
               <div className="mt-4 grid grid-cols-2 gap-1 border-t border-line pt-3">
                 <button type="button" className={tile} title="Add an image on top of this picture" disabled={disabled || !ready} onClick={() => addInput.current.click()}>
@@ -982,13 +1090,22 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   const imageSection = picked && (
       <>
         <section aria-labelledby="preview-image">
-          <h2 id="preview-image" className={heading}>
-            Image
-          </h2>
-          <div className="mt-3 flex items-start gap-4">
-            {stampCells.length > 0 && <AlignPad cells={stampCells} columns={stampColumns.length} onPick={alignStampTo} />}
-            <div className="flex min-w-0 flex-col gap-3 pt-1">{keepRatio}</div>
-          </div>
+          {imageTitle()}
+          {transforms}
+          {narrow ? (
+            <div className="mt-3 flex items-start gap-4">
+              {stampCells.length > 0 && <AlignPad cells={stampCells} columns={stampColumns.length} onPick={alignStampTo} />}
+              <div className="flex min-w-0 flex-col gap-3 pt-1">{keepRatio}</div>
+            </div>
+          ) : (
+            <>
+              <div className="mt-3 flex items-stretch gap-2">
+                {stampCells.length > 0 && <AlignPad cells={stampCells} columns={stampColumns.length} onPick={alignStampTo} />}
+                {layers(picked.id, "this image")}
+              </div>
+              {ratioSwitch}
+            </>
+          )}
           {narrow && sizeRow("image", resizeImage(1 / 1.1), resizeImage(1.1))}
           {/* The image by itself, not the page it is on. */}
           {narrow && (
@@ -1049,14 +1166,6 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
             </>
           ) : (
             <>
-              <div role="group" aria-label="Image layer" className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-tint p-1">
-                <button type="button" className={segment} title="Draw this image over the others" disabled={disabled || !layerFor(picked.id).front} onClick={() => restackBy(picked.id, true)}>
-                  To front
-                </button>
-                <button type="button" className={segment} title="Draw this image under the others" disabled={disabled || !layerFor(picked.id).back} onClick={() => restackBy(picked.id, false)}>
-                  To back
-                </button>
-              </div>
               <div className="mt-4 grid grid-cols-3 gap-1 border-t border-line pt-3">
                 <button type="button" className={tile} title="Add one more image on top of this page" disabled={disabled || !ready} onClick={() => addInput.current.click()}>
                   <ImagePlusIcon size={20} />
@@ -1435,7 +1544,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                         onSelectStamp={setSelectedStamp}
                         // A picked image, and a page's picture, have a button that turns them.
                         onTurnStamp={turnStamp}
-                        onTurnPicture={(id) => rotate(id, 90)}
+                        onTurnPicture={spin}
                         scroller={scroller}
                         marks={matches
                           .map((match, i) => ({ ...match, active: i === active }))

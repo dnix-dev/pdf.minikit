@@ -54,6 +54,7 @@ function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick
           like={likes.get(first.id)}
           place={first.place}
           stamps={first.stamps}
+          photo={first}
         />
         {/* The page number, on the thumbnail itself. */}
         <span

@@ -13,6 +13,7 @@ import useDragResize from "./useDragResize";
 export default function Stamp({ stamp, viewport, movable, free, inset, selected = false, onSelect, onChange, onRemove, onTransfer, onTurn }) {
   const [src, setSrc] = useState(null);
   const box = stampBox(stamp, viewport);
+  const tilted = box.angle % 90 !== 0;
 
   useEffect(() => {
     const url = URL.createObjectURL(stamp.file);
@@ -33,7 +34,8 @@ export default function Stamp({ stamp, viewport, movable, free, inset, selected 
     box,
     bounds,
     guides,
-    free,
+    // A tilted image keeps its shape: stretching its upright box would slant it.
+    free: free && !tilted,
     enabled: () => movable,
     onStart: () => onSelect?.(stamp.id),
     onEnd(end, event) {
@@ -44,7 +46,7 @@ export default function Stamp({ stamp, viewport, movable, free, inset, selected 
       const [cx, cy] = viewport.convertToPdfPoint(end.left + end.width / 2, end.top + end.height / 2);
       // On a quarter-turned stamp, the width on screen is the image's height.
       const changed = [end.width / box.width, end.height / box.height];
-      const [wider, taller] = box.angle % 180 ? [changed[1], changed[0]] : changed;
+      const [wider, taller] = tilted ? [changed[0], changed[0]] : box.angle % 180 ? [changed[1], changed[0]] : changed;
       onChange({ ...stamp, cx, cy, width: stamp.width * wider, height: stamp.height * taller });
     },
   });
@@ -61,17 +63,16 @@ export default function Stamp({ stamp, viewport, movable, free, inset, selected 
       onPointerMove: (event) => {
         // Dragging the whole image, not a handle: show which thumbnail it would go to.
         if (!handle && onTransfer && event.buttons && src) {
-          const turned = box.angle % 180 !== 0;
-          lightThumb(event, { src, width: turned ? shown.height : shown.width, height: turned ? shown.width : shown.height, angle: box.angle });
+          lightThumb(event, { src, width: inner[0], height: inner[1], angle: box.angle });
         }
         own.onPointerMove(event);
       },
     };
   };
 
-  // The image is turned inside its box, so a quarter turn swaps its sides.
-  const sideways = box.angle % 180 !== 0;
-  const inner = sideways ? [shown.height, shown.width] : [shown.width, shown.height];
+  // The image is turned inside its box, so a quarter turn swaps its sides, and a tilted one is smaller than its box.
+  const scale = shown.width / box.width;
+  const inner = tilted ? box.size.map((side) => side * scale) : box.angle % 180 ? [shown.height, shown.width] : [shown.width, shown.height];
 
   return (
     <>
@@ -89,7 +90,7 @@ export default function Stamp({ stamp, viewport, movable, free, inset, selected 
             alt={stamp.file.name}
             draggable={false}
             className="absolute left-1/2 top-1/2 max-w-none"
-            style={{ width: inner[0], height: inner[1], transform: `translate(-50%, -50%) rotate(${box.angle}deg)` }}
+            style={{ width: inner[0], height: inner[1], transform: `translate(-50%, -50%) rotate(${box.angle}deg) scale(${stamp.flipX ? -1 : 1}, ${stamp.flipY ? -1 : 1})` }}
           />
         )}
         {movable && (

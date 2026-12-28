@@ -148,6 +148,32 @@ export const MoveIntoIcon = make(
   </>,
 );
 
+export const FlipAcrossIcon = make(
+  <>
+    <path d="M12 3v18" />
+    <path d="M8 7 3 12l5 5zM16 7l5 5-5 5z" />
+  </>,
+);
+export const FlipDownIcon = make(
+  <>
+    <path d="M3 12h18" />
+    <path d="M7 8l5-5 5 5zM7 16l5 5 5-5z" />
+  </>,
+);
+
+export const ToFrontIcon = make(
+  <>
+    <path d="M15 4H5a1 1 0 0 0-1 1v10" />
+    <rect x="9" y="9" width="11" height="11" rx="2" fill="currentColor" />
+  </>,
+);
+export const ToBackIcon = make(
+  <>
+    <rect x="4" y="4" width="11" height="11" rx="2" />
+    <path d="M20 9v10a1 1 0 0 1-1 1H9" />
+  </>,
+);
+
 export const CloseIcon = make(<path d="M6 6l12 12M18 6 6 18" />);
 
 // A cat's face, for the cat menu: pointed ears, eyes, nose, mouth and whiskers. `state` is how the cat is: "awake" (and "paused") has open eyes, "hibernating" closed ones,

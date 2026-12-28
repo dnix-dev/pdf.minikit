@@ -27,8 +27,9 @@ import { IMAGE_NAMES } from "@/lib/image-types";
 import { FILE_ACCEPT, FILE_NAMES, loadFile, RejectedFile } from "@/lib/load-file";
 import { marginKey, pdfInset } from "@/lib/margins";
 import { PHONE } from "@/lib/phone";
-import { deletePages, insertPages, groupPages, movePage, moveTo, pagesOf, moveStamp, placePage, rotatePages, select, shapePages, stampPage } from "@/lib/pages";
+import { deletePages, insertPages, groupPages, movePage, moveTo, pagesOf, moveStamp, placePage, rotatePages, select, shapePages, spinPicture, stampPage } from "@/lib/pages";
 import MoveSheet from "./MoveSheet";
+import { liftedPicture } from "@/lib/picture-edit";
 import Cat from "./Cat";
 import CatTest from "./CatTest";
 import Logo from "./Logo";
@@ -454,7 +455,9 @@ export default function Workspace() {
     changeStateInPreview((state) => ({
       ...state,
       files: [...state.files, { ...item, colour, blank: true }],
-      pages: moveStamp(state.pages, fromId, toId, stamp).map((page) => (page.id === fromId ? { ...page, fileId: item.id, rotation: 0 } : page)),
+      pages: moveStamp(state.pages, fromId, toId, stamp).map((page) =>
+        page.id === fromId ? { ...page, fileId: item.id, rotation: 0, spun: 0, tilt: undefined, flipX: false, flipY: false } : page,
+      ),
     }));
   }
 
@@ -478,7 +481,7 @@ export default function Workspace() {
         height: (box.height / pageWidth) * 1000,
         turn: 0,
       };
-      const moved = transferredStamp(placed, pictureViewport(pageWidth, pageHeight), await viewportOf(target));
+      const moved = transferredStamp(liftedPicture(page, placed), pictureViewport(pageWidth, pageHeight), await viewportOf(target));
       await applyPictureMove(page.id, target.id, moved, await blankPicture(width, height));
     } catch {
       setExportError("The picture could not be moved.");
@@ -1239,6 +1242,8 @@ export default function Workspace() {
             setUndone(0);
             setShape(new Set([id]), orientation);
           }}
+          onReplacePage={(next) => changeInPreview((current) => current.map((page) => (page.id === next.id ? next : page)))}
+          onSpin={(id) => changeInPreview((current) => spinPicture(current, id))}
           onPlace={(id, place) => changeInPreview((current) => placePage(current, id, place))}
           onStamps={(id, stamps) => changeInPreview((current) => stampPage(current, id, stamps))}
           onMoveStamp={(fromId, toId, stamp) => changeInPreview((current) => moveStamp(current, fromId, toId, stamp))}

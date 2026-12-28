@@ -34,6 +34,7 @@ function Picture({ sheet, fileOf, options, likes }) {
           like={likes.get(first.id)}
           place={first.place}
           stamps={first.stamps}
+          photo={first}
         />
       )}
     </span>

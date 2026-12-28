@@ -22,7 +22,7 @@ Phones and tablets get their own layout (screens under 1024px wide, and touch sc
 
 - **Pages** are in two columns. Tap to select, double-tap to preview, and drag a page by its handle to reorder it. The actions for the selected pages are in a bar at the foot of the screen.
 - **Export** is in the same bar, with a sheet for the file name and the PDF's details.
-- **The preview** fills the screen. Swipe left or up for the next page, right or down for the one before, and pinch to zoom. Tap a picture before you drag or resize it. A photo page shows a button that turns it, and so does an added image you tap, which turns without turning the page.
+- **The preview** fills the screen. Swipe left or up for the next page, right or down for the one before, and pinch to zoom. Tap a picture before you drag or resize it. A photo page shows a button that turns it, and so does an added image you tap, which turns without turning the page. In **Layout**, **Image** can flip either kind or set it to any angle; a flipped photo's text is no longer searchable in the export.
 
 Removing a whole file, the page size, margin and image quality settings, and splitting into a ZIP are not on phones or tablets yet.
 

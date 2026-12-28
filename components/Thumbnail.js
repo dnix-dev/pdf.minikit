@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { sheetFor } from "@/lib/layout";
+import { tiltFit } from "@/lib/picture-edit";
 import { paintStamps } from "@/lib/stamps";
 
 const WIDTH = 160;
@@ -31,7 +32,7 @@ export function StampLayer({ stamps: all, aspect, under = false }) {
         // Sizes are in thousandths of the picture's width; the layer's height is its own.
         height: `${(stamp.height / 10) * aspect}%`,
         // Turned about its middle. `turn` runs anticlockwise, as in the PDF.
-        transform: stamp.turn ? `rotate(${-stamp.turn}deg)` : undefined,
+        transform: stamp.turn || stamp.flipX || stamp.flipY ? `rotate(${-(stamp.turn ?? 0)}deg) scale(${stamp.flipX ? -1 : 1}, ${stamp.flipY ? -1 : 1})` : undefined,
       }}
     />
   ));
@@ -43,7 +44,7 @@ function orientationOf(width, height) {
 }
 
 /** Renders one page, only once it scrolls into view. */
-export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like, place, stamps }) {
+export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like, place, stamps, photo }) {
   const holder = useRef(null);
   const [src, setSrc] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -100,6 +101,11 @@ export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like
   const alt = `${item.name}, page ${pageNumber}${pageWidth ? `, ${orientationOf(pageWidth, pageHeight)}` : ""}`;
   const measure = (event) => setNatural([event.target.naturalWidth, event.target.naturalHeight]);
 
+  // A picture's own tilt and mirroring, applied to the image before the page's rotation.
+  const tilt = (item.kind === "image" && photo?.tilt) || 0;
+  const mirrored = item.kind === "image" && (photo?.flipX || photo?.flipY) ? ` scale(${photo.flipX ? -1 : 1}, ${photo.flipY ? -1 : 1})` : "";
+  const turnedBy = (width, height) => `rotate(${rotation + tilt}deg)${tilt ? ` scale(${tiltFit(width, height, tilt)})` : ""}${mirrored}`;
+
   let content;
   if (!src) {
     content = <span className="text-xs text-stone-500">{failed ? "No preview" : "Loading…"}</span>;
@@ -122,7 +128,7 @@ export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like
           style={{
             width: `${(sideways ? down / across : 1) * 100}%`,
             height: `${(sideways ? across / down : 1) * 100}%`,
-            transform: `translate(-50%, -50%) rotate(${rotation}deg)`,
+            transform: `translate(-50%, -50%) ${turnedBy(across, down)}`,
           }}
         />
         <StampLayer stamps={stamps} aspect={across / down} />
@@ -137,7 +143,7 @@ export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like
         draggable={false}
         onLoad={measure}
         className="max-h-full max-w-full bg-white"
-        style={{ transform: `rotate(${rotation}deg)` }}
+        style={{ transform: turnedBy(...(shown ?? [1, 1])) }}
       />
     );
   } else {
@@ -166,7 +172,7 @@ export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like
             top: `${(1 - (box.y + box.height / 2) / height) * 100}%`,
             width: `${((sideways ? box.height : box.width) / width) * 100}%`,
             height: `${((sideways ? box.width : box.height) / height) * 100}%`,
-            transform: `translate(-50%, -50%) rotate(${rotation}deg)`,
+            transform: `translate(-50%, -50%) ${turnedBy(box.width, box.height)}`,
           }}
         />
         {item.kind === "image" && stamps?.length > 0 && (

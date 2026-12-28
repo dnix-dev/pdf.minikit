@@ -8,6 +8,7 @@ import { guidesFor } from "@/lib/snap";
 import Guides from "./Guides";
 import ResizeHandles from "./ResizeHandles";
 import TurnButton from "./TurnButton";
+import { drawnFlip, tiltFit } from "@/lib/picture-edit";
 import Stamp from "./Stamp";
 import useDragResize from "./useDragResize";
 import { drawImage, MAX_SIDE } from "@/lib/image";
@@ -81,7 +82,7 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
         if (onMovePicture && event.buttons && pictureSrc) {
           // The picture as it sits in its box, turned the way the page has it.
           const turned = page.rotation % 180 !== 0;
-          lightThumb(event, { src: pictureSrc, width: turned ? shown.height : shown.width, height: turned ? shown.width : shown.height, angle: page.rotation });
+          lightThumb(event, { src: pictureSrc, width: turned ? shown.height : shown.width, height: turned ? shown.width : shown.height, angle: page.rotation + (page.tilt ?? 0) });
         }
         own.onPointerMove(event);
       },
@@ -150,6 +151,10 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
   }
 
   const image = file.kind === "image";
+  // The picture's own flip and tilt go on what was drawn; its box and dots stay upright.
+  const [flipAcross, flipDown] = drawnFlip(page);
+  const fit = tiltFit(width, height, page.tilt);
+  const own = image && (page.tilt || flipAcross < 0 || flipDown < 0) ? { transform: `rotate(${page.tilt ?? 0}deg) scale(${fit * flipAcross}, ${fit * flipDown})` } : undefined;
   // A white page left by a moved picture has nothing to grab or resize.
   const grabbable = image && !file.blank;
   const stamps = page.stamps ?? [];
@@ -192,7 +197,7 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
       >
         {/* Added images marked behind sit under the page, which is blended over them so that its white lets them show. */}
         {!image && stamps.filter((stamp) => stamp.behind).map(pdfStamp)}
-        <div ref={holder} className={`size-full ${!image && stamps.some((stamp) => stamp.behind) ? "pointer-events-none mix-blend-multiply" : ""}`} />
+        <div ref={holder} style={own} className={`size-full ${!image && stamps.some((stamp) => stamp.behind) ? "pointer-events-none mix-blend-multiply" : ""}`} />
         {grabbable && movable && <ResizeHandles bind={bind} touch={touchMoving} />}
         {grabbable && movable && !selectedStamp && onTurnPicture && <TurnButton label="Rotate the picture" onTurn={() => onTurnPicture(page.id)} />}
         {!image && stamps.filter((stamp) => !stamp.behind).map(pdfStamp)}

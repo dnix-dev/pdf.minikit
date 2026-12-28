@@ -273,3 +273,47 @@ textarea:focus-visible,
     transition: none;
   }
 }
+
+/* The angle slider in the preview's side panel: the track and its fill are a background, so only the thumb is styled. */
+.angle-slider {
+  appearance: none;
+  height: 20px;
+  background: transparent;
+  cursor: pointer;
+}
+.angle-slider::-webkit-slider-runnable-track {
+  height: 20px;
+  background: transparent;
+}
+.angle-slider::-moz-range-track {
+  background: transparent;
+}
+.angle-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border: 1.5px solid var(--accent-fg);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent-fg) 0 5px, var(--surface) 5.5px);
+}
+.angle-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--accent-fg);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent-fg) 0 5px, var(--surface) 5.5px);
+}
+.angle-slider:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--accent-fg);
+  outline-offset: 2px;
+}
+.angle-slider:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--accent-fg);
+  outline-offset: 2px;
+}
+.angle-slider:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
