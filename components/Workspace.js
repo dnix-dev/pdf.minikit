@@ -27,7 +27,7 @@ import { IMAGE_NAMES } from "@/lib/image-types";
 import { FILE_ACCEPT, FILE_NAMES, loadFile, RejectedFile } from "@/lib/load-file";
 import { marginKey, pdfInset } from "@/lib/margins";
 import { PHONE } from "@/lib/phone";
-import { deletePages, insertPages, groupPages, movePage, moveTo, pagesOf, moveStamp, placePage, rotatePages, select, shapePages, spinPicture, stampPage } from "@/lib/pages";
+import { deletePages, insertPages, groupPages, movePage, moveTo, pagesOf, moveStamp, placePage, rotatePages, select, shapePages, stampPage } from "@/lib/pages";
 import MoveSheet from "./MoveSheet";
 import { liftedPicture } from "@/lib/picture-edit";
 import Cat from "./Cat";
@@ -1243,7 +1243,6 @@ export default function Workspace() {
             setShape(new Set([id]), orientation);
           }}
           onReplacePage={(next) => changeInPreview((current) => current.map((page) => (page.id === next.id ? next : page)))}
-          onSpin={(id) => changeInPreview((current) => spinPicture(current, id))}
           onPlace={(id, place) => changeInPreview((current) => placePage(current, id, place))}
           onStamps={(id, stamps) => changeInPreview((current) => stampPage(current, id, stamps))}
           onMoveStamp={(fromId, toId, stamp) => changeInPreview((current) => moveStamp(current, fromId, toId, stamp))}

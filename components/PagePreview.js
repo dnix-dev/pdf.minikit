@@ -167,7 +167,7 @@ async function measurePage(file, page) {
  * A scrolling view of `pages` in a modal, with zoom and text search.
  * `currentId` is the page in view; `onCurrent` reports when it changes.
  */
-export default function PagePreview({ pages: kept, files, layout, likes, currentId, number, note, disabled, onCurrent, canUndo, canRedo, onUndo, onRedo, onShape, onPlace, onStamps, onMoveStamp, onMovePicture, onRotate, onSpin, onReplacePage, onMove, onMoveTo, onDelete, onAddPages, problems = [], addedStamp = null, onClose }) {
+export default function PagePreview({ pages: kept, files, layout, likes, currentId, number, note, disabled, onCurrent, canUndo, canRedo, onUndo, onRedo, onShape, onPlace, onStamps, onMoveStamp, onMovePicture, onRotate,  onReplacePage, onMove, onMoveTo, onDelete, onAddPages, problems = [], addedStamp = null, onClose }) {
   const dialog = useRef(null);
   // A page as it would be with the flip or angle being chosen, shown before it is kept.
   const [draft, setDraft] = useState(null);
@@ -251,10 +251,6 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
   function rotate(id, degrees) {
     onRotate(id, degrees);
     say("Page rotated");
-  }
-  function spin(id) {
-    onSpin(id);
-    say("Image rotated");
   }
   function place(id, next) {
     say(placeNotice(pageOf(id).place, next));
@@ -1542,9 +1538,6 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
                         onMovePicture={onMovePicture && ((fromId, toId) => movePictureTo(toId, pageOf(fromId)))}
                         selectedStamp={selectedStamp}
                         onSelectStamp={setSelectedStamp}
-                        // A picked image, and a page's picture, have a button that turns them.
-                        onTurnStamp={turnStamp}
-                        onTurnPicture={spin}
                         scroller={scroller}
                         marks={matches
                           .map((match, i) => ({ ...match, active: i === active }))

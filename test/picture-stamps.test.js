@@ -129,9 +129,9 @@ test("an added image turns by itself, stays on the page, and exports turned", as
 
 test("turning a page's picture by itself leaves the page the shape it was", async () => {
   const { sheetFor, layoutFor } = await import("../lib/layout.js");
-  const { spinPicture } = await import("../lib/pages.js");
+  const { turnPicture } = await import("../lib/picture-edit.js");
   const options = { pages: "match", size: "a4", orientation: "match", margin: "none" };
-  const [page] = spinPicture([{ id: "a", rotation: 0 }], "a");
+  const page = turnPicture({ id: "a", rotation: 0 }, 90);
   assert.equal(page.rotation, 90);
   const before = sheetFor(600, 400, true, layoutFor({ id: "a", rotation: 0 }, options));
   // The picture as displayed after the turn is 400 by 600.
@@ -140,6 +140,6 @@ test("turning a page's picture by itself leaves the page the shape it was", asyn
   assert.ok(after.box.height > after.box.width);
   assert.ok(after.box.width <= after.page[0] && after.box.height <= after.page[1]);
   // Twice round is upright on the same page.
-  const [twice] = spinPicture([page], "a");
+  const twice = turnPicture(page, 180);
   assert.deepEqual(sheetFor(600, 400, true, layoutFor(twice, options)).page, before.page);
 });
