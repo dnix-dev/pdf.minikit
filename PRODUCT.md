@@ -43,7 +43,7 @@ Privacy the user can check for themselves: there is no upload endpoint or server
 - Files are never stored. Only settings are kept in the browser: theme, accent colour, file name pattern, which side panel sections are open, the state of the cat, and whether the tip about clicking a page has been shown.
 - Static export (Next.js), no server, no accounts.
 - English only.
-- A small cat lives on the page as decoration. It can be paused, put to sleep, hidden or brought back from a menu in the footer (on phones, the home page's). It never blocks the controls, though it passes in front of the header as it jumps in.
+- A small cat lives on the page as decoration. It can be paused, put to sleep, hidden or brought back from a menu in the footer (on phones, the home page's). It never blocks the controls, though it passes in front of the header as it jumps in. In the phone workspace it stays in the row above the pages, between the count and "Select all" or "Clear", and never runs or leaps.
 
 ## Brand Commitments
 

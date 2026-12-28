@@ -159,6 +159,15 @@ export default function Workspace() {
   }, []);
   const sheetScroll = useRef(null);
   const [zoneWidth, setZoneWidth] = useState(0);
+  // On a phone the cat's room is the gap in the row above the pages, between the count and the link.
+  const [phoneZone, setPhoneZone] = useState(null);
+  const [phoneZoneWidth, setPhoneZoneWidth] = useState(0);
+  useEffect(() => {
+    if (!phoneZone) return;
+    const observer = new ResizeObserver(([entry]) => setPhoneZoneWidth(entry.contentRect.width));
+    observer.observe(phoneZone);
+    return () => observer.disconnect();
+  }, [phoneZone]);
   const [wide, setWide] = useState(false);
   // The home screen's cat is as tall as the room between the theme switch and the sheet allows, up to its full size.
   const landing = useRef(null);
@@ -716,9 +725,15 @@ export default function Workspace() {
           <RedoIcon />
         </button>
       </div>
-      <p aria-live="polite" className="flex-1 whitespace-nowrap text-sm font-medium">
+      <p aria-live="polite" className="shrink-0 whitespace-nowrap text-sm font-medium">
         {selected.size === 0 ? pageCount : `${selected.size} selected`}
       </p>
+      {/* The cat stands on the top edge of the sheet, below this row. */}
+      <div ref={setPhoneZone} aria-hidden className="relative min-w-0 flex-1 self-stretch">
+        {phoneZoneWidth >= 48 && catShown && (
+          <Cat mode="roam" intro={false} routine="phone" size={0.5} hibernating={cats.mode === "hibernating"} onWake={cats.woken} paused={catPaused} controlRef={catControl} className="absolute inset-x-0 -bottom-2 z-10 short:-bottom-1" />
+        )}
+      </div>
       {selected.size === 0 ? (
         <button type="button" className={phoneLink} disabled={busy || pages.length === 0} onClick={() => setSelected(new Set(pages.map((page) => page.id)))}>
           Select all

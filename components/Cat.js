@@ -25,7 +25,7 @@ export function useReducedMotion() {
  *
  * `size` scales the roaming cat (1 is the home screen's).
  * `intro={false}` skips the roaming cat's entrance jump, for a box that is not the home sheet.
- * `routine` is "landing" (the calm one, in lib/cat-routine.js) or "work" (the livelier one for the workspace).
+ * `routine` is "landing" (the calm one, in lib/cat-routine.js), "work" (the livelier one for the workspace) or "phone" (it stays on its own ledge).
  * `ceiling` returns a box (the theme switch) with little room under it: the cat walking under it goes into a crouch.
  * `ledges` returns the other boxes (like this one, their bottom edge being a ledge) the roaming cat may hop to.
  * `controlRef` is filled with the cat's controls: `run()` (the run button), `hibernate()`, `wake()` and, for testing, `play(name)`.
