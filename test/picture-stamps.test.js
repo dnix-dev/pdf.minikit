@@ -70,9 +70,12 @@ test("an added image aligns to its page, a page margin from the edge", async () 
 test("an added image can go behind the page and the page can come back over it", async () => {
   const { canRestack, restack } = await import("../lib/stamps.js");
   const one = [{ id: "a" }];
-  // Every layer can be asked either way; one already at that end stays put.
-  for (const id of ["a", null]) assert.equal(canRestack(one, id), true);
-  assert.equal(canRestack([], null), false);
+  // Offered with two images: a picture page's own picture counts as one, a PDF page's content does not.
+  for (const id of ["a", null]) assert.equal(canRestack(one, id, true), true);
+  assert.equal(canRestack(one, "a"), false);
+  assert.equal(canRestack([{ id: "a" }, { id: "b" }], "a"), true);
+  assert.equal(canRestack([{ id: "a", behind: true }], "a"), true);
+  assert.equal(canRestack([], null, true), false);
   assert.equal(restack(one, "a", true), one);
   assert.equal(restack(one, null, false), one);
 
@@ -105,4 +108,21 @@ test("the size buttons keep an added image's shape and keep it on the page", asy
   near(sizedStamp(corner, page, 100).stamp.width, 1000);
   near(sizedStamp(corner, page, 0).stamp.width, 50);
   assert.equal(sizedStamp({ ...corner, cx: 500, cy: 500, width: 1000, height: 500 }, page, 1.1).changes, false);
+});
+
+test("an added image turns by itself, stays on the page, and exports turned", async () => {
+  const { turnedStamp, transferredStamp } = await import("../lib/stamps.js");
+  const { picturePlacement } = await import("../lib/stamp-pdf.js");
+  const page = pictureViewport(1000, 500);
+  const wide = { cx: 500, cy: 500, width: 800, height: 200, turn: 0 };
+  const right = turnedStamp(wide, page, 90);
+  const box = stampBox(right, page);
+  near(box.angle, 90);
+  // On its side it is taller than the page, so it is made to fit.
+  near(box.height, 500);
+  near(box.width, 125);
+  assert.equal(turnedStamp(right, page, -90).turn, 0);
+  near(stampBox(transferredStamp(right, page, page), page).angle, 90);
+  const placed = picturePlacement(right, { x: 0, y: 0, width: 1000, height: 500 });
+  assert.equal(placed.rotate.angle, 270);
 });

@@ -30,6 +30,8 @@ export function StampLayer({ stamps: all, aspect, under = false }) {
         width: `${stamp.width / 10}%`,
         // Sizes are in thousandths of the picture's width; the layer's height is its own.
         height: `${(stamp.height / 10) * aspect}%`,
+        // Turned about its middle. `turn` runs anticlockwise, as in the PDF.
+        transform: stamp.turn ? `rotate(${-stamp.turn}deg)` : undefined,
       }}
     />
   ));

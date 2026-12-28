@@ -189,6 +189,8 @@ export default function Workspace() {
   // On a phone: the button that opened the Move sheet, or null while it is shut.
   const [moveFrom, setMoveFrom] = useState(null);
   const [previewId, setPreviewId] = useState(null);
+  // The image just added from the page actions, for the preview that opens on it.
+  const [addedStamp, setAddedStamp] = useState(null);
   // The pages the preview is limited to, or null when it covers all of them.
   const [previewOnly, setPreviewOnly] = useState(null);
   // Undo in the preview only reaches changes made there: how much history came before
@@ -530,6 +532,8 @@ export default function Workspace() {
       }
     }
     if (made.length > 0) {
+      // The preview opens with the new image picked, so its buttons are there at once.
+      setAddedStamp(made.at(-1).id);
       openPreview(page.id);
       changeInPreview((current) => stampPage(current, page.id, [...(page.stamps ?? []), ...fanOut(made, onPicture)]));
     }
@@ -1286,7 +1290,11 @@ export default function Workspace() {
             setSelected((current) => new Set([...current].filter((id) => !ids.has(id))));
             setPreviewId(nextId);
           }}
-          onClose={() => setPreviewId(null)}
+          onClose={() => {
+            setPreviewId(null);
+            setAddedStamp(null);
+          }}
+          addedStamp={addedStamp}
         />
       )}
 

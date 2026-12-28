@@ -6,10 +6,11 @@ import { guidesFor } from "@/lib/snap";
 import { clearThumb, lightThumb } from "@/lib/thumbs";
 import Guides from "./Guides";
 import ResizeHandles from "./ResizeHandles";
+import TurnButton from "./TurnButton";
 import useDragResize from "./useDragResize";
 
 /** One added image on a PDF page in the preview: drag it, resize it or remove it. */
-export default function Stamp({ stamp, viewport, movable, free, inset, selected = false, onSelect, onChange, onRemove, onTransfer }) {
+export default function Stamp({ stamp, viewport, movable, free, inset, selected = false, onSelect, onChange, onRemove, onTransfer, onTurn }) {
   const [src, setSrc] = useState(null);
   const box = stampBox(stamp, viewport);
 
@@ -106,6 +107,12 @@ export default function Stamp({ stamp, viewport, movable, free, inset, selected 
             </button>
             {/* The remove button has the top right corner. */}
             <ResizeHandles bind={bindHere} skip="1,-1" shown={selected} />
+            {selected && onTurn && <TurnButton
+                label={`Rotate ${stamp.file.name}`}
+                onTurn={onTurn}
+                // 56px is the button and its gap; the remove button takes the room over the top right.
+                place={shown.top + shown.height + 56 <= bounds.height ? "below" : shown.top >= 56 ? "above" : "inside"}
+              />}
           </>
         )}
       </div>

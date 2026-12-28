@@ -141,6 +141,13 @@ export const ImageMoveIcon = make(
   </>,
 );
 
+export const MoveIntoIcon = make(
+  <>
+    <path d="M15 3h4a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-4" />
+    <path d="m10 17 5-5-5-5M15 12H3" />
+  </>,
+);
+
 export const CloseIcon = make(<path d="M6 6l12 12M18 6 6 18" />);
 
 // A cat's face, for the cat menu: pointed ears, eyes, nose, mouth and whiskers. `state` is how the cat is: "awake" (and "paused") has open eyes, "hibernating" closed ones,

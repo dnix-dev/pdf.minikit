@@ -8,9 +8,10 @@ import { layoutFor, marginOf, sheetFor } from "@/lib/layout";
 import { PHONE } from "@/lib/phone";
 import { groupPages } from "@/lib/pages";
 import { placeNotice, stampNotice } from "@/lib/notices";
-import { alignedStamp, canRestack, fanOut, pictureViewport, blankPicture, restack, stampForPicture, transferredStamp, turnedPicture, stampFromFile, stampSpare, sizedStamp } from "@/lib/stamps";
+import { alignedStamp, canRestack, fanOut, pictureViewport, blankPicture, restack, stampForPicture, transferredStamp, turnedPicture, stampFromFile, stampSpare, sizedStamp, turnedStamp } from "@/lib/stamps";
 import Dropdown from "./Dropdown";
 import BottomSheet from "./BottomSheet";
+import MoveImagePopover from "./MoveImagePopover";
 import MoveSheet from "./MoveSheet";
 import MoveTo from "./MoveTo";
 import PreviewSheet from "./PreviewSheet";
@@ -82,6 +83,16 @@ const heading = "font-display text-xl font-bold leading-tight text-ink";
 // The rotate buttons under the page number.
 const turn =
   "flex h-10 items-center justify-center rounded-md bg-tint text-ink transition-colors duration-150 hover:bg-well/60 disabled:opacity-40 pointer-coarse:h-11";
+
+// The two halves of the image's layer control, and the three actions under it.
+const segment =
+  "h-10 rounded-lg bg-surface text-sm font-medium text-ink shadow-sm hover:bg-well/60 disabled:opacity-40 disabled:shadow-none disabled:hover:bg-surface pointer-coarse:h-11";
+const tile =
+  "flex min-w-0 flex-col items-center justify-center gap-2 rounded-lg py-2.5 text-[13px] font-medium text-ink hover:bg-tint aria-expanded:bg-tint disabled:opacity-40 disabled:hover:bg-transparent";
+
+// One of the picture's three places in the side panel, named from its label.
+const choice =
+  "h-10 rounded-lg text-sm font-medium capitalize text-ink disabled:opacity-40 disabled:hover:bg-transparent pointer-coarse:h-11";
 
 /**
  * Nine places to put a picture: the rows are top, middle and bottom, the columns left, centre and right.
@@ -158,11 +169,20 @@ async function measurePage(file, page) {
  * A scrolling view of `pages` in a modal, with zoom and text search.
  * `currentId` is the page in view; `onCurrent` reports when it changes.
  */
-export default function PagePreview({ pages, files, layout, likes, currentId, number, note, disabled, onCurrent, canUndo, canRedo, onUndo, onRedo, onShape, onPlace, onStamps, onMoveStamp, onMovePicture, onRotate, onMove, onMoveTo, onDelete, onAddPages, problems = [], onClose }) {
+export default function PagePreview({ pages, files, layout, likes, currentId, number, note, disabled, onCurrent, canUndo, canRedo, onUndo, onRedo, onShape, onPlace, onStamps, onMoveStamp, onMovePicture, onRotate, onMove, onMoveTo, onDelete, onAddPages, problems = [], addedStamp = null, onClose }) {
   const dialog = useRef(null);
   const scroller = useRef(null);
   const findInput = useRef(null);
   const addInput = useRef(null);
+  // Set while a picture moves from the side panel: its section goes, so the focus goes to the image's Move button.
+  const focusMove = useRef(false);
+  useEffect(() => {
+    if (!focusMove.current) return;
+    const move = document.querySelector('[aria-labelledby="preview-image"] [aria-haspopup="dialog"]:enabled');
+    if (!move) return;
+    focusMove.current = false;
+    move.focus();
+  });
   const pagesInput = useRef(null);
   const [addError, setAddError] = useState("");
   const metas = useRef(new Map());
@@ -214,7 +234,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   // Unticked, the handles stretch width and height separately.
   const [locked, setLocked] = useState(true);
   // The added image that was pressed last, which the side panel's Image section is about.
-  const [selectedStamp, setSelectedStamp] = useState(null);
+  const [selectedStamp, setSelectedStamp] = useState(addedStamp);
   // The message about the last change, shown for a few seconds.
   const [notice, setNotice] = useState(null);
 
@@ -790,8 +810,8 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   // Added images are drawn in order, the last one on top. On a picture the picture itself is a layer
   // too, which an image can go behind; so is a PDF page's own content.
   const layerFor = (id) => ({
-    front: canRestack(stamps, id),
-    back: canRestack(stamps, id),
+    front: canRestack(stamps, id, isImage),
+    back: canRestack(stamps, id, isImage),
   });
   const restackBy = (id, toFront) => {
     const next = restack(stamps, id, toFront);
@@ -868,45 +888,118 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     const sized = sizedStamp(picked, viewport, factor);
     return sized.changes ? () => stamp(currentId, stamps.map((other) => (other.id === picked.id ? sized.stamp : other))) : null;
   };
-  const pictureSection = isImage && !picked && !fileOf(current).blank && (
+  /** Turns one added image on a page a quarter turn, without turning the page. */
+  const turnStamp = (id, added, degrees = 90) => {
+    const page = pageOf(id);
+    const viewport = viewportOf(page);
+    if (viewport) stamp(id, page.stamps.map((other) => (other.id === added.id ? turnedStamp(added, viewport, degrees) : other)));
+  };
+  // With room along one axis only, the side panel names the three places in place of the pad.
+  const inOneRow = cells.length === 3;
+  const resetPosition = (className) => (
+    <button
+      type="button"
+      className={className}
+      aria-label="Reset position"
+      title="Reset position"
+      disabled={disabled || !current.place}
+      onClick={() => place(currentId)}
+    >
+      <RotateLeftIcon size={16} />
+      Reset
+    </button>
+  );
+  // The one way back to an image the picture is covering, which cannot be picked.
+  const coveredLayer = stamps.some((added) => added.behind) && pageLayer;
+  const touchHint = <p className="mt-3 hidden text-xs text-muted pointer-coarse:block">Tap the picture on the page, then drag it or its dots.</p>;
+  const hasPicture = isImage && !picked && !fileOf(current).blank;
+  const pictureSection = hasPicture && (
       <>
         <section aria-labelledby="preview-picture">
-          <h2 id="preview-picture" className={heading}>
-            Picture
-          </h2>
-          <div className="mt-3 flex items-start gap-4">
-            <AlignPad cells={cells} columns={padColumns.length} onPick={alignTo} />
-            <div className="flex min-w-0 flex-col gap-3 pt-1">
-              {keepRatio}
-              <button
-                type="button"
-                className="inline-flex items-center gap-2 text-left text-sm font-medium text-ink disabled:text-muted disabled:opacity-70 pointer-coarse:min-h-11"
-                aria-label="Reset position"
-                title="Reset position"
-                disabled={disabled || !current.place}
-                onClick={() => place(currentId)}
-              >
-                <RotateLeftIcon size={16} />
-                Reset
-              </button>
-            </div>
-          </div>
-          {narrow && sizeRow("picture", resizePicture(1 / 1.1), resizePicture(1.1))}
-          {onMovePicture && sheets.length > 1 && (
-            <label className="mt-3 block text-sm font-medium text-ink">
-              Move picture to page
-              <Dropdown
-                className="mt-1 h-10 w-full rounded border border-control bg-surface px-2 text-sm text-ink pointer-coarse:min-h-11"
-                value=""
-                placeholder="Choose a page…" title="Puts this picture on that page as an added image, and leaves this page white"
-                disabled={disabled || !ready}
-                options={sheets.filter((sheet) => sheet[0].id !== current.id).map((sheet) => ({ value: sheet[0].id, label: `Page ${number(sheet[0].id)}` }))}
-                onChange={movePictureTo}
-              />
-            </label>
+          {narrow ? (
+            <>
+              <h2 id="preview-picture" className={heading}>
+                Picture
+              </h2>
+              <div className="mt-3 flex items-start gap-4">
+                <AlignPad cells={cells} columns={padColumns.length} onPick={alignTo} />
+                <div className="flex min-w-0 flex-col gap-3 pt-1">
+                  {keepRatio}
+                  {resetPosition("inline-flex items-center gap-2 text-left text-sm font-medium text-ink disabled:text-muted disabled:opacity-70 pointer-coarse:min-h-11")}
+                </div>
+              </div>
+              {sizeRow("picture", resizePicture(1 / 1.1), resizePicture(1.1))}
+              {onMovePicture && sheets.length > 1 && (
+                <label className="mt-3 block text-sm font-medium text-ink">
+                  Move picture to page
+                  <Dropdown
+                    className="mt-1 h-10 w-full rounded border border-control bg-surface px-2 text-sm text-ink pointer-coarse:min-h-11"
+                    value=""
+                    placeholder="Choose a page…" title="Puts this picture on that page as an added image, and leaves this page white"
+                    disabled={disabled || !ready}
+                    options={sheets.filter((sheet) => sheet[0].id !== current.id).map((sheet) => ({ value: sheet[0].id, label: `Page ${number(sheet[0].id)}` }))}
+                    onChange={movePictureTo}
+                  />
+                </label>
+              )}
+              {coveredLayer}
+              {touchHint}
+            </>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-3">
+                <h2 id="preview-picture" className={heading}>
+                  Picture
+                </h2>
+                {resetPosition("inline-flex h-9 items-center gap-1.5 rounded-lg px-2 -mr-2 text-sm font-medium text-ink hover:bg-tint disabled:text-muted disabled:opacity-60 disabled:hover:bg-transparent pointer-coarse:h-11")}
+              </div>
+              <div className="mt-3">
+                {inOneRow ? (
+                  <div role="group" aria-label="Picture position" className="grid grid-cols-3 gap-1 rounded-xl bg-tint p-1">
+                    {cells.map((cell) => (
+                      <button
+                        key={cell.label}
+                        type="button"
+                        className={`${choice} ${cell.pressed ? "bg-surface shadow-sm" : "hover:bg-well/60"}`}
+                        aria-label={cell.label}
+                        aria-pressed={cell.pressed}
+                        disabled={!cell.enabled && !cell.pressed}
+                        onClick={() => cell.enabled && alignTo(cell)}
+                      >
+                        {cell.label.replace("Align ", "")}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <AlignPad cells={cells} columns={padColumns.length} onPick={alignTo} />
+                )}
+              </div>
+              <div className="mt-3">{keepRatio}</div>
+              {coveredLayer}
+              {touchHint}
+              <div className="mt-4 grid grid-cols-2 gap-1 border-t border-line pt-3">
+                <button type="button" className={tile} title="Add an image on top of this picture" disabled={disabled || !ready} onClick={() => addInput.current.click()}>
+                  <ImagePlusIcon size={20} />
+                  Add image
+                </button>
+                <MoveImagePopover
+                  what="picture"
+                  title="Puts this picture on that page as an added image, and leaves this page white"
+                  className={tile}
+                  sheets={sheets}
+                  currentId={current.id}
+                  fileOf={fileOf}
+                  options={layout}
+                  likes={likes}
+                  disabled={disabled || !ready || !onMovePicture}
+                  onMove={(id) => {
+                    focusMove.current = true;
+                    movePictureTo(id);
+                  }}
+                />
+              </div>
+            </>
           )}
-          {stamps.length > 0 && pageLayer}
-          <p className="mt-3 hidden text-xs text-muted pointer-coarse:block">Tap the picture on the page, then drag it or its dots.</p>
         </section>
       </>
     );
@@ -921,58 +1014,95 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
             <div className="flex min-w-0 flex-col gap-3 pt-1">{keepRatio}</div>
           </div>
           {narrow && sizeRow("image", resizeImage(1 / 1.1), resizeImage(1.1))}
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              className={ctl}
-              title="Draw this image over the others"
-              disabled={disabled || !layerFor(picked.id).front}
-              onClick={() => restackBy(picked.id, true)}
-            >
-              To front
-            </button>
-            <button
-              type="button"
-              className={ctl}
-              title="Draw this image under the others"
-              disabled={disabled || !layerFor(picked.id).back}
-              onClick={() => restackBy(picked.id, false)}
-            >
-              To back
-            </button>
-          </div>
-          {onMoveStamp && sheets.length > 1 && (
-            <label className="mt-3 block text-sm font-medium text-ink">
-              Move image to page
-              <Dropdown
-                className="mt-1 h-10 w-full rounded border border-control bg-surface px-2 text-sm text-ink pointer-coarse:min-h-11"
-                value=""
-                placeholder="Choose a page…"
-                disabled={disabled || !ready}
-                options={sheets.filter((sheet) => sheet[0].id !== current.id).map((sheet) => ({ value: sheet[0].id, label: `Page ${number(sheet[0].id)}` }))}
-                onChange={moveImageTo}
-              />
-            </label>
+          {/* The image by itself, not the page it is on. */}
+          {narrow && (
+            <div role="group" aria-label="Image rotation" className="mt-2 grid grid-cols-2 gap-2">
+              <button type="button" className={`${ctl} flex min-h-11 items-center justify-center gap-2`} aria-label="Rotate the image left" disabled={disabled} onClick={() => turnStamp(currentId, picked, -90)}>
+                <RotateLeftIcon size={16} />
+                Left
+              </button>
+              <button type="button" className={`${ctl} flex min-h-11 items-center justify-center gap-2`} aria-label="Rotate the image right" disabled={disabled} onClick={() => turnStamp(currentId, picked, 90)}>
+                <RotateRightIcon size={16} />
+                Right
+              </button>
+            </div>
           )}
-          <div className="mt-2 flex flex-col gap-2">
-            <button title="Take the selected image off this page" type="button" className={`${ctl} w-full`} disabled={disabled} onClick={removePicked}>
-              Remove image
-            </button>
-            <button title="Add one more image on top of this page" type="button" className={`${ctl} w-full`} disabled={disabled || !ready} onClick={() => addInput.current.click()}>
-              Add another image
-            </button>
-          </div>
-        </section>
-      </>
-    );
-  // A PDF page has no Picture section, so its layer buttons are on their own.
-  const layerSection = !isImage && !picked && stamps.length > 0 && (
-      <>
-        <section aria-labelledby="preview-layer">
-          <h2 id="preview-layer" className={heading}>
-            Page layer
-          </h2>
-          {pageLayer}
+          {narrow ? (
+            <>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                className={ctl}
+                title="Draw this image over the others"
+                disabled={disabled || !layerFor(picked.id).front}
+                onClick={() => restackBy(picked.id, true)}
+              >
+                To front
+              </button>
+              <button
+                type="button"
+                className={ctl}
+                title="Draw this image under the others"
+                disabled={disabled || !layerFor(picked.id).back}
+                onClick={() => restackBy(picked.id, false)}
+              >
+                To back
+              </button>
+            </div>
+            {onMoveStamp && sheets.length > 1 && (
+              <label className="mt-3 block text-sm font-medium text-ink">
+                Move image to page
+                <Dropdown
+                  className="mt-1 h-10 w-full rounded border border-control bg-surface px-2 text-sm text-ink pointer-coarse:min-h-11"
+                  value=""
+                  placeholder="Choose a page…"
+                  disabled={disabled || !ready}
+                  options={sheets.filter((sheet) => sheet[0].id !== current.id).map((sheet) => ({ value: sheet[0].id, label: `Page ${number(sheet[0].id)}` }))}
+                  onChange={moveImageTo}
+                />
+              </label>
+            )}
+            <div className="mt-2 flex flex-col gap-2">
+              <button title="Take the selected image off this page" type="button" className={`${ctl} w-full`} disabled={disabled} onClick={removePicked}>
+                Remove image
+              </button>
+              <button title="Add one more image on top of this page" type="button" className={`${ctl} w-full`} disabled={disabled || !ready} onClick={() => addInput.current.click()}>
+                Add another image
+              </button>
+            </div>
+            </>
+          ) : (
+            <>
+              <div role="group" aria-label="Image layer" className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-tint p-1">
+                <button type="button" className={segment} title="Draw this image over the others" disabled={disabled || !layerFor(picked.id).front} onClick={() => restackBy(picked.id, true)}>
+                  To front
+                </button>
+                <button type="button" className={segment} title="Draw this image under the others" disabled={disabled || !layerFor(picked.id).back} onClick={() => restackBy(picked.id, false)}>
+                  To back
+                </button>
+              </div>
+              <div className="mt-4 grid grid-cols-3 gap-1 border-t border-line pt-3">
+                <button type="button" className={tile} title="Add one more image on top of this page" disabled={disabled || !ready} onClick={() => addInput.current.click()}>
+                  <ImagePlusIcon size={20} />
+                  Add image
+                </button>
+                <MoveImagePopover
+                  className={tile}
+                  sheets={sheets}
+                  currentId={current.id}
+                  fileOf={fileOf}
+                  options={layout}
+                  likes={likes}
+                  disabled={disabled || !ready || !onMoveStamp}
+                  onMove={moveImageTo}
+                />
+                <button type="button" className={tile} title="Take the selected image off this page" disabled={disabled} onClick={removePicked}>
+                  <TrashIcon size={20} />
+                  Remove
+                </button>
+              </div>
+            </>
+          )}
         </section>
       </>
     );
@@ -1081,7 +1211,6 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
         <ShapeSelect stacked labelled value={sheets[at][0].orientation ?? ""} disabled={disabled} onChange={(orientation) => shape(currentId, orientation)} />
         {pictureSection}
         {imageSection}
-        {layerSection}
       </div>
     </BottomSheet>
   );
@@ -1328,6 +1457,9 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                         onMovePicture={onMovePicture && ((fromId, toId) => movePictureTo(toId, pageOf(fromId)))}
                         selectedStamp={selectedStamp}
                         onSelectStamp={setSelectedStamp}
+                        // On a phone, a picked image has a button under it that turns it.
+                        onTurnStamp={narrow ? turnStamp : undefined}
+                        onTurnPicture={narrow ? (id) => rotate(id, 90) : undefined}
                         scroller={scroller}
                         marks={matches
                           .map((match, i) => ({ ...match, active: i === active }))
@@ -1400,7 +1532,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
           >
             <div className="relative flex min-h-0 flex-1 flex-col">
               <div className="flex min-h-0 flex-1 flex-col rounded bg-surface">
-                <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
+                <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 [&>*]:shrink-0">
                   <div className="flex flex-col gap-3">
                     <h2 id="preview-page" className="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap font-display text-base font-bold leading-tight text-ink">
                       <span>Page {pageNumber}</span>
@@ -1421,7 +1553,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                 {imageSection}
                   {onMoveTo && sheets.length > 1 && <MoveTo stacked total={sheets.length} disabled={disabled} className={ctl} onMove={send} />}
                   {/* Full width, but grey like the other tools so it does not shout. */}
-                  {!picked && (
+                  {!picked && !hasPicture && (
                     <button
                       type="button"
                       className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-tint text-sm font-semibold text-ink transition-colors duration-150 hover:bg-well/60 disabled:opacity-40 pointer-coarse:h-14"
@@ -1433,7 +1565,6 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                       Add image
                     </button>
                   )}
-                {layerSection}
                 </div>
                 {onDelete && (
                   <div className="shrink-0 border-t border-line px-4 py-1">

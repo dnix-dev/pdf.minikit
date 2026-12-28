@@ -7,6 +7,7 @@ import { pictureViewport } from "@/lib/stamps";
 import { guidesFor } from "@/lib/snap";
 import Guides from "./Guides";
 import ResizeHandles from "./ResizeHandles";
+import TurnButton from "./TurnButton";
 import Stamp from "./Stamp";
 import useDragResize from "./useDragResize";
 import { drawImage, MAX_SIDE } from "@/lib/image";
@@ -35,7 +36,7 @@ const release = (canvas) => {
 };
 
 /** One image or PDF page where it sits on the output page. */
-function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, chosen, onChoose, movable, unlocked, onUnlock, onPlace, onStamps, onTransferStamp, onMovePicture, marks, selectedStamp, onSelectStamp }) {
+function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, chosen, onChoose, movable, unlocked, onUnlock, onPlace, onStamps, onTransferStamp, onMovePicture, marks, selectedStamp, onSelectStamp, onTurnStamp, onTurnPicture }) {
   const holder = useRef(null);
   const [state, setState] = useState("loading");
   // On a touch screen a picture moves only once it has been tapped, so that a swipe over it still scrolls.
@@ -174,6 +175,7 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
       onChange={(next) => onStamps(page.id, page.stamps.map((other) => (other.id === next.id ? next : other)))}
       onRemove={() => onStamps(page.id, page.stamps.filter((other) => other.id !== stamp.id))}
       onTransfer={onTransferStamp && ((toId) => onTransferStamp(page.id, stamp, toId))}
+      onTurn={onTurnStamp && (() => onTurnStamp(page.id, stamp))}
     />
   );
 
@@ -192,6 +194,7 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
         {!image && stamps.filter((stamp) => stamp.behind).map(pdfStamp)}
         <div ref={holder} className={`size-full ${!image && stamps.some((stamp) => stamp.behind) ? "pointer-events-none mix-blend-multiply" : ""}`} />
         {grabbable && movable && <ResizeHandles bind={bind} touch={touchMoving} />}
+        {grabbable && movable && !selectedStamp && onTurnPicture && <TurnButton label="Rotate the picture" onTurn={() => onTurnPicture(page.id)} />}
         {!image && stamps.filter((stamp) => !stamp.behind).map(pdfStamp)}
         {highlights.map((mark) => (
           <span
@@ -250,6 +253,7 @@ export default function PreviewSheet({ id, label, frame, items, fileOf, chosen, 
                 onChange={(next) => rest.onStamps(page.id, page.stamps.map((other) => (other.id === next.id ? next : other)))}
                 onRemove={() => rest.onStamps(page.id, page.stamps.filter((other) => other.id !== stamp.id))}
                 onTransfer={rest.onTransferStamp && ((toId) => rest.onTransferStamp(page.id, stamp, toId))}
+                onTurn={rest.onTurnStamp && (() => rest.onTurnStamp(page.id, stamp))}
               />
             ))
         : [],
