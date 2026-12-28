@@ -204,6 +204,13 @@ textarea:focus-visible,
   }
 }
 
+/* Phones held upright: the home page has a layout of its own up to this width. */
+@custom-variant phone {
+  @media (max-width: 640px) {
+    @slot;
+  }
+}
+
 /* The cat's action wheel: a ring of four wedges that opens round the cat. */
 @keyframes cat-wheel-pop {
   from {

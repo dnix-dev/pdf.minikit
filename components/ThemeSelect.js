@@ -49,9 +49,22 @@ export default function ThemeSelect() {
     group.current?.querySelector(`[data-theme-choice="${next}"]`)?.focus();
   };
 
+  const at = CHOICES.findIndex((item) => item.value === theme);
+  const current = CHOICES[at];
+
   // The three round buttons of the header pill, beside the accent button (see Workspace).
+  // On a phone there is one, which goes round System, Light and Dark.
   return (
-    <div ref={group} role="radiogroup" aria-label="Theme" onKeyDown={onKeyDown} className="flex shrink-0 items-center">
+    <>
+    <button
+      type="button"
+      aria-label={`${current.label}. Change theme`}
+      className="hidden size-10 shrink-0 items-center justify-center rounded-full phone:-mx-1 phone:flex"
+      onClick={() => choose(CHOICES[(at + 1) % CHOICES.length].value)}
+    >
+      <current.Icon size={16} />
+    </button>
+    <div ref={group} role="radiogroup" aria-label="Theme" onKeyDown={onKeyDown} className="flex shrink-0 items-center phone:hidden">
       {CHOICES.map(({ value, label, Icon }) => (
         <button
           key={value}
@@ -69,5 +82,6 @@ export default function ThemeSelect() {
         </button>
       ))}
     </div>
+    </>
   );
 }

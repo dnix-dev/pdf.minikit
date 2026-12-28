@@ -22,7 +22,7 @@ function alongStrip({ transform, draggingNodeRect: item, containerNodeRect: stri
     : { ...transform, x: keep(transform.x, "left", "width"), y: 0 };
 }
 
-function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick, onDelete }) {
+function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick, onDelete, small }) {
   const id = sheet[0].id;
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: !sortable });
   const first = sheet[0];
@@ -34,7 +34,7 @@ function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick
       data-thumb={id}
       data-number={number}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={`group relative w-20 shrink-0 transition-transform data-[over]:scale-105 data-[over]:rounded data-[over]:bg-tint data-[over]:outline data-[over]:outline-4 data-[over]:outline-offset-2 data-[over]:outline-accent-fg scroll-my-3 scroll-mx-3 min-[900px]:w-full ${isDragging ? "relative z-10 opacity-70" : ""}`}
+      className={`group relative ${small ? "w-10" : "w-20"} shrink-0 transition-transform data-[over]:scale-105 data-[over]:rounded data-[over]:bg-tint data-[over]:outline data-[over]:outline-4 data-[over]:outline-offset-2 data-[over]:outline-accent-fg scroll-my-3 scroll-mx-3 min-[900px]:w-full ${isDragging ? "relative z-10 opacity-70" : ""}`}
     >
       <button title={`Go to page ${number}`}
         type="button"
@@ -42,7 +42,7 @@ function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick
         {...(sortable ? listeners : {})}
         aria-current={current ? "page" : undefined}
         aria-label={`Page ${number}`}
-        className="relative block w-full select-none overflow-hidden rounded border border-line bg-white aria-[current]:border-accent-fg aria-[current]:ring-2 aria-[current]:ring-accent-fg"
+        className={`relative block w-full select-none overflow-hidden rounded border border-line bg-white aria-[current]:ring-2 ${small ? "h-[50px] aria-[current]:border-accent aria-[current]:ring-accent [&>div]:aspect-auto [&>div]:h-full [&>div]:p-0.5" : "aria-[current]:border-accent-fg aria-[current]:ring-accent-fg"}`}
         onClick={onPick}
       >
         <Thumbnail
@@ -57,7 +57,7 @@ function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick
         {/* The page number, on the thumbnail itself. */}
         <span
           aria-hidden="true"
-          className={`pointer-events-none absolute bottom-1 left-1 min-w-5 rounded px-1 text-center text-xs font-semibold leading-5 ${current ? "bg-accent text-on-accent" : "bg-ink/70 text-surface"}`}
+          className={`pointer-events-none absolute min-w-5 rounded px-1 text-center font-semibold ${small ? "bottom-0.5 left-1/2 -translate-x-1/2 text-[10px] leading-4" : "bottom-1 left-1 text-xs leading-5"} ${current ? "bg-accent text-on-accent" : "bg-ink/70 text-surface"}`}
         >
           {number}
         </span>
@@ -81,7 +81,7 @@ function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick
  * The pages of the preview as thumbnails: a column beside them, or a row below on narrow
  * screens. Clicking one jumps to it, and dragging one moves that page, when `sortable`.
  */
-export default function PreviewStrip({ sheets, at, sortable, onPick, onMove, onDelete, ...rest }) {
+export default function PreviewStrip({ sheets, at, sortable, onPick, onMove, onDelete, small = false, tail = null, ...rest }) {
   const list = useRef(null);
   // True while a page is picked up with Space: the arrows then move that page.
   const holding = useRef(false);
@@ -135,7 +135,8 @@ export default function PreviewStrip({ sheets, at, sortable, onPick, onMove, onD
           data-strip
           onKeyDown={onKeyDown}
           aria-label="Page thumbnails"
-          className="flex min-w-0 flex-1 gap-3 overflow-x-auto overflow-y-hidden p-1.5 min-[900px]:w-full min-[900px]:flex-col min-[900px]:overflow-y-auto min-[900px]:overflow-x-hidden min-[900px]:px-3 min-[900px]:py-2"
+          // Auto margins at the two ends centre a short row without cutting off the start of a long one.
+          className={`flex min-w-0 flex-1 overflow-x-auto overflow-y-hidden p-1.5 ${small ? "gap-2.5 [scrollbar-width:none] [&>:first-child]:ml-auto [&>:last-child]:mr-auto" : "gap-3 min-[900px]:w-full min-[900px]:flex-col min-[900px]:overflow-y-auto min-[900px]:overflow-x-hidden min-[900px]:px-3 min-[900px]:py-2"}`}
         >
           {sheets.map((sheet, index) => (
             <Item
@@ -146,9 +147,11 @@ export default function PreviewStrip({ sheets, at, sortable, onPick, onMove, onD
               sortable={sortable}
               onPick={() => onPick(index)}
               onDelete={onDelete && (() => onDelete(index))}
+              small={small}
               {...rest}
             />
           ))}
+          {tail && <li className="shrink-0">{tail}</li>}
         </ol>
       </SortableContext>
     </DndContext>

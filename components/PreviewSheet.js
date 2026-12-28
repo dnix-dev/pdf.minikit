@@ -35,9 +35,11 @@ const release = (canvas) => {
 };
 
 /** One image or PDF page where it sits on the output page. */
-function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, chosen, onChoose, movable, touchMoving, onPlace, onStamps, onTransferStamp, onMovePicture, marks, selectedStamp, onSelectStamp }) {
+function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, chosen, onChoose, movable, unlocked, onUnlock, onPlace, onStamps, onTransferStamp, onMovePicture, marks, selectedStamp, onSelectStamp }) {
   const holder = useRef(null);
   const [state, setState] = useState("loading");
+  // On a touch screen a picture moves only once it has been tapped, so that a swipe over it still scrolls.
+  const touchMoving = unlocked === page.id;
   const { width, height } = box;
   // An image stays inside its cell, which is the whole page when it has one to itself.
   const guides = guidesFor(cell, area);
@@ -183,11 +185,13 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
         className={`absolute ${grabbable && movable ? `group cursor-move select-none ${outline}` : ""} ${grabbable && touchMoving ? "touch-none" : ""}`}
         style={shown}
         {...(grabbable ? dragBind() : {})}
+        // A click is a tap: a swipe that scrolls ends without one.
+        onClick={grabbable && movable ? () => onUnlock(page.id) : undefined}
       >
         {/* Added images marked behind sit under the page, which is blended over them so that its white lets them show. */}
         {!image && stamps.filter((stamp) => stamp.behind).map(pdfStamp)}
         <div ref={holder} className={`size-full ${!image && stamps.some((stamp) => stamp.behind) ? "pointer-events-none mix-blend-multiply" : ""}`} />
-        {grabbable && movable && <ResizeHandles bind={bind} />}
+        {grabbable && movable && <ResizeHandles bind={bind} touch={touchMoving} />}
         {!image && stamps.filter((stamp) => !stamp.behind).map(pdfStamp)}
         {highlights.map((mark) => (
           <span

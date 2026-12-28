@@ -9,7 +9,7 @@ const hasFiles = (event) => Array.from(event.dataTransfer?.types ?? []).includes
  * on hover and focus, and takes files dragged in from the computer (not page cards being reordered).
  * `types` is the app's one list of accepted file types, written out for people.
  */
-export default function AddTile({ total, types, disabled, onClick, onDropFiles }) {
+export default function AddTile({ total, types, disabled, onClick, onDropFiles, compact = false }) {
   const [over, setOver] = useState(false);
   const depth = useRef(0);
   const hintId = useId();
@@ -18,7 +18,7 @@ export default function AddTile({ total, types, disabled, onClick, onDropFiles }
   return (
     <button
       type="button"
-      aria-label="Add files at end"
+      aria-label={compact ? "Add pages" : "Add files at end"}
       title={hint}
       aria-describedby={hintId}
       disabled={disabled}
@@ -47,12 +47,19 @@ export default function AddTile({ total, types, disabled, onClick, onDropFiles }
         onDropFiles(event.dataTransfer.files);
       }}
       data-add-tile
-      className={`group/add flex w-full flex-col rounded border border-transparent p-2 pb-2.5 text-left transition-colors duration-150 disabled:opacity-40 ${
+      className={`group/add flex w-full flex-col rounded border border-transparent p-2 pb-2.5 text-left transition-colors duration-150 disabled:opacity-40 phone:rounded-[8px] phone:border-dashed phone:border-control phone:p-1.5 ${
         over
           ? "bg-[color-mix(in_srgb,var(--ink)_9%,var(--surface))]"
           : "bg-transparent hover:bg-[color-mix(in_srgb,var(--ink)_4%,var(--surface))]"
       }`}
     >
+      {compact ? (
+        <span className="flex min-h-[210px] w-full flex-col items-center justify-center gap-2 text-sm font-medium text-ink">
+          <span aria-hidden className="flex size-10 items-center justify-center rounded-full bg-tint text-xl leading-none">+</span>
+          Add pages
+        </span>
+      ) : (
+      <>
       <span className="relative flex aspect-square w-full items-center justify-center">
         <span
           className={`relative block h-[120px] w-[90px] transition-transform duration-150 ${over ? "-translate-y-1 drop-shadow-[0_8px_10px_rgba(0,0,0,0.18)] motion-reduce:translate-y-0" : ""}`}
@@ -98,6 +105,8 @@ export default function AddTile({ total, types, disabled, onClick, onDropFiles }
           </>
         )}
       </span>
+      </>
+      )}
       <span id={hintId} className="sr-only">
         {hint}
       </span>
