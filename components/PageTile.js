@@ -80,7 +80,7 @@ export default function PageTile({ page, file, number, pageNumber, letter, layou
           })
         }
       >
-        <span className="block overflow-hidden rounded bg-well phone:[&>div]:aspect-auto phone:[&>div]:h-[170px]">
+        <span className="block overflow-hidden rounded bg-well phone:[&>div]:aspect-auto phone:[&>div]:h-[170px] short:[&>div]:!h-[100px]">
         <Thumbnail item={file} pageNumber={page.index + 1} rotation={page.rotation} layout={layout} like={like} place={place} stamps={page.stamps} />
         </span>
       </button>

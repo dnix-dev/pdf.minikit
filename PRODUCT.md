@@ -39,11 +39,11 @@ Privacy the user can check for themselves: there is no upload endpoint or server
 - Text in added images is made selectable by OCR in the browser, English only.
 - Password-protected and unreadable files are rejected with a message, and the other files stay loaded.
 - Page-level editing only. No rewriting of existing text, form filling or signing.
-- Phones (up to 640px wide) have their own home page, workspace and preview: actions in a bar at the foot of the screen, bottom sheets for export, moving and page layout, and swipe and pinch in the preview. Removing a whole file, the page size, margin and image quality settings, and splitting into a ZIP are not on phones yet.
+- Phones and tablets (under 1024px wide, or a touch screen up to 1366px wide) have their own home page, workspace and preview: actions in a bar at the foot of the screen, bottom sheets for export, moving and page layout, and swipe (in any direction) and pinch in the preview. Removing a whole file, the page size, margin and image quality settings, and splitting into a ZIP are not on phones or tablets yet.
 - Files are never stored. Only settings are kept in the browser: theme, accent colour, file name pattern, which side panel sections are open, the state of the cat, and whether the tip about clicking a page has been shown.
 - Static export (Next.js), no server, no accounts.
 - English only.
-- A small cat lives on the page as decoration. It can be paused, put to sleep, hidden or brought back from a menu in the footer (on phones, the home page's). It never blocks the controls, though it passes in front of the header as it jumps in.
+- A small cat lives on the page as decoration. It can be paused, put to sleep, hidden or brought back from a menu in the footer (on phones, the home page's). It never blocks the controls, though it passes in front of the header as it jumps in. In the phone workspace it stays in the row above the pages, between the count and "Select all" or "Clear", and never runs or leaps. On tablets it does the same, just after "Select all" or "Clear".
 
 ## Brand Commitments
 

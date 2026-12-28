@@ -5,9 +5,10 @@ import { findMatches, matchBox } from "@/lib/find";
 import { IMAGE_ACCEPT } from "@/lib/image-types";
 import { FILE_ACCEPT } from "@/lib/load-file";
 import { layoutFor, marginOf, sheetFor } from "@/lib/layout";
+import { PHONE } from "@/lib/phone";
 import { groupPages } from "@/lib/pages";
 import { placeNotice, stampNotice } from "@/lib/notices";
-import { alignedStamp, canRestack, fanOut, pictureViewport, blankPicture, restack, stampForPicture, transferredStamp, turnedPicture, stampFromFile, stampSpare } from "@/lib/stamps";
+import { alignedStamp, canRestack, fanOut, pictureViewport, blankPicture, restack, stampForPicture, transferredStamp, turnedPicture, stampFromFile, stampSpare, sizedStamp } from "@/lib/stamps";
 import Dropdown from "./Dropdown";
 import BottomSheet from "./BottomSheet";
 import MoveSheet from "./MoveSheet";
@@ -180,10 +181,10 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   // Clear display: full screen with every button and line of facts hidden, so only the page shows.
   const [clean, setClean] = useState(false);
   const [cleanHint, setCleanHint] = useState(false);
-  // The phone layout: the same width as the `phone` variant in the styles. The preview only opens in a browser.
-  const [narrow, setNarrow] = useState(() => window.matchMedia("(max-width: 640px)").matches);
+  // The phone layout, on the same screens as the `phone` variant in the styles. The preview only opens in a browser.
+  const [narrow, setNarrow] = useState(() => window.matchMedia(PHONE).matches);
   useEffect(() => {
-    const query = window.matchMedia("(max-width: 640px)");
+    const query = window.matchMedia(PHONE);
     const update = () => setNarrow(query.matches);
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
@@ -837,6 +838,36 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   );
   const count = `${sheets.length} ${sheets.length === 1 ? "page" : "pages"}`;
   // Shown in the side panel, and on a phone in the Layout sheet.
+  // Resizing without a drag, on a phone: each press is a tenth larger or smaller.
+  const sizeRow = (name, smaller, larger) => (
+    <div role="group" aria-label={`${name} size`} className="mt-3 grid grid-cols-2 gap-2">
+      <button type="button" className={`${ctl} min-h-11`} aria-label={`Make the ${name} smaller`} disabled={disabled || !smaller} onClick={smaller || undefined}>
+        Smaller
+      </button>
+      <button type="button" className={`${ctl} min-h-11`} aria-label={`Make the ${name} larger`} disabled={disabled || !larger} onClick={larger || undefined}>
+        Larger
+      </button>
+    </div>
+  );
+  /** Sets the picture `factor` times its size, or null when the page leaves it no room to change. */
+  const resizePicture = (factor) => {
+    const meta = metas.current.get(keyOf(current));
+    if (!meta) return null;
+    const sideways = current.rotation % 180 !== 0;
+    const [width, height] = sideways ? [meta.height, meta.width] : [meta.width, meta.height];
+    const shaped = layoutFor(sheets[at][0], layout);
+    const boxFor = (own) => sheetFor(width, height, true, shaped, likes.get(current.id), own)?.box;
+    const [box, fitted] = [boxFor(current.place), boxFor(undefined)];
+    if (!box || !fitted) return null;
+    const next = { ...current.place, scale: Math.max(0.1, (box.width / fitted.width) * factor) };
+    return Math.abs(boxFor(next).width - box.width) > box.width * 0.01 ? () => place(currentId, next) : null;
+  };
+  const resizeImage = (factor) => {
+    const viewport = viewportOf(current);
+    if (!viewport || !picked) return null;
+    const sized = sizedStamp(picked, viewport, factor);
+    return sized.changes ? () => stamp(currentId, stamps.map((other) => (other.id === picked.id ? sized.stamp : other))) : null;
+  };
   const pictureSection = isImage && !picked && !fileOf(current).blank && (
       <>
         <section aria-labelledby="preview-picture">
@@ -860,6 +891,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
               </button>
             </div>
           </div>
+          {narrow && sizeRow("picture", resizePicture(1 / 1.1), resizePicture(1.1))}
           {onMovePicture && sheets.length > 1 && (
             <label className="mt-3 block text-sm font-medium text-ink">
               Move picture to page
@@ -888,6 +920,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
             {stampCells.length > 0 && <AlignPad cells={stampCells} columns={stampColumns.length} onPick={alignStampTo} />}
             <div className="flex min-w-0 flex-col gap-3 pt-1">{keepRatio}</div>
           </div>
+          {narrow && sizeRow("image", resizeImage(1 / 1.1), resizeImage(1.1))}
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button
               type="button"
@@ -950,7 +983,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   };
   const icon = "flex size-10 shrink-0 items-center justify-center rounded-[10px] text-ink disabled:opacity-30 aria-disabled:opacity-30";
   const phoneHeader = (
-    <header hidden={presenting} className="flex h-14 shrink-0 items-center gap-0.5 bg-surface px-2">
+    <header hidden={presenting} className="flex h-14 shrink-0 items-center gap-0.5 bg-surface px-2 short:h-12">
       {findOpen ? (
         <>
           <div className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-[10px] bg-tint px-2.5 focus-within:ring-2 focus-within:ring-accent-fg">
@@ -1005,7 +1038,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
       aria-label={name}
       aria-haspopup={popup}
       disabled={!enabled}
-      className="flex h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-[10px] text-[11px] font-medium text-ink disabled:opacity-30"
+      className="flex h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-[10px] text-[11px] font-medium text-ink disabled:opacity-30 short:h-10 short:flex-row short:gap-1.5"
       onClick={onClick}
     >
       {content}
@@ -1027,7 +1060,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
       type="button"
       aria-label="Add pages"
       disabled={disabled || !ready}
-      className="flex h-[50px] w-10 items-center justify-center rounded border border-dashed border-control text-lg font-semibold text-ink disabled:opacity-40"
+      className="flex h-[50px] w-10 short:h-9 items-center justify-center rounded border border-dashed border-control text-lg font-semibold text-ink disabled:opacity-40"
       onClick={() => pagesInput.current.click()}
     >
       +
@@ -1154,7 +1187,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
           </div>
         )}
 
-        <div className={`flex min-h-0 flex-1 flex-col ${narrow ? "overflow-hidden" : "overflow-y-auto"} min-[900px]:grid min-[900px]:overflow-hidden ${presenting ? "min-[900px]:grid-cols-1" : "min-[900px]:grid-cols-[128px_minmax(0,1fr)_264px]"}`}>
+        <div className={`flex min-h-0 flex-1 flex-col ${narrow ? "overflow-hidden" : `overflow-y-auto min-[900px]:grid min-[900px]:overflow-hidden ${presenting ? "min-[900px]:grid-cols-1" : "min-[900px]:grid-cols-[128px_minmax(0,1fr)_264px]"}`}`}>
           <div hidden={presenting} className={narrow ? "order-2 flex shrink-0 items-center bg-surface" : "flex shrink-0 items-center gap-2 border-b border-line px-2 min-[900px]:min-h-0 min-[900px]:flex-col min-[900px]:items-stretch min-[900px]:gap-0 min-[900px]:border-b-0 min-[900px]:border-r min-[900px]:px-0"}>
             <PreviewStrip
               sheets={sheets}
@@ -1236,7 +1269,9 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                   // A zoomed page is dragged about, not turned.
                   if (from?.id === event.pointerId) {
                     const [across, down] = [event.clientX - from.x, event.clientY - from.y];
-                    if (zoom <= 1 && Math.abs(across) > 50 && Math.abs(across) > 1.5 * Math.abs(down)) goTo(across < 0 ? at + 1 : at - 1);
+                    // Left or up goes on a page, right or down goes back. Too slanted to tell apart is neither.
+                    const [long, short] = Math.abs(across) > Math.abs(down) ? [across, down] : [down, across];
+                    if (zoom <= 1 && Math.abs(long) > 50 && Math.abs(long) > 1.5 * Math.abs(short)) goTo(long < 0 ? at + 1 : at - 1);
                     else if (presenting && Math.hypot(across, down) < 10) setClean((on) => !on);
                   }
                   fingers.current.delete(event.pointerId);
@@ -1454,7 +1489,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
         />
 
         {/* Always present, so that screen readers hear each new message. */}
-        <div role="status" className={`pointer-events-none absolute inset-x-0 flex justify-center ${narrow ? (presenting ? "bottom-20" : "bottom-40") : "bottom-20"}`}>
+        <div role="status" className={`pointer-events-none absolute inset-x-0 flex justify-center ${narrow ? (presenting ? "bottom-20" : "bottom-40 short:bottom-28") : "bottom-20"}`}>
           {notice && (
             <p className="pointer-events-auto flex items-center gap-2 rounded bg-ink px-2.5 py-1 text-xs text-surface shadow-sheet">
               {notice.text}
@@ -1474,6 +1509,12 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
           </p>
         )}
         {narrow && presenting && !clean && phonePager}
+        {/* A tap brings the controls back, which a screen reader or keyboard may not be able to give. Seen only when focused. */}
+        {narrow && presenting && clean && (
+          <button type="button" className="pointer-events-none absolute left-1/2 top-3 z-10 h-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-surface px-4 text-sm font-semibold text-ink opacity-0 shadow-sheet focus-visible:pointer-events-auto focus-visible:opacity-100" onClick={() => setClean(false)}>
+            Show controls
+          </button>
+        )}
         {!narrow && presenting && !clean && (
           <div role="status" className="pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-start gap-1.5 px-5 min-[900px]:px-6">
             <p className="flex max-w-full select-none items-center gap-3 rounded-full bg-ink/80 px-4 py-1.5 text-sm text-surface shadow-sheet">

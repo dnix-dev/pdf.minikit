@@ -204,9 +204,21 @@ textarea:focus-visible,
   }
 }
 
-/* Phones held upright: the home page has a layout of its own up to this width. */
+/* The phone layout, on phones and tablets: as PHONE in lib/phone.js. */
 @custom-variant phone {
-  @media (max-width: 640px) {
+  @media (max-width: 1023px), (pointer: coarse) and (max-width: 1366px), (pointer: coarse) and (max-height: 500px) {
+    @slot;
+  }
+}
+/* A tablet: the phone layout with more room, so more columns and narrower sheets. After `phone`, so that it wins. */
+@custom-variant tablet {
+  @media (min-width: 641px) and (max-width: 1023px) and (min-height: 501px), (pointer: coarse) and (min-width: 641px) and (max-width: 1366px) and (min-height: 501px) {
+    @slot;
+  }
+}
+/* A phone held sideways: the phone layout, with slimmer bars. After `phone`, so that it wins. */
+@custom-variant short {
+  @media (pointer: coarse) and (max-height: 500px) {
     @slot;
   }
 }

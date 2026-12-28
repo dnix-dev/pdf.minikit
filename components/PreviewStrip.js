@@ -5,11 +5,12 @@ import { SortableContext, sortableKeyboardCoordinates, useSortable } from "@dnd-
 import { CSS } from "@dnd-kit/utilities";
 import { useEffect, useRef } from "react";
 import { layoutFor } from "@/lib/layout";
+import { PHONE } from "@/lib/phone";
 import { TrashIcon } from "./PreviewIcons";
 import Thumbnail from "./Thumbnail";
 
 // The strip is a column from this width up, and a row below it.
-const isColumn = () => window.matchMedia("(min-width: 900px)").matches;
+const isColumn = () => window.matchMedia("(min-width: 900px)").matches && !window.matchMedia(PHONE).matches;
 const within = (value, low, high) => Math.min(Math.max(value, low), high);
 
 /** A dragged thumbnail only moves along the strip, and not past its ends. */
@@ -34,7 +35,7 @@ function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick
       data-thumb={id}
       data-number={number}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={`group relative ${small ? "w-10" : "w-20"} shrink-0 transition-transform data-[over]:scale-105 data-[over]:rounded data-[over]:bg-tint data-[over]:outline data-[over]:outline-4 data-[over]:outline-offset-2 data-[over]:outline-accent-fg scroll-my-3 scroll-mx-3 min-[900px]:w-full ${isDragging ? "relative z-10 opacity-70" : ""}`}
+      className={`group relative ${small ? "w-10" : "w-20"} shrink-0 transition-transform data-[over]:scale-105 data-[over]:rounded data-[over]:bg-tint data-[over]:outline data-[over]:outline-4 data-[over]:outline-offset-2 data-[over]:outline-accent-fg scroll-my-3 scroll-mx-3 ${small ? "" : "min-[900px]:w-full"} ${isDragging ? "relative z-10 opacity-70" : ""}`}
     >
       <button title={`Go to page ${number}`}
         type="button"
@@ -42,7 +43,7 @@ function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick
         {...(sortable ? listeners : {})}
         aria-current={current ? "page" : undefined}
         aria-label={`Page ${number}`}
-        className={`relative block w-full select-none overflow-hidden rounded border border-line bg-white aria-[current]:ring-2 ${small ? "h-[50px] aria-[current]:border-accent aria-[current]:ring-accent [&>div]:aspect-auto [&>div]:h-full [&>div]:p-0.5" : "aria-[current]:border-accent-fg aria-[current]:ring-accent-fg"}`}
+        className={`relative block w-full select-none overflow-hidden rounded border border-line bg-white aria-[current]:ring-2 ${small ? "h-[50px] short:h-9 aria-[current]:border-accent aria-[current]:ring-accent [&>div]:aspect-auto [&>div]:h-full [&>div]:p-0.5" : "aria-[current]:border-accent-fg aria-[current]:ring-accent-fg"}`}
         onClick={onPick}
       >
         <Thumbnail

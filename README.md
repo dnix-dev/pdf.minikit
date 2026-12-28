@@ -16,15 +16,15 @@ Combine, split, reorder and lay out PDFs, images and documents in your browser, 
 - **Make it yours.** A light, dark or system theme, and eight accent colours (ink, blue, purple, orange, pink, maroon, teal and graphite). The whole colour scheme follows the accent you pick.
 - **Search scanned images.** Text in added images is made selectable by OCR in the browser (English only).
 
-### On a phone
+### On a phone or tablet
 
-Screens up to 640px wide get their own layout:
+Phones and tablets get their own layout (screens under 1024px wide, and touch screens up to 1366px):
 
 - **Pages** are in two columns. Tap to select, double-tap to preview, and drag a page by its handle to reorder it. The actions for the selected pages are in a bar at the foot of the screen.
 - **Export** is in the same bar, with a sheet for the file name and the PDF's details.
-- **The preview** fills the screen. Swipe to turn the page and pinch to zoom. Tap a picture before you drag or resize it.
+- **The preview** fills the screen. Swipe left or up for the next page, right or down for the one before, and pinch to zoom. Tap a picture before you drag or resize it.
 
-Removing a whole file, the page size, margin and image quality settings, and splitting into a ZIP are not on phones yet.
+Removing a whole file, the page size, margin and image quality settings, and splitting into a ZIP are not on phones or tablets yet.
 
 | Preview | Full screen |
 | --- | --- |
