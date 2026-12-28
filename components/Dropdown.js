@@ -189,8 +189,8 @@ export default function Dropdown({ value, options, onChange, placeholder = "", d
             </li>
           ))}
         </ul>,
-        // Inside the open dialog, which is above the rest of the page, and out of any label the button is in.
-        document.querySelector("dialog[open]") ?? document.body,
+        // Inside the topmost open dialog, which is above the rest of the page, and out of any label the button is in.
+        [...document.querySelectorAll("dialog[open]")].at(-1) ?? document.body,
       )}
     </>
   );

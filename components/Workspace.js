@@ -27,7 +27,7 @@ import { IMAGE_NAMES } from "@/lib/image-types";
 import { FILE_ACCEPT, FILE_NAMES, loadFile, RejectedFile } from "@/lib/load-file";
 import { marginKey, pdfInset } from "@/lib/margins";
 import { deletePages, insertPages, groupPages, movePage, moveTo, pagesOf, moveStamp, placePage, rotatePages, select, shapePages, stampPage } from "@/lib/pages";
-import BottomSheet from "./BottomSheet";
+import MoveSheet from "./MoveSheet";
 import Cat from "./Cat";
 import CatTest from "./CatTest";
 import Logo from "./Logo";
@@ -176,9 +176,8 @@ export default function Workspace() {
   const [phone, setPhone] = useState(false);
   // The phone layout: the same width as the `phone` variant in the styles.
   const [narrow, setNarrow] = useState(false);
-  // On a phone: the button that opened the Move sheet (null while shut), and what is typed in it.
+  // On a phone: the button that opened the Move sheet, or null while it is shut.
   const [moveFrom, setMoveFrom] = useState(null);
-  const [moveTyped, setMoveTyped] = useState("");
   const [previewId, setPreviewId] = useState(null);
   // The pages the preview is limited to, or null when it covers all of them.
   const [previewOnly, setPreviewOnly] = useState(null);
@@ -361,9 +360,16 @@ export default function Workspace() {
     }));
   }
 
+  // The last tap on a page, to tell a double tap.
+  const lastTap = useRef({ id: null, at: 0 });
   function selectPage(id, keys) {
-    // A phone has no Ctrl key, so each tap adds the page to the selection or takes it out.
-    setSelected(select(pages, selected, id, anchor.current, narrow ? { ...keys, toggle: true } : keys));
+    // Not every phone browser reports a double tap as a double click, so it is counted here.
+    if (narrow) {
+      const double = lastTap.current.id === id && Date.now() - lastTap.current.at < 400;
+      lastTap.current = { id: double ? null : id, at: Date.now() };
+      if (double) return openPreview(id);
+    }
+    setSelected(select(pages, selected, id, anchor.current, keys));
     if (!keys.range) anchor.current = id;
   }
 
@@ -755,7 +761,6 @@ export default function Workspace() {
       />
       {button("Add image", <ImagePlusIcon size={18} />, busy || !stampTarget, () => stampInput.current.click())}
       {button("Move to", <ArrowRightIcon size={18} />, none, (event) => {
-        setMoveTyped("");
         setMoveFrom(event.currentTarget);
       }, "dialog")}
       {button("Insert after", <FilePlusIcon size={18} />, busy || !stampTarget, () => chooseInsert(pages[pages.indexOf(stampTarget) + 1]?.id ?? null))}
@@ -763,48 +768,14 @@ export default function Workspace() {
       {button("Delete", <TrashIcon />, none, removeSelected)}
     </div>
   );
-  const moveWanted = moveTyped ? Number.parseInt(moveTyped, 10) : 0;
-  const moveValid = moveWanted >= 1 && moveWanted <= sheets.length;
   const moveSheet = moveFrom && selected.size > 0 && (
-    <BottomSheet
+    <MoveSheet
       title={selected.size === 1 ? `Move page ${pages.indexOf(stampTarget) + 1} to` : `Move ${selected.size} pages to`}
+      total={sheets.length}
       opener={moveFrom}
       onClose={() => setMoveFrom(null)}
-      footer={
-        <button type="submit" form="move-pages" className="flex h-12 w-full items-center justify-center rounded-[10px] bg-accent text-sm font-semibold text-on-accent disabled:opacity-40" disabled={!moveValid}>
-          Move
-        </button>
-      }
-    >
-      <form
-        id="move-pages"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!moveValid) return;
-          sendTo(selected, moveWanted);
-          setMoveFrom(null);
-        }}
-      >
-        <label className="flex h-12 items-center rounded-[10px] bg-tint pl-3 focus-within:ring-2 focus-within:ring-accent-fg">
-          <span className="w-[72px] shrink-0 text-xs text-muted">Position</span>
-          <input
-            data-autofocus
-            type="text"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            autoComplete="off"
-            className="h-full min-w-0 flex-1 rounded-[10px] bg-transparent pr-3 text-base text-ink"
-            value={moveTyped}
-            aria-invalid={(moveTyped !== "" && !moveValid) || undefined}
-            aria-describedby="move-range"
-            onChange={(event) => setMoveTyped(event.target.value.replace(/\D/g, "").slice(0, String(sheets.length).length))}
-          />
-        </label>
-        <p id="move-range" className={`pt-2 text-center text-xs ${moveTyped && !moveValid ? "text-red-600 dark:text-red-400" : "text-muted"}`}>
-          1 to {sheets.length}
-        </p>
-      </form>
-    </BottomSheet>
+      onMove={(position) => sendTo(selected, position)}
+    />
   );
 
 

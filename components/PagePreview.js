@@ -9,6 +9,8 @@ import { groupPages } from "@/lib/pages";
 import { placeNotice, stampNotice } from "@/lib/notices";
 import { alignedStamp, canRestack, fanOut, pictureViewport, blankPicture, restack, stampForPicture, transferredStamp, turnedPicture, stampFromFile, stampSpare } from "@/lib/stamps";
 import Dropdown from "./Dropdown";
+import BottomSheet from "./BottomSheet";
+import MoveSheet from "./MoveSheet";
 import MoveTo from "./MoveTo";
 import PreviewSheet from "./PreviewSheet";
 import PreviewStrip from "./PreviewStrip";
@@ -17,6 +19,10 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   ChevronUpIcon,
+  CloseIcon,
+  HashIcon,
+  LayoutIcon,
+  SearchIcon,
   ExitFullscreenIcon,
   FullscreenIcon,
   HideUiIcon,
@@ -54,6 +60,9 @@ const COLUMNS = [
 const PAD_Y = 30;
 // Full screen gives the page the whole view; the toolbar lies over it, so Fit leaves its room at the top.
 const PAD_Y_FULL = 56;
+// A phone has less to spare, and in full screen a bar above the page and a pill below it.
+const PAD_Y_PHONE = 16;
+const PAD_Y_PHONE_FULL = 64;
 const padXFor = (width) => (width >= 640 ? 72 : 20);
 
 // Buttons: bordered, on the surface. `bare` ones sit inside a bordered group.
@@ -113,7 +122,7 @@ function AlignPad({ cells, columns, onPick }) {
           aria-pressed={cell.pressed}
           aria-disabled={!cell.enabled}
           tabIndex={index === stop ? 0 : -1}
-          className={`flex size-[26px] items-center justify-center rounded-sm outline-offset-[-2px] pointer-coarse:size-9 ${
+          className={`flex size-[26px] items-center justify-center rounded-sm outline-offset-[-2px] pointer-coarse:size-9 phone:size-10 ${
             cell.pressed ? "bg-tint" : "hover:bg-tint aria-disabled:hover:bg-transparent"
           }`}
           onFocus={() => setRoving(index)}
@@ -171,8 +180,23 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   // Clear display: full screen with every button and line of facts hidden, so only the page shows.
   const [clean, setClean] = useState(false);
   const [cleanHint, setCleanHint] = useState(false);
+  // The phone layout: the same width as the `phone` variant in the styles. The preview only opens in a browser.
+  const [narrow, setNarrow] = useState(() => window.matchMedia("(max-width: 640px)").matches);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 640px)");
+    const update = () => setNarrow(query.matches);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  const narrowNow = useRef(narrow);
+  narrowNow.current = narrow;
+  const [findOpen, setFindOpen] = useState(false);
+  // The phone's sheet that is open, and the button that opened it.
+  const [panel, setPanel] = useState(null);
+  // A finger that may turn out to be a swipe or a tap.
+  const swipe = useRef(null);
   const padding = useRef(PAD_Y);
-  padding.current = presenting ? PAD_Y_FULL : PAD_Y;
+  padding.current = narrow ? (presenting ? PAD_Y_PHONE_FULL : PAD_Y_PHONE) : presenting ? PAD_Y_FULL : PAD_Y;
   const presentingNow = useRef(false);
   // Full screen pages are moved by dragging them, with the hand cursor.
   const grab = useRef(null);
@@ -383,7 +407,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     // A page is fitted inside the view less the room for its crop marks and the page buttons.
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
-      const padX = presentingNow.current ? 0 : padXFor(width);
+      const padX = presentingNow.current ? (narrowNow.current ? 8 : 0) : padXFor(width);
       setArea({ width: Math.max(1, width - 2 * padX), height: Math.max(1, height - 2 * padding.current), padX, padY: padding.current });
     });
     observer.observe(scroller.current);
@@ -509,7 +533,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   // In full screen a page change, or going in and out of it, puts the view on the page in view.
   useLayoutEffect(() => {
     if (ready && started.current) scrollTo(elementOf(currentId).offsetTop);
-  }, [currentId, presenting]);
+  }, [currentId, presenting, narrow]);
 
   // A resized window resizes the pages, so the page in view is brought back.
   useLayoutEffect(() => {
@@ -655,8 +679,10 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     const key = event.key.toLowerCase();
     if ((event.ctrlKey || event.metaKey) && key === "f") {
       event.preventDefault();
-      findInput.current.focus();
-      findInput.current.select();
+      // On a phone the box is not there until search is opened, and it takes the focus itself.
+      if (narrow) setFindOpen(true);
+      findInput.current?.focus();
+      findInput.current?.select();
       return;
     }
     // The find box and pager keep their own undo.
@@ -810,24 +836,257 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     </div>
   );
   const count = `${sheets.length} ${sheets.length === 1 ? "page" : "pages"}`;
+  // Shown in the side panel, and on a phone in the Layout sheet.
+  const pictureSection = isImage && !picked && !fileOf(current).blank && (
+      <>
+        <section aria-labelledby="preview-picture">
+          <h2 id="preview-picture" className={heading}>
+            Picture
+          </h2>
+          <div className="mt-3 flex items-start gap-4">
+            <AlignPad cells={cells} columns={padColumns.length} onPick={alignTo} />
+            <div className="flex min-w-0 flex-col gap-3 pt-1">
+              {keepRatio}
+              <button
+                type="button"
+                className="inline-flex items-center gap-2 text-left text-sm font-medium text-ink disabled:text-muted disabled:opacity-70 pointer-coarse:min-h-11"
+                aria-label="Reset position"
+                title="Reset position"
+                disabled={disabled || !current.place}
+                onClick={() => place(currentId)}
+              >
+                <RotateLeftIcon size={16} />
+                Reset
+              </button>
+            </div>
+          </div>
+          {onMovePicture && sheets.length > 1 && (
+            <label className="mt-3 block text-sm font-medium text-ink">
+              Move picture to page
+              <Dropdown
+                className="mt-1 h-10 w-full rounded border border-control bg-surface px-2 text-sm text-ink pointer-coarse:min-h-11"
+                value=""
+                placeholder="Choose a page…" title="Puts this picture on that page as an added image, and leaves this page white"
+                disabled={disabled || !ready}
+                options={sheets.filter((sheet) => sheet[0].id !== current.id).map((sheet) => ({ value: sheet[0].id, label: `Page ${number(sheet[0].id)}` }))}
+                onChange={movePictureTo}
+              />
+            </label>
+          )}
+          {stamps.length > 0 && pageLayer}
+          <p className="mt-3 hidden text-xs text-muted pointer-coarse:block">Tap the picture on the page, then drag it or its dots.</p>
+        </section>
+      </>
+    );
+  const imageSection = picked && (
+      <>
+        <section aria-labelledby="preview-image">
+          <h2 id="preview-image" className={heading}>
+            Image
+          </h2>
+          <div className="mt-3 flex items-start gap-4">
+            {stampCells.length > 0 && <AlignPad cells={stampCells} columns={stampColumns.length} onPick={alignStampTo} />}
+            <div className="flex min-w-0 flex-col gap-3 pt-1">{keepRatio}</div>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              className={ctl}
+              title="Draw this image over the others"
+              disabled={disabled || !layerFor(picked.id).front}
+              onClick={() => restackBy(picked.id, true)}
+            >
+              To front
+            </button>
+            <button
+              type="button"
+              className={ctl}
+              title="Draw this image under the others"
+              disabled={disabled || !layerFor(picked.id).back}
+              onClick={() => restackBy(picked.id, false)}
+            >
+              To back
+            </button>
+          </div>
+          {onMoveStamp && sheets.length > 1 && (
+            <label className="mt-3 block text-sm font-medium text-ink">
+              Move image to page
+              <Dropdown
+                className="mt-1 h-10 w-full rounded border border-control bg-surface px-2 text-sm text-ink pointer-coarse:min-h-11"
+                value=""
+                placeholder="Choose a page…"
+                disabled={disabled || !ready}
+                options={sheets.filter((sheet) => sheet[0].id !== current.id).map((sheet) => ({ value: sheet[0].id, label: `Page ${number(sheet[0].id)}` }))}
+                onChange={moveImageTo}
+              />
+            </label>
+          )}
+          <div className="mt-2 flex flex-col gap-2">
+            <button title="Take the selected image off this page" type="button" className={`${ctl} w-full`} disabled={disabled} onClick={removePicked}>
+              Remove image
+            </button>
+            <button title="Add one more image on top of this page" type="button" className={`${ctl} w-full`} disabled={disabled || !ready} onClick={() => addInput.current.click()}>
+              Add another image
+            </button>
+          </div>
+        </section>
+      </>
+    );
+  // A PDF page has no Picture section, so its layer buttons are on their own.
+  const layerSection = !isImage && !picked && stamps.length > 0 && (
+      <>
+        <section aria-labelledby="preview-layer">
+          <h2 id="preview-layer" className={heading}>
+            Page layer
+          </h2>
+          {pageLayer}
+        </section>
+      </>
+    );
+  const pageTotal = sheets.length;
+  const closeFind = () => {
+    setQuery("");
+    setFindOpen(false);
+  };
+  const icon = "flex size-10 shrink-0 items-center justify-center rounded-[10px] text-ink disabled:opacity-30 aria-disabled:opacity-30";
+  const phoneHeader = (
+    <header hidden={presenting} className="flex h-14 shrink-0 items-center gap-0.5 bg-surface px-2">
+      {findOpen ? (
+        <>
+          <div className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-[10px] bg-tint px-2.5 focus-within:ring-2 focus-within:ring-accent-fg">
+            <SearchIcon size={18} />
+            {/* 16px: below that, an iPhone zooms the page in when the box is tapped. */}
+            <input
+              ref={findInput}
+              autoFocus
+              type="text"
+              enterKeyHint="search"
+              aria-label="Find in pages"
+              placeholder="Find in pages"
+              className="h-full min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-muted"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter") return;
+                event.preventDefault();
+                step(1);
+              }}
+            />
+            <span role="status" className="shrink-0 whitespace-nowrap text-xs text-muted">
+              {!query || !ready ? "" : searching ? "…" : noMatches ? "0 found" : `${active + 1} of ${matches.length}`}
+            </span>
+          </div>
+          {button("Previous match", <ChevronUpIcon />, matches.length > 0, () => step(-1), icon)}
+          {button("Next match", <ChevronDownIcon />, matches.length > 0, () => step(1), icon)}
+          <button type="button" className={icon} aria-label="Close search" onClick={closeFind}>
+            <CloseIcon size={18} />
+          </button>
+        </>
+      ) : (
+        <>
+          <button type="button" className="h-10 shrink-0 px-2 text-sm font-semibold" aria-label="Done, close the preview" onClick={() => dialog.current.close()}>
+            Done
+          </button>
+          <p className="min-w-0 flex-1 truncate text-center text-sm font-semibold" title={title}>
+            Page {at + 1} of {pageTotal}
+          </p>
+          {button("Undo", <UndoIcon />, canUndo, takeBack, icon)}
+          {button("Redo", <RedoIcon />, canRedo, bringBack, icon)}
+          <button type="button" className={icon} aria-label="Search" onClick={() => setFindOpen(true)}>
+            <SearchIcon size={20} />
+          </button>
+        </>
+      )}
+    </header>
+  );
+  const action = (label, name, content, enabled, onClick, popup) => (
+    <button
+      type="button"
+      aria-label={name}
+      aria-haspopup={popup}
+      disabled={!enabled}
+      className="flex h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-[10px] text-[11px] font-medium text-ink disabled:opacity-30"
+      onClick={onClick}
+    >
+      {content}
+      {label}
+    </button>
+  );
+  const phoneBar = (
+    <div hidden={presenting} role="toolbar" aria-label="Page tools" className="grid shrink-0 grid-cols-6 border-t border-line bg-surface px-1 py-1">
+      {action("Left", "Rotate left", <RotateLeftIcon />, !disabled, () => rotate(currentId, -90))}
+      {action("Right", "Rotate right", <RotateRightIcon />, !disabled, () => rotate(currentId, 90))}
+      {action("Layout", "Page layout", <LayoutIcon />, !disabled, (event) => setPanel({ name: "layout", opener: event.currentTarget }), "dialog")}
+      {action("Image", "Add image", <ImagePlusIcon size={18} />, !disabled && ready, () => addInput.current.click())}
+      {action("Move", "Move page", <HashIcon />, !disabled && Boolean(onMoveTo) && pageTotal > 1, (event) => setPanel({ name: "move", opener: event.currentTarget }), "dialog")}
+      {action("Delete", "Delete page", <TrashIcon />, !disabled && Boolean(onDelete), removePage)}
+    </div>
+  );
+  const addTile = onAddPages ? (
+    <button
+      type="button"
+      aria-label="Add pages"
+      disabled={disabled || !ready}
+      className="flex h-[50px] w-10 items-center justify-center rounded border border-dashed border-control text-lg font-semibold text-ink disabled:opacity-40"
+      onClick={() => pagesInput.current.click()}
+    >
+      +
+    </button>
+  ) : null;
+  const layoutSheet = panel?.name === "layout" && (
+    <BottomSheet
+      title="Page layout"
+      opener={panel.opener}
+      onClose={() => setPanel(null)}
+      footer={
+        <button type="button" className="flex h-12 w-full items-center justify-center rounded-[10px] bg-accent text-sm font-semibold text-on-accent" onClick={() => setPanel(null)}>
+          Done
+        </button>
+      }
+    >
+      <div className="flex flex-col gap-5">
+        <ShapeSelect stacked labelled value={sheets[at][0].orientation ?? ""} disabled={disabled} onChange={(orientation) => shape(currentId, orientation)} />
+        {pictureSection}
+        {imageSection}
+        {layerSection}
+      </div>
+    </BottomSheet>
+  );
+  const moveSheet = panel?.name === "move" && (
+    <MoveSheet title={`Move page ${at + 1} to`} total={pageTotal} opener={panel.opener} onClose={() => setPanel(null)} onMove={send} />
+  );
+  // Full screen on a phone: the way through the pages, with no file name and no keys to speak of.
+  const phonePager = (
+    <div className="absolute inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 flex justify-center px-2">
+      <div className="flex items-center rounded-full bg-surface p-1 shadow-sheet">
+        {button("Previous page", <ChevronLeftIcon size={20} />, at > 0, () => goTo(at - 1), `${icon} !rounded-full`)}
+        <span role="status" className="px-3 text-sm font-semibold">
+          Page {at + 1} of {pageTotal}
+        </span>
+        {button("Next page", <ChevronRightIcon size={20} />, at < pageTotal - 1, () => goTo(at + 1), `${icon} !rounded-full`)}
+      </div>
+    </div>
+  );
 
   return (
     <dialog
       ref={dialog}
       aria-label={title}
-      onClose={onClose}
+      // A sheet's own dialog is inside this one, and its closing is heard here too.
+      onClose={(event) => event.target === event.currentTarget && onClose()}
       // Esc leaves full screen first, and only then closes the preview.
       onCancel={(event) => {
-        if (!presenting) return;
+        if (event.target !== event.currentTarget || !presenting) return;
         event.preventDefault();
         setPresenting(false);
       }}
       onKeyDown={onKeyDown}
       // Only the backdrop reports the dialog itself as the target.
       onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}
-      className={presenting ? "m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden rounded-none bg-page p-0 text-ink backdrop:bg-transparent" : "m-auto h-[calc(100dvh-1.5rem)] max-h-none w-[calc(100vw-1.5rem)] max-w-[110rem] overflow-hidden rounded-[10px] bg-page p-0 text-ink shadow-sheet backdrop:bg-black/60 lg:h-[calc(100dvh-3rem)] lg:w-[calc(100vw-3rem)]"}
+      className={presenting || narrow ? "m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden rounded-none bg-page p-0 text-ink backdrop:bg-transparent" : "m-auto h-[calc(100dvh-1.5rem)] max-h-none w-[calc(100vw-1.5rem)] max-w-[110rem] overflow-hidden rounded-[10px] bg-page p-0 text-ink shadow-sheet backdrop:bg-black/60 lg:h-[calc(100dvh-3rem)] lg:w-[calc(100vw-3rem)]"}
     >
-      <div className="relative flex h-full flex-col">
+      <div className={`relative flex h-full flex-col ${narrow ? "pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]" : ""}`}>
+        {narrow ? phoneHeader : (
         <header hidden={presenting} className="flex min-h-16 shrink-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-line px-3 py-2 min-[900px]:gap-x-3 min-[900px]:px-5">
           <p className="order-1 mr-auto flex min-w-0 items-baseline gap-3 min-[900px]:order-none" title={title}>
             <span className="font-display text-2xl font-bold leading-none">Preview</span>
@@ -874,6 +1133,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
             Done
           </button>
         </header>
+        )}
 
         {!presenting && [addError, ...problems].filter(Boolean).length > 0 && (
           <div className="flex shrink-0 flex-col items-center gap-1.5 px-4 pt-2">
@@ -894,8 +1154,8 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
           </div>
         )}
 
-        <div className={`flex min-h-0 flex-1 flex-col overflow-y-auto min-[900px]:grid min-[900px]:overflow-hidden ${presenting ? "min-[900px]:grid-cols-1" : "min-[900px]:grid-cols-[128px_minmax(0,1fr)_264px]"}`}>
-          <div hidden={presenting} className="flex shrink-0 items-center gap-2 border-b border-line px-2 min-[900px]:min-h-0 min-[900px]:flex-col min-[900px]:items-stretch min-[900px]:gap-0 min-[900px]:border-b-0 min-[900px]:border-r min-[900px]:px-0">
+        <div className={`flex min-h-0 flex-1 flex-col ${narrow ? "overflow-hidden" : "overflow-y-auto"} min-[900px]:grid min-[900px]:overflow-hidden ${presenting ? "min-[900px]:grid-cols-1" : "min-[900px]:grid-cols-[128px_minmax(0,1fr)_264px]"}`}>
+          <div hidden={presenting} className={narrow ? "order-2 flex shrink-0 items-center bg-surface" : "flex shrink-0 items-center gap-2 border-b border-line px-2 min-[900px]:min-h-0 min-[900px]:flex-col min-[900px]:items-stretch min-[900px]:gap-0 min-[900px]:border-b-0 min-[900px]:border-r min-[900px]:px-0"}>
             <PreviewStrip
               sheets={sheets}
               at={at}
@@ -905,9 +1165,11 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
               likes={likes}
               onPick={goTo}
               onMove={move}
-              onDelete={onDelete && !disabled ? removeAt : undefined}
+              onDelete={onDelete && !disabled && !narrow ? removeAt : undefined}
+              small={narrow}
+              tail={narrow ? addTile : null}
             />
-            {onAddPages && (
+            {onAddPages && !narrow && (
               <button
                 type="button"
                 className="shrink-0 whitespace-nowrap rounded border border-dashed border-control px-3 py-2.5 text-sm font-medium text-ink hover:bg-tint disabled:opacity-40 min-[900px]:m-3 pointer-coarse:min-h-11"
@@ -920,7 +1182,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
             )}
           </div>
 
-          <div className="flex h-[min(72svh,42rem)] min-w-0 shrink-0 flex-col min-[900px]:h-auto min-[900px]:min-h-0 min-[900px]:shrink">
+          <div className={narrow ? "order-1 flex min-h-0 min-w-0 flex-1 flex-col" : "flex h-[min(72svh,42rem)] min-w-0 shrink-0 flex-col min-[900px]:h-auto min-[900px]:min-h-0 min-[900px]:shrink"}>
             <div className="relative flex min-h-0 flex-1">
               <div
                 ref={scroller}
@@ -930,7 +1192,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                 onScroll={onScroll}
                 // A press anywhere but on an added image lets go of the one that was picked.
                 // In a clear display a double-click brings the buttons back.
-                onDoubleClick={() => clean && setClean(false)}
+                onDoubleClick={() => !narrow && clean && setClean(false)}
                 onPointerDown={(event) => {
                   if (!event.target.closest("[data-stamp]")) setSelectedStamp(null);
                   if (event.target.closest("[data-item]")?.dataset.item !== unlocked) setUnlocked(null);
@@ -941,6 +1203,11 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                       fingers.current.clear();
                       pinch.current = null;
                     }
+                    // A second finger makes it a pinch, and an added image or an unlocked picture has its own drag.
+                    swipe.current =
+                      narrow && event.isPrimary && !event.target.closest("[data-stamp]") && (!unlocked || event.target.closest("[data-item]")?.dataset.item !== unlocked)
+                        ? { id: event.pointerId, x: event.clientX, y: event.clientY }
+                        : null;
                     fingers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
                     if (fingers.current.size === 2) pinch.current = { spread: spread(), zoom };
                     return;
@@ -964,19 +1231,29 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                 // Heard on the way down: a picture or added image keeps the release to itself, and a finger that
                 // is never counted out would make the next touch look like a pinch.
                 onPointerUpCapture={(event) => {
+                  const from = swipe.current;
+                  swipe.current = null;
+                  // A zoomed page is dragged about, not turned.
+                  if (from?.id === event.pointerId) {
+                    const [across, down] = [event.clientX - from.x, event.clientY - from.y];
+                    if (zoom <= 1 && Math.abs(across) > 50 && Math.abs(across) > 1.5 * Math.abs(down)) goTo(across < 0 ? at + 1 : at - 1);
+                    else if (presenting && Math.hypot(across, down) < 10) setClean((on) => !on);
+                  }
                   fingers.current.delete(event.pointerId);
                   if (fingers.current.size < 2) pinch.current = null;
                   grab.current = null;
                   setPanning(false);
                 }}
                 onPointerCancelCapture={(event) => {
+                  swipe.current = null;
                   fingers.current.delete(event.pointerId);
                   if (fingers.current.size < 2) pinch.current = null;
                   grab.current = null;
                   setPanning(false);
                 }}
                 // While dragging the page is free of its snap points; on letting go it settles on a page.
-                style={{ touchAction: "pan-x pan-y", ...(panning ? { scrollSnapType: "none" } : {}) }}
+                // On a phone a fitted page does not scroll, so that the browser leaves a swipe to be heard.
+                style={{ touchAction: narrow && zoom <= 1 ? "none" : "pan-x pan-y", ...(panning ? { scrollSnapType: "none" } : {}) }}
                 className={`relative min-h-0 min-w-0 flex-1 snap-y snap-mandatory overflow-auto overscroll-contain outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${presenting ? (panning ? "cursor-grabbing select-none" : "cursor-grab") : ""}`}
               >
                 {ready ? (
@@ -987,13 +1264,13 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                       <div
                         key={sheet[0].id}
                         data-slot={sheet[0].id}
-                        // In full screen only the page in view is there, so scrolling cannot reach another.
-                        hidden={presenting && !holds(currentId)(sheet)}
+                        // In full screen, and on a phone, only the page in view is there, so scrolling cannot reach another.
+                        hidden={(presenting || narrow) && !holds(currentId)(sheet)}
                         className="flex shrink-0 snap-start items-center justify-center"
                         style={{ minHeight: Math.max(area.height, size.frame.height) + 2 * area.padY }}
                       >
                       <PreviewSheet
-                        cropMarks={!presenting}
+                        cropMarks={!presenting && !narrow}
                         id={sheet[0].id}
                         label={
                           `Page ${number(sheet[0].id)}, from ${fileOf(sheet[0]).name}`
@@ -1032,7 +1309,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                 )}
               </div>
               {presenting && !clean && (
-                <div role="toolbar" aria-label="Full screen tools" className="absolute right-3 top-3 z-10 flex items-center rounded-[8px] bg-surface p-1 shadow-sheet">
+                <div role="toolbar" aria-label="Full screen tools" className={`absolute z-10 flex items-center rounded-[8px] bg-surface p-1 shadow-sheet ${narrow ? "left-1/2 top-3 w-max -translate-x-1/2" : "right-3 top-3"}`}>
                   {button("Zoom out", "−", zoom > ZOOMS[0], zoomOut, tool)}
                   <span className="flex min-w-14 items-center justify-center text-sm font-medium">{Math.round(zoom * 100)}%</span>
                   {button("Zoom in", "+", zoom < ZOOMS.at(-1), zoomIn, tool)}
@@ -1048,10 +1325,20 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                   </button>
                 </div>
               )}
-              {!(presenting && clean) && button("Previous page", <ChevronLeftIcon size={22} />, at > 0, () => goTo(at - 1), `${round} left-2 min-[900px]:left-4`)}
-              {!(presenting && clean) && button("Next page", <ChevronRightIcon size={22} />, at < sheets.length - 1, () => goTo(at + 1), `${round} right-5 min-[900px]:right-6`)}
+              {!narrow && !(presenting && clean) && button("Previous page", <ChevronLeftIcon size={22} />, at > 0, () => goTo(at - 1), `${round} left-2 min-[900px]:left-4`)}
+              {!narrow && !(presenting && clean) && button("Next page", <ChevronRightIcon size={22} />, at < sheets.length - 1, () => goTo(at + 1), `${round} right-5 min-[900px]:right-6`)}
+              {narrow && !presenting && (
+                <button
+                  type="button"
+                  className="absolute bottom-3 right-3 z-10 flex size-10 items-center justify-center rounded-full bg-surface text-ink shadow-sheet"
+                  aria-label="Enter fullscreen"
+                  onClick={togglePresenting}
+                >
+                  <FullscreenIcon size={18} />
+                </button>
+              )}
             </div>
-            <div hidden={presenting} className="relative shrink-0">
+            <div hidden={presenting || narrow} className="relative shrink-0">
               <label className="flex h-14 shrink-0 items-center justify-center gap-2 whitespace-nowrap text-sm font-medium">
                 <span className="select-none">Page</span>
                 <input
@@ -1070,6 +1357,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
             </div>
           </div>
 
+          {!narrow && (
           <aside
             hidden={presenting}
             aria-label="Page tools"
@@ -1094,101 +1382,8 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                     </div>
                   </div>
                   <ShapeSelect stacked value={sheets[at][0].orientation ?? ""} disabled={disabled} onChange={(orientation) => shape(currentId, orientation)} />
-                {isImage && !picked && !fileOf(current).blank && (
-                  <>
-                    <section aria-labelledby="preview-picture">
-                      <h2 id="preview-picture" className={heading}>
-                        Picture
-                      </h2>
-                      <div className="mt-3 flex items-start gap-4">
-                        <AlignPad cells={cells} columns={padColumns.length} onPick={alignTo} />
-                        <div className="flex min-w-0 flex-col gap-3 pt-1">
-                          {keepRatio}
-                          <button
-                            type="button"
-                            className="inline-flex items-center gap-2 text-left text-sm font-medium text-ink disabled:text-muted disabled:opacity-70 pointer-coarse:min-h-11"
-                            aria-label="Reset position"
-                            title="Reset position"
-                            disabled={disabled || !current.place}
-                            onClick={() => place(currentId)}
-                          >
-                            <RotateLeftIcon size={16} />
-                            Reset
-                          </button>
-                        </div>
-                      </div>
-                      {onMovePicture && sheets.length > 1 && (
-                        <label className="mt-3 block text-sm font-medium text-ink">
-                          Move picture to page
-                          <Dropdown
-                            className="mt-1 h-10 w-full rounded border border-control bg-surface px-2 text-sm text-ink pointer-coarse:min-h-11"
-                            value=""
-                            placeholder="Choose a page…" title="Puts this picture on that page as an added image, and leaves this page white"
-                            disabled={disabled || !ready}
-                            options={sheets.filter((sheet) => sheet[0].id !== current.id).map((sheet) => ({ value: sheet[0].id, label: `Page ${number(sheet[0].id)}` }))}
-                            onChange={movePictureTo}
-                          />
-                        </label>
-                      )}
-                      {stamps.length > 0 && pageLayer}
-                      <p className="mt-3 hidden text-xs text-muted pointer-coarse:block">Tap the picture on the page, then drag it or its dots.</p>
-                    </section>
-                  </>
-                )}
-                {picked && (
-                  <>
-                    <section aria-labelledby="preview-image">
-                      <h2 id="preview-image" className={heading}>
-                        Image
-                      </h2>
-                      <div className="mt-3 flex items-start gap-4">
-                        {stampCells.length > 0 && <AlignPad cells={stampCells} columns={stampColumns.length} onPick={alignStampTo} />}
-                        <div className="flex min-w-0 flex-col gap-3 pt-1">{keepRatio}</div>
-                      </div>
-                      <div className="mt-3 grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          className={ctl}
-                          title="Draw this image over the others"
-                          disabled={disabled || !layerFor(picked.id).front}
-                          onClick={() => restackBy(picked.id, true)}
-                        >
-                          To front
-                        </button>
-                        <button
-                          type="button"
-                          className={ctl}
-                          title="Draw this image under the others"
-                          disabled={disabled || !layerFor(picked.id).back}
-                          onClick={() => restackBy(picked.id, false)}
-                        >
-                          To back
-                        </button>
-                      </div>
-                      {onMoveStamp && sheets.length > 1 && (
-                        <label className="mt-3 block text-sm font-medium text-ink">
-                          Move image to page
-                          <Dropdown
-                            className="mt-1 h-10 w-full rounded border border-control bg-surface px-2 text-sm text-ink pointer-coarse:min-h-11"
-                            value=""
-                            placeholder="Choose a page…"
-                            disabled={disabled || !ready}
-                            options={sheets.filter((sheet) => sheet[0].id !== current.id).map((sheet) => ({ value: sheet[0].id, label: `Page ${number(sheet[0].id)}` }))}
-                            onChange={moveImageTo}
-                          />
-                        </label>
-                      )}
-                      <div className="mt-2 flex flex-col gap-2">
-                        <button title="Take the selected image off this page" type="button" className={`${ctl} w-full`} disabled={disabled} onClick={removePicked}>
-                          Remove image
-                        </button>
-                        <button title="Add one more image on top of this page" type="button" className={`${ctl} w-full`} disabled={disabled || !ready} onClick={() => addInput.current.click()}>
-                          Add another image
-                        </button>
-                      </div>
-                    </section>
-                  </>
-                )}
+                {pictureSection}
+                {imageSection}
                   {onMoveTo && sheets.length > 1 && <MoveTo stacked total={sheets.length} disabled={disabled} className={ctl} onMove={send} />}
                   {/* Full width, but grey like the other tools so it does not shout. */}
                   {!picked && (
@@ -1203,17 +1398,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                       Add image
                     </button>
                   )}
-                {/* A PDF page has no Picture section, so its layer buttons are on their own. */}
-                {!isImage && !picked && stamps.length > 0 && (
-                  <>
-                    <section aria-labelledby="preview-layer">
-                      <h2 id="preview-layer" className={heading}>
-                        Page layer
-                      </h2>
-                      {pageLayer}
-                    </section>
-                  </>
-                )}
+                {layerSection}
                 </div>
                 {onDelete && (
                   <div className="shrink-0 border-t border-line px-4 py-1">
@@ -1232,7 +1417,10 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
               </div>
             </div>
           </aside>
+          )}
         </div>
+
+        {narrow && phoneBar}
 
         <input
           ref={pagesInput}
@@ -1266,26 +1454,27 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
         />
 
         {/* Always present, so that screen readers hear each new message. */}
-        <div role="status" className="pointer-events-none absolute inset-x-0 bottom-20 flex justify-center">
+        <div role="status" className={`pointer-events-none absolute inset-x-0 flex justify-center ${narrow ? (presenting ? "bottom-20" : "bottom-40") : "bottom-20"}`}>
           {notice && (
             <p className="pointer-events-auto flex items-center gap-2 rounded bg-ink px-2.5 py-1 text-xs text-surface shadow-sheet">
               {notice.text}
               {canUndo && notice.text !== "Change undone" && (
                 <button title="Undo the last change" type="button"
                   // Room to tap without making the message taller.
-                  className="font-medium underline pointer-coarse:-my-3 pointer-coarse:py-3" onClick={takeBack}>
+                  className="font-medium underline pointer-coarse:-my-3 pointer-coarse:py-3 phone:min-w-10" onClick={takeBack}>
                   Undo
                 </button>
               )}
             </p>
           )}
         </div>
-        {presenting && clean && cleanHint && (
+        {!narrow && presenting && clean && cleanHint && (
           <p role="status" className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 select-none rounded-full bg-ink/80 px-3 py-1 text-xs text-surface">
             Press H or double-click to bring the buttons back
           </p>
         )}
-        {presenting && !clean && (
+        {narrow && presenting && !clean && phonePager}
+        {!narrow && presenting && !clean && (
           <div role="status" className="pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-start gap-1.5 px-5 min-[900px]:px-6">
             <p className="flex max-w-full select-none items-center gap-3 rounded-full bg-ink/80 px-4 py-1.5 text-sm text-surface shadow-sheet">
               <span className="font-medium">
@@ -1296,6 +1485,8 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
             {hint && <p className="rounded-full bg-ink/80 px-3 py-1 text-xs text-surface">← → change page · Esc leaves full screen</p>}
           </div>
         )}
+        {narrow && layoutSheet}
+        {narrow && moveSheet}
       </div>
     </dialog>
   );

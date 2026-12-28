@@ -70,8 +70,9 @@ export default function PageTile({ page, file, number, pageNumber, letter, layou
         aria-label={`Select ${what}, from ${file.name}`}
         onDoubleClick={() => onPreview(page.id)}
         onClick={(event) =>
-          // The second click of a double-click must not undo the first one's selection.
-          event.detail < 2 &&
+          // The second click of a double-click must not undo the first one's selection. On a phone it is
+          // passed on, to be counted as a double tap.
+          (handleDrag || event.detail < 2) &&
           onSelect(page.id, {
             // Each click adds a page to the selection, or takes it off again. Shift runs a range.
             toggle: !event.shiftKey || event.ctrlKey || event.metaKey,

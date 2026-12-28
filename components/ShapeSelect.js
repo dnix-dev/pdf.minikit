@@ -7,7 +7,7 @@ import { LandscapeIcon, OrientationIcon, PortraitIcon } from "./PreviewIcons";
  * `stacked` is a segmented control (a radio group) under its label, for the preview's side panel.
  * `compact` is an icon button (the icon shows the orientation) with a menu, named "Orientation", for the page actions. `count` is how many pages it acts on, for its name.
  */
-export default function ShapeSelect({ value, disabled, onChange, stacked = false, compact = false, count = 1 }) {
+export default function ShapeSelect({ value, disabled, onChange, stacked = false, compact = false, count = 1, labelled = false }) {
   const options = [
     ...(value === null ? [{ value: "mixed", label: "Mixed", disabled: true }] : []),
     { value: "", label: "Auto" },
@@ -28,7 +28,7 @@ export default function ShapeSelect({ value, disabled, onChange, stacked = false
     );
   }
 
-  if (stacked) return <Segmented value={value} disabled={disabled} onChange={props.onChange} />;
+  if (stacked) return <Segmented value={value} disabled={disabled} onChange={props.onChange} labelled={labelled} />;
 
   return (
     <div className="flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-control pl-2.5 text-xs font-medium pointer-coarse:min-h-11">
@@ -46,7 +46,7 @@ const SEGMENTS = [
 ];
 
 /** The three shapes side by side. The arrow keys move between them and pick the one they land on. */
-function Segmented({ value, disabled, onChange }) {
+function Segmented({ value, disabled, onChange, labelled }) {
   const refs = useRef([]);
   // `value` is null when the pages differ: none is picked, and the first is where Tab lands.
   const picked = value === null ? -1 : Math.max(0, SEGMENTS.findIndex((segment) => segment.value === value));
@@ -87,12 +87,13 @@ function Segmented({ value, disabled, onChange }) {
               disabled={disabled}
               aria-label={segment.label}
               title={segment.label}
-              className={`flex h-9 items-center justify-center rounded-md px-1 transition-colors duration-150 disabled:opacity-40 pointer-coarse:h-11 ${
+              className={`flex h-9 items-center justify-center gap-1.5 rounded-md px-1 text-xs font-medium transition-colors duration-150 disabled:opacity-40 pointer-coarse:h-11 ${
                 on ? "bg-surface text-ink shadow-[0_1px_3px_rgba(0,0,0,0.16)]" : "text-ink/75 hover:text-ink"
               }`}
               onClick={() => onChange(segment.value)}
             >
               <segment.Icon size={18} />
+              {labelled && segment.label}
             </button>
           );
         })}
