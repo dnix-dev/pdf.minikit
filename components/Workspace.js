@@ -893,7 +893,7 @@ export default function Workspace() {
             </h2>
             <p className="text-base text-muted lg:text-lg">PDFs, documents and photos, in any order. Sort them out, then export.</p>
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-5 [@media(max-height:640px)]:flex-row [@media(max-height:640px)]:flex-wrap [@media(max-height:640px)]:items-center [@media(max-height:640px)]:gap-x-4 [@media(max-height:640px)]:gap-y-2">
-              <label className="cursor-pointer">
+              <label className="shrink-0 cursor-pointer">
                 <input
                   type="file"
                   multiple
@@ -902,7 +902,7 @@ export default function Workspace() {
                   disabled={progress !== ""}
                   onChange={chooseFiles}
                 />
-                <span className="flex h-[52px] items-center justify-center rounded-lg bg-accent px-8 text-[15px] font-semibold text-on-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-fg lg:h-14 lg:text-base">
+                <span className="flex h-[52px] shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-accent px-8 text-[15px] font-semibold text-on-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-fg lg:h-14 lg:text-base">
                   Choose files
                 </span>
               </label>
@@ -950,6 +950,11 @@ export default function Workspace() {
               <strong>{entry.name}:</strong> {entry.message}
             </li>
           ))}
+          <li className="flex justify-end">
+            <button title="Hide this message" type="button" className="underline pointer-coarse:min-h-11 pointer-coarse:min-w-11" onClick={() => setRejected([])}>
+              Dismiss
+            </button>
+          </li>
         </ul>
       )}
 
@@ -1237,7 +1242,10 @@ export default function Workspace() {
                 }
           }
           problems={[
-            ...rejected.map((entry) => `${entry.name}: ${entry.message}`),
+            ...rejected.map((entry) => ({
+              text: `${entry.name}: ${entry.message}`,
+              actions: [{ label: "Dismiss", run: () => setRejected((current) => current.filter((other) => other !== entry)) }],
+            })),
             ...repeats.map((entry) => ({
               text: `${entry.file.name} is already added.`,
               actions: [

@@ -333,7 +333,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
   return (
     <>
       {/* The Export section draws no line of its own: the footer's is right under it. */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden overscroll-contain bg-surface max-[899px]:overflow-visible [&>details:last-child]:border-b-0">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-surface max-[899px]:overflow-visible [&>details:last-child]:border-b-0">
         {children}
         <FoldSection name="split" title="Split into a ZIP">
           <div className="space-y-2 px-4 pb-4">
@@ -412,7 +412,8 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
             {filledIn && <span aria-hidden className="absolute right-1 top-1 size-[7px] rounded-full bg-accent" />}
           </button>
         </div>
-        <FoldSection name="export" title="Export" state={[open, setOpen]}>
+        {/* Room for a few fields at once, however short the window. */}
+        <FoldSection name="export" title="Export" state={[open, setOpen]} className="min-[900px]:open:!min-h-72">
           <div className="space-y-3 px-4 pb-4">
             {/* The outer box keeps the spacing, so that the inner one can reach past it. */}
             <div>

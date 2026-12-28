@@ -4,10 +4,11 @@ import { useState } from "react";
 
 /**
  * A foldable section of the side panel. On a wide screen the sections keep their order, a folded one
- * is just its heading, and the open ones share the height that is left, each scrolling inside itself.
+ * is just its heading, and the open ones share the height that is left, each scrolling inside itself. Open ones
+ * keep a least height, and the panel scrolls when that is more than it has.
  */
 export const SECTION =
-  "border-b border-line min-[900px]:shrink-0 min-[900px]:open:min-h-0 min-[900px]:open:flex-1 min-[900px]:open:overflow-y-auto";
+  "border-b border-line min-[900px]:shrink-0 min-[900px]:open:min-h-28 min-[900px]:open:flex-1 min-[900px]:open:overflow-y-auto";
 
 /** A section's heading, with its caret. It stays at the top of the section while the rest of it scrolls. */
 export const SUMMARY =
@@ -46,11 +47,11 @@ export function useOpen(name, fallback) {
  * A `<details>` that the page holds open or shut, so that its state can be kept. `state`, a
  * `[open, setOpen]` pair, is for a parent that opens the section itself.
  */
-export default function FoldSection({ name, title, defaultOpen = false, state, children }) {
+export default function FoldSection({ name, title, defaultOpen = false, state, className = "", children }) {
   const own = useOpen(name, defaultOpen);
   const [open, setOpen] = state ?? own;
   return (
-    <details open={open} className={SECTION}>
+    <details open={open} className={`${SECTION} ${className}`}>
       <summary
         className={SUMMARY}
         onClick={(event) => {
