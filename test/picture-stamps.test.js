@@ -91,3 +91,18 @@ test("an image moved to another page keeps its place and share of the page", asy
   assert.deepEqual([moved.cx, moved.cy, moved.width, moved.height, moved.turn], [500, 500, 250, 125, 0]);
   assert.equal(moved.id, "a");
 });
+
+test("the size buttons keep an added image's shape and keep it on the page", async () => {
+  const { sizedStamp } = await import("../lib/stamps.js");
+  const page = pictureViewport(1000, 500);
+  const corner = { cx: 900, cy: 900, width: 200, height: 100, turn: 0 };
+  const larger = sizedStamp(corner, page, 1.5);
+  assert.equal(larger.changes, true);
+  near(larger.stamp.width, 300);
+  near(larger.stamp.height, 150);
+  const box = stampBox(larger.stamp, page);
+  assert.ok(box.left + box.width <= page.width + 1e-6 && box.top + box.height <= page.height + 1e-6);
+  near(sizedStamp(corner, page, 100).stamp.width, 1000);
+  near(sizedStamp(corner, page, 0).stamp.width, 50);
+  assert.equal(sizedStamp({ ...corner, cx: 500, cy: 500, width: 1000, height: 500 }, page, 1.1).changes, false);
+});

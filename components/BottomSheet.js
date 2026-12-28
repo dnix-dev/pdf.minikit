@@ -25,6 +25,26 @@ export default function BottomSheet({ title, onClose, opener, footer, children }
     };
   }, []);
 
+  // An on-screen keyboard can cover the foot of the page (an iPhone's number pad has no key that would
+  // submit), so the sheet is lifted to sit above it.
+  const [keyboard, setKeyboard] = useState(null);
+  useEffect(() => {
+    const view = window.visualViewport;
+    if (!view) return;
+    const fit = () => {
+      const covered = Math.round(window.innerHeight - view.height - view.offsetTop);
+      // Zoomed in by hand also shrinks what is seen, and is left alone.
+      setKeyboard(view.scale <= 1.01 && covered > 60 ? { covered, height: Math.round(view.height) } : null);
+    };
+    fit();
+    view.addEventListener("resize", fit);
+    view.addEventListener("scroll", fit);
+    return () => {
+      view.removeEventListener("resize", fit);
+      view.removeEventListener("scroll", fit);
+    };
+  }, []);
+
   const release = () => {
     from.current = null;
     if (pulled > PULL) onClose();
@@ -45,9 +65,12 @@ export default function BottomSheet({ title, onClose, opener, footer, children }
       onClick={(event) => event.target === event.currentTarget && onClose()}
       className="mx-auto mb-0 mt-auto max-h-[85dvh] w-full max-w-full overflow-hidden rounded-t-[20px] bg-surface p-0 text-ink shadow-sheet backdrop:bg-black/40"
       // Moved only while pulled: a transform would also move the drop-down menus drawn in here.
-      style={pulled ? { transform: `translateY(${pulled}px)` } : undefined}
+      style={{
+        ...(pulled ? { transform: `translateY(${pulled}px)` } : null),
+        ...(keyboard ? { marginBottom: keyboard.covered, maxHeight: keyboard.height } : null),
+      }}
     >
-      <div className="flex max-h-[85dvh] flex-col">
+      <div className="flex max-h-[85dvh] flex-col" style={keyboard ? { maxHeight: keyboard.height } : undefined}>
         <button
           type="button"
           aria-label="Close"

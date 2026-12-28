@@ -8,7 +8,7 @@ import { layoutFor, marginOf, sheetFor } from "@/lib/layout";
 import { PHONE } from "@/lib/phone";
 import { groupPages } from "@/lib/pages";
 import { placeNotice, stampNotice } from "@/lib/notices";
-import { alignedStamp, canRestack, fanOut, pictureViewport, blankPicture, restack, stampForPicture, transferredStamp, turnedPicture, stampFromFile, stampSpare } from "@/lib/stamps";
+import { alignedStamp, canRestack, fanOut, pictureViewport, blankPicture, restack, stampForPicture, transferredStamp, turnedPicture, stampFromFile, stampSpare, sizedStamp } from "@/lib/stamps";
 import Dropdown from "./Dropdown";
 import BottomSheet from "./BottomSheet";
 import MoveSheet from "./MoveSheet";
@@ -838,6 +838,36 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   );
   const count = `${sheets.length} ${sheets.length === 1 ? "page" : "pages"}`;
   // Shown in the side panel, and on a phone in the Layout sheet.
+  // Resizing without a drag, on a phone: each press is a tenth larger or smaller.
+  const sizeRow = (name, smaller, larger) => (
+    <div role="group" aria-label={`${name} size`} className="mt-3 grid grid-cols-2 gap-2">
+      <button type="button" className={`${ctl} min-h-11`} aria-label={`Make the ${name} smaller`} disabled={disabled || !smaller} onClick={smaller || undefined}>
+        Smaller
+      </button>
+      <button type="button" className={`${ctl} min-h-11`} aria-label={`Make the ${name} larger`} disabled={disabled || !larger} onClick={larger || undefined}>
+        Larger
+      </button>
+    </div>
+  );
+  /** Sets the picture `factor` times its size, or null when the page leaves it no room to change. */
+  const resizePicture = (factor) => {
+    const meta = metas.current.get(keyOf(current));
+    if (!meta) return null;
+    const sideways = current.rotation % 180 !== 0;
+    const [width, height] = sideways ? [meta.height, meta.width] : [meta.width, meta.height];
+    const shaped = layoutFor(sheets[at][0], layout);
+    const boxFor = (own) => sheetFor(width, height, true, shaped, likes.get(current.id), own)?.box;
+    const [box, fitted] = [boxFor(current.place), boxFor(undefined)];
+    if (!box || !fitted) return null;
+    const next = { ...current.place, scale: Math.max(0.1, (box.width / fitted.width) * factor) };
+    return Math.abs(boxFor(next).width - box.width) > box.width * 0.01 ? () => place(currentId, next) : null;
+  };
+  const resizeImage = (factor) => {
+    const viewport = viewportOf(current);
+    if (!viewport || !picked) return null;
+    const sized = sizedStamp(picked, viewport, factor);
+    return sized.changes ? () => stamp(currentId, stamps.map((other) => (other.id === picked.id ? sized.stamp : other))) : null;
+  };
   const pictureSection = isImage && !picked && !fileOf(current).blank && (
       <>
         <section aria-labelledby="preview-picture">
@@ -861,6 +891,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
               </button>
             </div>
           </div>
+          {narrow && sizeRow("picture", resizePicture(1 / 1.1), resizePicture(1.1))}
           {onMovePicture && sheets.length > 1 && (
             <label className="mt-3 block text-sm font-medium text-ink">
               Move picture to page
@@ -889,6 +920,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
             {stampCells.length > 0 && <AlignPad cells={stampCells} columns={stampColumns.length} onPick={alignStampTo} />}
             <div className="flex min-w-0 flex-col gap-3 pt-1">{keepRatio}</div>
           </div>
+          {narrow && sizeRow("image", resizeImage(1 / 1.1), resizeImage(1.1))}
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button
               type="button"
@@ -1475,6 +1507,12 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
           </p>
         )}
         {narrow && presenting && !clean && phonePager}
+        {/* A tap brings the controls back, which a screen reader or keyboard may not be able to give. Seen only when focused. */}
+        {narrow && presenting && clean && (
+          <button type="button" className="pointer-events-none absolute left-1/2 top-3 z-10 h-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-surface px-4 text-sm font-semibold text-ink opacity-0 shadow-sheet focus-visible:pointer-events-auto focus-visible:opacity-100" onClick={() => setClean(false)}>
+            Show controls
+          </button>
+        )}
         {!narrow && presenting && !clean && (
           <div role="status" className="pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-start gap-1.5 px-5 min-[900px]:px-6">
             <p className="flex max-w-full select-none items-center gap-3 rounded-full bg-ink/80 px-4 py-1.5 text-sm text-surface shadow-sheet">
