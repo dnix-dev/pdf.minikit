@@ -1269,7 +1269,9 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                   // A zoomed page is dragged about, not turned.
                   if (from?.id === event.pointerId) {
                     const [across, down] = [event.clientX - from.x, event.clientY - from.y];
-                    if (zoom <= 1 && Math.abs(across) > 50 && Math.abs(across) > 1.5 * Math.abs(down)) goTo(across < 0 ? at + 1 : at - 1);
+                    // Left or up goes on a page, right or down goes back. Too slanted to tell apart is neither.
+                    const [long, short] = Math.abs(across) > Math.abs(down) ? [across, down] : [down, across];
+                    if (zoom <= 1 && Math.abs(long) > 50 && Math.abs(long) > 1.5 * Math.abs(short)) goTo(long < 0 ? at + 1 : at - 1);
                     else if (presenting && Math.hypot(across, down) < 10) setClean((on) => !on);
                   }
                   fingers.current.delete(event.pointerId);
