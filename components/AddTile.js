@@ -54,7 +54,7 @@ export default function AddTile({ total, types, disabled, onClick, onDropFiles, 
       }`}
     >
       {compact ? (
-        <span className="flex min-h-[210px] w-full flex-col items-center justify-center gap-2 text-sm font-medium text-ink">
+        <span className="flex min-h-[210px] short:min-h-[140px] w-full flex-col items-center justify-center gap-2 text-sm font-medium text-ink">
           <span aria-hidden className="flex size-10 items-center justify-center rounded-full bg-tint text-xl leading-none">+</span>
           Add pages
         </span>

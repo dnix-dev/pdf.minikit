@@ -204,9 +204,15 @@ textarea:focus-visible,
   }
 }
 
-/* Phones held upright: the home page has a layout of its own up to this width. */
+/* The phone layout: a narrow screen, or a touch screen with little height, as a phone held sideways. */
 @custom-variant phone {
-  @media (max-width: 640px) {
+  @media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+    @slot;
+  }
+}
+/* A phone held sideways: the phone layout, with slimmer bars. After `phone`, so that it wins. */
+@custom-variant short {
+  @media (pointer: coarse) and (max-height: 500px) {
     @slot;
   }
 }

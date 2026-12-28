@@ -214,12 +214,12 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
         />
       </label>
     );
-    const big = "flex h-12 items-center justify-center rounded-[10px] text-sm font-semibold disabled:opacity-40";
+    const big = "flex h-12 short:h-10 items-center justify-center rounded-[10px] text-sm font-semibold disabled:opacity-40";
     const solid = `${big} bg-accent text-on-accent`;
     const outline = `${big} border border-control bg-surface text-ink`;
     return (
       <>
-        <div className="shrink-0 space-y-2 border-t border-line bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="shrink-0 space-y-2 border-t border-line bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] short:space-y-1.5 short:pt-1.5 short:pb-1.5">
           {status}
           {chosen.length > 0 ? (
             <>
@@ -237,7 +237,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
             <div className="flex gap-2.5">
               <button
                 type="button"
-                className="relative flex size-12 shrink-0 items-center justify-center rounded-[10px] bg-tint text-ink"
+                className="relative flex size-12 shrink-0 items-center justify-center rounded-[10px] bg-tint text-ink short:size-10"
                 aria-label={filledIn ? "PDF details, filled in" : "PDF details"}
                 aria-haspopup="dialog"
                 onClick={(event) => setSheetFrom(event.currentTarget)}

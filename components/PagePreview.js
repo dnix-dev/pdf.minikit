@@ -5,6 +5,7 @@ import { findMatches, matchBox } from "@/lib/find";
 import { IMAGE_ACCEPT } from "@/lib/image-types";
 import { FILE_ACCEPT } from "@/lib/load-file";
 import { layoutFor, marginOf, sheetFor } from "@/lib/layout";
+import { PHONE } from "@/lib/phone";
 import { groupPages } from "@/lib/pages";
 import { placeNotice, stampNotice } from "@/lib/notices";
 import { alignedStamp, canRestack, fanOut, pictureViewport, blankPicture, restack, stampForPicture, transferredStamp, turnedPicture, stampFromFile, stampSpare } from "@/lib/stamps";
@@ -180,10 +181,10 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   // Clear display: full screen with every button and line of facts hidden, so only the page shows.
   const [clean, setClean] = useState(false);
   const [cleanHint, setCleanHint] = useState(false);
-  // The phone layout: the same width as the `phone` variant in the styles. The preview only opens in a browser.
-  const [narrow, setNarrow] = useState(() => window.matchMedia("(max-width: 640px)").matches);
+  // The phone layout, on the same screens as the `phone` variant in the styles. The preview only opens in a browser.
+  const [narrow, setNarrow] = useState(() => window.matchMedia(PHONE).matches);
   useEffect(() => {
-    const query = window.matchMedia("(max-width: 640px)");
+    const query = window.matchMedia(PHONE);
     const update = () => setNarrow(query.matches);
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
@@ -950,7 +951,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   };
   const icon = "flex size-10 shrink-0 items-center justify-center rounded-[10px] text-ink disabled:opacity-30 aria-disabled:opacity-30";
   const phoneHeader = (
-    <header hidden={presenting} className="flex h-14 shrink-0 items-center gap-0.5 bg-surface px-2">
+    <header hidden={presenting} className="flex h-14 shrink-0 items-center gap-0.5 bg-surface px-2 short:h-12">
       {findOpen ? (
         <>
           <div className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-[10px] bg-tint px-2.5 focus-within:ring-2 focus-within:ring-accent-fg">
@@ -1005,7 +1006,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
       aria-label={name}
       aria-haspopup={popup}
       disabled={!enabled}
-      className="flex h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-[10px] text-[11px] font-medium text-ink disabled:opacity-30"
+      className="flex h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-[10px] text-[11px] font-medium text-ink disabled:opacity-30 short:h-10 short:flex-row short:gap-1.5"
       onClick={onClick}
     >
       {content}
@@ -1027,7 +1028,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
       type="button"
       aria-label="Add pages"
       disabled={disabled || !ready}
-      className="flex h-[50px] w-10 items-center justify-center rounded border border-dashed border-control text-lg font-semibold text-ink disabled:opacity-40"
+      className="flex h-[50px] w-10 short:h-9 items-center justify-center rounded border border-dashed border-control text-lg font-semibold text-ink disabled:opacity-40"
       onClick={() => pagesInput.current.click()}
     >
       +
@@ -1154,7 +1155,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
           </div>
         )}
 
-        <div className={`flex min-h-0 flex-1 flex-col ${narrow ? "overflow-hidden" : "overflow-y-auto"} min-[900px]:grid min-[900px]:overflow-hidden ${presenting ? "min-[900px]:grid-cols-1" : "min-[900px]:grid-cols-[128px_minmax(0,1fr)_264px]"}`}>
+        <div className={`flex min-h-0 flex-1 flex-col ${narrow ? "overflow-hidden" : `overflow-y-auto min-[900px]:grid min-[900px]:overflow-hidden ${presenting ? "min-[900px]:grid-cols-1" : "min-[900px]:grid-cols-[128px_minmax(0,1fr)_264px]"}`}`}>
           <div hidden={presenting} className={narrow ? "order-2 flex shrink-0 items-center bg-surface" : "flex shrink-0 items-center gap-2 border-b border-line px-2 min-[900px]:min-h-0 min-[900px]:flex-col min-[900px]:items-stretch min-[900px]:gap-0 min-[900px]:border-b-0 min-[900px]:border-r min-[900px]:px-0"}>
             <PreviewStrip
               sheets={sheets}
@@ -1454,7 +1455,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
         />
 
         {/* Always present, so that screen readers hear each new message. */}
-        <div role="status" className={`pointer-events-none absolute inset-x-0 flex justify-center ${narrow ? (presenting ? "bottom-20" : "bottom-40") : "bottom-20"}`}>
+        <div role="status" className={`pointer-events-none absolute inset-x-0 flex justify-center ${narrow ? (presenting ? "bottom-20" : "bottom-40 short:bottom-28") : "bottom-20"}`}>
           {notice && (
             <p className="pointer-events-auto flex items-center gap-2 rounded bg-ink px-2.5 py-1 text-xs text-surface shadow-sheet">
               {notice.text}

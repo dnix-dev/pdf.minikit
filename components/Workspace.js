@@ -26,6 +26,7 @@ import { DOC_NAMES } from "@/lib/convert/index";
 import { IMAGE_NAMES } from "@/lib/image-types";
 import { FILE_ACCEPT, FILE_NAMES, loadFile, RejectedFile } from "@/lib/load-file";
 import { marginKey, pdfInset } from "@/lib/margins";
+import { PHONE } from "@/lib/phone";
 import { deletePages, insertPages, groupPages, movePage, moveTo, pagesOf, moveStamp, placePage, rotatePages, select, shapePages, stampPage } from "@/lib/pages";
 import MoveSheet from "./MoveSheet";
 import Cat from "./Cat";
@@ -174,7 +175,7 @@ export default function Workspace() {
   const insertBefore = useRef(null);
   const stampInput = useRef(null);
   const [phone, setPhone] = useState(false);
-  // The phone layout: the same width as the `phone` variant in the styles.
+  // The phone layout, on the same screens as the `phone` variant in the styles.
   const [narrow, setNarrow] = useState(false);
   // On a phone: the button that opened the Move sheet, or null while it is shut.
   const [moveFrom, setMoveFrom] = useState(null);
@@ -644,7 +645,7 @@ export default function Workspace() {
     return () => query.removeEventListener("change", update);
   }, []);
   useEffect(() => {
-    const query = window.matchMedia("(max-width: 640px)");
+    const query = window.matchMedia(PHONE);
     const update = () => setNarrow(query.matches);
     update();
     query.addEventListener("change", update);
@@ -706,7 +707,7 @@ export default function Workspace() {
     "flex size-10 items-center justify-center text-ink disabled:opacity-40";
   const phoneLink = "min-h-10 px-1 text-sm font-semibold underline underline-offset-2 disabled:opacity-40";
   const phoneTop = (
-    <div className="flex shrink-0 items-center gap-3 px-4 pb-2">
+    <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-2 short:pb-1">
       <div className="flex shrink-0 divide-x divide-line rounded-[10px] bg-surface shadow-sheet">
         <button type="button" className={step} aria-label="Undo" disabled={busy || history.past.length === 0} onClick={() => setHistory(undo)}>
           <UndoIcon />
@@ -715,7 +716,7 @@ export default function Workspace() {
           <RedoIcon />
         </button>
       </div>
-      <p aria-live="polite" className="min-w-0 flex-1 truncate text-sm font-medium">
+      <p aria-live="polite" className="flex-1 whitespace-nowrap text-sm font-medium">
         {selected.size === 0 ? pageCount : `${selected.size} selected`}
       </p>
       {selected.size === 0 ? (
@@ -729,7 +730,7 @@ export default function Workspace() {
       )}
     </div>
   );
-  const action = "flex h-[50px] w-full flex-col items-center justify-center gap-0.5 rounded-[10px] bg-tint px-0.5 text-center text-[11px] font-medium leading-tight text-ink disabled:opacity-40";
+  const action = "flex h-[50px] w-full short:h-11 short:min-w-[76px] short:flex-1 short:shrink-0 flex-col items-center justify-center gap-0.5 rounded-[10px] bg-tint px-0.5 text-center text-[11px] font-medium leading-tight text-ink disabled:opacity-40";
   const face = (icon, label) => (
     <span className="flex flex-col items-center gap-0.5 whitespace-nowrap">
       {icon}
@@ -742,7 +743,7 @@ export default function Workspace() {
     </button>
   );
   const phoneActions = (
-    <div role="toolbar" aria-label="Page actions" className="grid grid-cols-4 gap-1.5 [@media(max-height:639px)]:max-h-[82px] [@media(max-height:639px)]:overflow-y-auto">
+    <div role="toolbar" aria-label="Page actions" className="grid grid-cols-4 gap-1.5 [@media(max-height:639px)]:max-h-[82px] [@media(max-height:639px)]:overflow-y-auto short:!flex short:!max-h-none short:overflow-x-auto">
       {button("Rotate left", <RotateLeftIcon />, none, () => changePages((current) => rotatePages(current, selected, -90)))}
       {button("Rotate right", <RotateRightIcon />, none, () => changePages((current) => rotatePages(current, selected, 90)))}
       <Dropdown
@@ -816,7 +817,7 @@ export default function Workspace() {
           </div>
         )}
       </div>
-      <header className={`relative z-20 flex h-14 items-center justify-between gap-3 lg:h-[72px] ${hasWork ? "" : "[@media(max-height:640px)]:h-11 [@media(max-height:640px)]:lg:h-11"}`}>
+      <header className={`relative z-20 flex h-14 items-center justify-between gap-3 lg:h-[72px] short:!h-12 ${hasWork ? "" : "[@media(max-height:640px)]:h-11 [@media(max-height:640px)]:lg:h-11"}`}>
         <div className="flex min-w-0 flex-1 items-center gap-4">
           <h1 className="shrink-0"><span className="sr-only">PDF minikit</span><Logo className="h-8 lg:h-9" /></h1>
           <CatTest controlRef={catControl} />
@@ -824,7 +825,7 @@ export default function Workspace() {
         <div className="flex shrink-0 items-center gap-4">
           {hasWork && <p className="text-xs text-muted lg:text-sm max-sm:hidden">Files never leave your device</p>}
           {/* One pill: the accent button, a divider, and the theme buttons. The accent panel opens from it. */}
-          <div data-appearance className="relative z-30 flex h-10 shrink-0 items-center rounded-full bg-[color-mix(in_oklab,var(--surface)_55%,transparent)] p-1 pointer-coarse:min-[900px]:h-[52px] phone:h-8 phone:p-0">
+          <div data-appearance className="relative z-30 flex h-10 shrink-0 items-center rounded-full bg-[color-mix(in_oklab,var(--surface)_55%,transparent)] p-1 pointer-coarse:min-[900px]:h-[52px] phone:!h-8 phone:p-0">
             <SchemeSelect />
             <span aria-hidden className="mx-1 h-[18px] w-px bg-line" />
             <ThemeSelect />
@@ -987,7 +988,7 @@ export default function Workspace() {
       )}
 
       {hasWork && (
-        <div className="flex flex-col gap-5 min-[900px]:min-h-0 min-[900px]:flex-1 min-[900px]:flex-row phone:-mx-4 phone:min-h-0 phone:flex-1 phone:gap-0">
+        <div className="flex flex-col gap-5 min-[900px]:min-h-0 min-[900px]:flex-1 min-[900px]:flex-row phone:-mx-4 phone:min-h-0 phone:flex-1 phone:!flex-col phone:gap-0">
           <section aria-label="Pages" className="flex min-w-0 flex-col min-[900px]:min-h-0 min-[900px]:flex-1 phone:min-h-0 phone:flex-1">
             {narrow ? phoneTop : (
             <div className="flex items-end gap-3">
@@ -1091,11 +1092,11 @@ export default function Workspace() {
             )}
 
             <div className="relative min-h-0 flex-1 bg-surface shadow-sheet">
-              <span aria-hidden className="pointer-events-none absolute max-[899px]:hidden left-2.5 top-2.5 z-10 size-4 border-b border-r border-control" />
-              <span aria-hidden className="pointer-events-none absolute max-[899px]:hidden right-2.5 top-2.5 z-10 size-4 border-b border-l border-control" />
-              <span aria-hidden className="pointer-events-none absolute max-[899px]:hidden bottom-2.5 left-2.5 z-10 size-4 border-r border-t border-control" />
-              <span aria-hidden className="pointer-events-none absolute max-[899px]:hidden bottom-2.5 right-2.5 z-10 size-4 border-l border-t border-control" />
-              <div ref={sheetScroll} data-sheet className="p-3 phone:absolute phone:inset-0 phone:overflow-y-auto phone:overscroll-contain min-[900px]:absolute min-[900px]:inset-0 min-[900px]:overflow-y-auto min-[900px]:overscroll-contain min-[900px]:p-7">
+              <span aria-hidden className="pointer-events-none absolute max-[899px]:hidden phone:hidden left-2.5 top-2.5 z-10 size-4 border-b border-r border-control" />
+              <span aria-hidden className="pointer-events-none absolute max-[899px]:hidden phone:hidden right-2.5 top-2.5 z-10 size-4 border-b border-l border-control" />
+              <span aria-hidden className="pointer-events-none absolute max-[899px]:hidden phone:hidden bottom-2.5 left-2.5 z-10 size-4 border-r border-t border-control" />
+              <span aria-hidden className="pointer-events-none absolute max-[899px]:hidden phone:hidden bottom-2.5 right-2.5 z-10 size-4 border-l border-t border-control" />
+              <div ref={sheetScroll} data-sheet className="p-3 phone:absolute phone:inset-0 phone:overflow-y-auto phone:overscroll-contain min-[900px]:absolute min-[900px]:inset-0 min-[900px]:overflow-y-auto min-[900px]:overscroll-contain min-[900px]:p-7 phone:!p-3">
                 <DndContext
                   id="pages"
                   sensors={sensors}
@@ -1103,7 +1104,7 @@ export default function Workspace() {
                   onDragEnd={dropped}
                 >
                   <SortableContext items={pages.map((page) => page.id)} strategy={rectSortingStrategy}>
-                    <ol className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] items-start gap-3 min-[900px]:gap-3.5 phone:grid-cols-2 phone:gap-2.5">
+                    <ol className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] items-start gap-3 min-[900px]:gap-3.5 phone:grid-cols-2 phone:!gap-2.5 short:!grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]">
                       {pages.map(tile)}
                       <li className="flex">
                         <AddTile
@@ -1130,10 +1131,10 @@ export default function Workspace() {
           <aside
             id="panel"
             aria-label="Files and export"
-            className="flex flex-col bg-surface shadow-sheet min-[900px]:relative min-[900px]:min-h-0 min-[900px]:w-72 min-[900px]:shrink-0 max-[899px]:contents"
+            className="flex flex-col bg-surface shadow-sheet min-[900px]:relative min-[900px]:min-h-0 min-[900px]:w-72 min-[900px]:shrink-0 max-[899px]:contents phone:!contents"
           >
             {/* A second ledge for the cat, along the whole top edge of this panel: it can leap across to it and back, and walk under the theme switch above. */}
-            {hasWork && wide && <div ref={ledgeB} aria-hidden className="pointer-events-none absolute inset-x-0 bottom-full z-10 max-[899px]:hidden" style={{ height: 90 }} />}
+            {hasWork && wide && !narrow && <div ref={ledgeB} aria-hidden className="pointer-events-none absolute inset-x-0 bottom-full z-10 max-[899px]:hidden" style={{ height: 90 }} />}
             <ExportPanel pages={pages} sheets={sheets} files={files} selected={selected} busy={busy} onPreview={previewSelected} onExport={exportFiles} progress={progress} failure={exportError} phone={narrow} actions={phoneActions}>
               <FoldSection name="files" title={`Files (${files.length})`} defaultOpen>
                 <ul className="space-y-3 px-4 pb-4">

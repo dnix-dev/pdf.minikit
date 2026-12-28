@@ -18,7 +18,7 @@ Combine, split, reorder and lay out PDFs, images and documents in your browser, 
 
 ### On a phone
 
-Screens up to 640px wide get their own layout:
+Screens up to 640px wide, and phones held sideways, get their own layout:
 
 - **Pages** are in two columns. Tap to select, double-tap to preview, and drag a page by its handle to reorder it. The actions for the selected pages are in a bar at the foot of the screen.
 - **Export** is in the same bar, with a sheet for the file name and the PDF's details.
