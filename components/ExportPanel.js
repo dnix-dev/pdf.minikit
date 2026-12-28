@@ -26,8 +26,8 @@ const DETAIL_HINTS = {
 };
 // One row of the PDF details: the label inside on the left, the value filling the rest. The row carries the focus ring.
 const row = "flex h-[34px] items-center rounded bg-tint pl-2.5 focus-within:ring-2 focus-within:ring-accent-fg pointer-coarse:h-11";
-const rowLabel = "w-[70px] shrink-0 text-xs font-semibold text-muted";
-const rowValue = "h-full min-w-0 flex-1 rounded bg-transparent pr-2.5 text-base text-ink lg:text-[13px]";
+const rowLabel = "w-[70px] shrink-0 text-[11px] font-semibold text-muted";
+const rowValue = "h-full min-w-0 flex-1 rounded bg-transparent pr-2.5 text-[13px] text-ink lg:text-xs";
 
 /** The place in a text box nearest to the pointer, counted in characters. */
 function caretAt(field, clientX) {
@@ -346,7 +346,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
                   <label className="block pb-1">
                     <span className="mb-1 block text-xs text-muted">Use details from</span>
                     <Dropdown
-                      className="h-[34px] w-full rounded border border-control bg-surface px-3 text-[13px] font-medium pointer-coarse:h-11"
+                      className="h-[34px] w-full rounded border border-control bg-surface px-3 text-xs font-medium pointer-coarse:h-11"
                       title=""
                       value={sourceValue}
                       placeholder="Custom"
@@ -383,11 +383,11 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
         </FoldSection>
       </div>
 
-      <div className="shrink-0 space-y-3 border-t border-line bg-surface px-4 pb-4 pt-3 max-[899px]:sticky max-[899px]:bottom-0 max-[899px]:z-10">
+      <div className="shrink-0 space-y-3 border-t border-line bg-surface px-4 pb-4 pt-3 max-[899px]:sticky max-[899px]:bottom-0 max-[899px]:z-30">
         {/* The details' title, at hand while they are out of sight. Not in a form, so Enter does nothing. */}
         {pages.length > 0 && !detailsShown && (
           <label className={`${row} focus-within:bg-surface`}>
-            <span className="w-11 shrink-0 text-xs font-semibold text-muted">Title</span>
+            <span className="w-11 shrink-0 text-[11px] font-semibold text-muted">Title</span>
             <input
               className={`${rowValue} placeholder:text-muted/90`}
               value={details.title}

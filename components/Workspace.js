@@ -834,7 +834,7 @@ export default function Workspace() {
         <div className="flex flex-col gap-5 min-[900px]:min-h-0 min-[900px]:flex-1 min-[900px]:flex-row">
           <section aria-label="Pages" className="flex min-w-0 flex-col min-[900px]:min-h-0 min-[900px]:flex-1">
             <div className="flex items-end gap-3">
-              <div ref={toolbar} role="toolbar" aria-label="Page actions" className="relative mb-3 flex shrink-0 flex-nowrap items-center gap-2 [&>*]:shrink-0">
+              <div ref={toolbar} role="toolbar" aria-label="Page actions" className="relative mb-3 flex shrink-0 flex-nowrap items-center gap-2 max-[899px]:min-w-0 max-[899px]:shrink max-[899px]:flex-wrap [&>*]:shrink-0">
                 <div ref={ledgeLayer} aria-hidden className="pointer-events-none absolute inset-0 max-[899px]:hidden" />
                 <div className={group}>
                   <button type="button" className={bare} aria-label="Undo" title="Undo" disabled={busy || history.past.length === 0} onClick={() => setHistory(undo)}>

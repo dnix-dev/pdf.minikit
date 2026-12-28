@@ -184,8 +184,8 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   const [active, setActive] = useState(0);
   // What is being typed in the pager; null shows the page in view.
   const [typed, setTyped] = useState(null);
-  // On touch screens, dragging scrolls unless this is on.
-  const [moving, setMoving] = useState(false);
+  // On touch screens, dragging scrolls, except on the picture that was tapped: its page id.
+  const [unlocked, setUnlocked] = useState(null);
   // Unticked, the handles stretch width and height separately.
   const [locked, setLocked] = useState(true);
   // The added image that was pressed last, which the side panel's Image section is about.
@@ -920,7 +920,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
             )}
           </div>
 
-          <div className="flex h-[min(72dvh,42rem)] min-w-0 shrink-0 flex-col min-[900px]:h-auto min-[900px]:min-h-0 min-[900px]:shrink">
+          <div className="flex h-[min(72svh,42rem)] min-w-0 shrink-0 flex-col min-[900px]:h-auto min-[900px]:min-h-0 min-[900px]:shrink">
             <div className="relative flex min-h-0 flex-1">
               <div
                 ref={scroller}
@@ -933,8 +933,14 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                 onDoubleClick={() => clean && setClean(false)}
                 onPointerDown={(event) => {
                   if (!event.target.closest("[data-stamp]")) setSelectedStamp(null);
+                  if (event.target.closest("[data-item]")?.dataset.item !== unlocked) setUnlocked(null);
                   const view = event.currentTarget;
                   if (event.pointerType === "touch") {
+                    // The first finger down starts afresh, so one whose release was missed cannot make a swipe a pinch.
+                    if (event.isPrimary) {
+                      fingers.current.clear();
+                      pinch.current = null;
+                    }
                     fingers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
                     if (fingers.current.size === 2) pinch.current = { spread: spread(), zoom };
                     return;
@@ -955,13 +961,15 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                   view.scrollLeft = grab.current.left - (event.clientX - grab.current.x);
                   view.scrollTop = grab.current.top - (event.clientY - grab.current.y);
                 }}
-                onPointerUp={(event) => {
+                // Heard on the way down: a picture or added image keeps the release to itself, and a finger that
+                // is never counted out would make the next touch look like a pinch.
+                onPointerUpCapture={(event) => {
                   fingers.current.delete(event.pointerId);
                   if (fingers.current.size < 2) pinch.current = null;
                   grab.current = null;
                   setPanning(false);
                 }}
-                onPointerCancel={(event) => {
+                onPointerCancelCapture={(event) => {
                   fingers.current.delete(event.pointerId);
                   if (fingers.current.size < 2) pinch.current = null;
                   grab.current = null;
@@ -999,7 +1007,8 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                           if (id !== currentId) onCurrent(id);
                         }}
                         movable={!disabled && !presenting}
-                        touchMoving={moving}
+                        unlocked={unlocked}
+                        onUnlock={setUnlocked}
                         free={!locked}
                         onPlace={place}
                         onStamps={stamp}
@@ -1122,11 +1131,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                         </label>
                       )}
                       {stamps.length > 0 && pageLayer}
-                      <div className="mt-3 hidden pointer-coarse:block">
-                        <button title="Move the image with a touch: tap to switch it on, then drag" type="button" className={`${ctl} w-full`} aria-pressed={moving} onClick={() => setMoving(!moving)}>
-                          Move image
-                        </button>
-                      </div>
+                      <p className="mt-3 hidden text-xs text-muted pointer-coarse:block">Tap the picture on the page, then drag it or its dots.</p>
                     </section>
                   </>
                 )}
@@ -1263,10 +1268,12 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
         {/* Always present, so that screen readers hear each new message. */}
         <div role="status" className="pointer-events-none absolute inset-x-0 bottom-20 flex justify-center">
           {notice && (
-            <p className="pointer-events-auto flex items-center gap-3 rounded bg-ink px-4 py-2 text-sm text-surface shadow-sheet">
+            <p className="pointer-events-auto flex items-center gap-2 rounded bg-ink px-2.5 py-1 text-xs text-surface shadow-sheet">
               {notice.text}
               {canUndo && notice.text !== "Change undone" && (
-                <button title="Undo the last change" type="button" className="font-medium underline pointer-coarse:min-h-11" onClick={takeBack}>
+                <button title="Undo the last change" type="button"
+                  // Room to tap without making the message taller.
+                  className="font-medium underline pointer-coarse:-my-3 pointer-coarse:py-3" onClick={takeBack}>
                   Undo
                 </button>
               )}

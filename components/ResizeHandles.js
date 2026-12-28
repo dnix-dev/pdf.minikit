@@ -17,10 +17,11 @@ const HANDLES = [
 /**
  * The dots on the sides and corners of a box that resize it. `bind` comes from useDragResize;
  * `skip` leaves out one direction, where something else sits.
+ * `touch`, when given, says whether the dots show on a touch screen, whatever was pressed.
  * The dots show while the box, which needs the `group` class, is hovered, or after it
  * was last pressed, until a press elsewhere.
  */
-export default function ResizeHandles({ bind, skip, shown = false }) {
+export default function ResizeHandles({ bind, skip, shown = false, touch }) {
   const holder = useRef(null);
   const [active, setActive] = useState(false);
   useEffect(() => {
@@ -37,7 +38,7 @@ export default function ResizeHandles({ bind, skip, shown = false }) {
           key={`${x},${y}`}
           title="Drag to resize"
           data-resize={`${x},${y}`}
-          className={`absolute z-10 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[var(--on-page)] pointer-coarse:size-5 pointer-coarse:touch-none ${active || shown ? "" : "invisible group-hover:visible"} ${cursor}`}
+          className={`absolute z-10 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[var(--on-page)] pointer-coarse:size-5 pointer-coarse:touch-none ${active || shown ? "" : "invisible group-hover:visible"} ${touch === undefined ? "" : touch ? "pointer-coarse:!visible" : "pointer-coarse:!invisible"} ${cursor}`}
           style={{ left: `${(x + 1) * 50}%`, top: `${(y + 1) * 50}%` }}
           {...bind([x, y])}
         />
