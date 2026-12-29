@@ -1227,6 +1227,8 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
   const closePanel = () => {
     const { opener } = panel;
     setPanel(null);
+    // Done with the image: its dots and broken line go with the tools.
+    setSelectedStamp(null);
     // Once the button is back on screen.
     setTimeout(() => opener?.isConnected && opener.focus());
   };
@@ -1299,9 +1301,7 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
     </button>
   );
   const phoneBar = (
-    <div hidden={presenting || sheetOpen} role="toolbar" aria-label="Page tools" className={`grid shrink-0 border-t border-line bg-surface px-1 py-1 ${side ? "grid-cols-4" : "grid-cols-6"}`}>
-      {action("Left", "Rotate left", <RotateLeftIcon />, !disabled, () => rotate(currentId, -90))}
-      {action("Right", "Rotate right", <RotateRightIcon />, !disabled, () => rotate(currentId, 90))}
+    <div hidden={presenting || sheetOpen} role="toolbar" aria-label="Page tools" className={`grid shrink-0 border-t border-line bg-surface px-1 py-1 ${side ? "grid-cols-2" : "grid-cols-4"}`}>
       {!side &&
         action("Layout", "Page layout", <LayoutIcon />, !disabled, (event) => {
           setTab("adjust");
@@ -1323,7 +1323,25 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
       +
     </button>
   ) : null;
-  const orientation = <ShapeSelect stacked labelled value={sheets[at][0].orientation ?? ""} disabled={disabled} onChange={(next) => shape(currentId, next)} />;
+  // The page's own turning and shape: the phone's Page tab, and the head of the tablet's panel.
+  const pageTurn = (label, Icon, degrees) => (
+    <button type="button" className="flex h-11 items-center justify-center gap-2 rounded-lg bg-tint text-sm font-semibold text-ink disabled:opacity-40" aria-label={`Rotate page ${label.toLowerCase()}`} disabled={disabled} onClick={() => rotate(currentId, degrees)}>
+      <Icon size={18} />
+      {label}
+    </button>
+  );
+  const pageSettings = (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[13px] text-muted">Rotate</span>
+        <div className="grid grid-cols-2 gap-2">
+          {pageTurn("Left", RotateLeftIcon, -90)}
+          {pageTurn("Right", RotateRightIcon, 90)}
+        </div>
+      </div>
+      <ShapeSelect stacked labelled value={sheets[at][0].orientation ?? ""} disabled={disabled} onChange={(next) => shape(currentId, next)} />
+    </div>
+  );
   // In the flow under the page, not over it, so the page is fitted to what is left and stays in reach.
   const onPage = !hasImage || tab === "page";
   const tabButton = (value, label) => (
@@ -1365,7 +1383,7 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
       </div>
       <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-3 pt-1">
         {onPage ? (
-          orientation
+          pageSettings
         ) : (
           <>
             {tab === "adjust" ? adjustTools() : positionTools()}
@@ -1378,7 +1396,7 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
   const sidePanel = side && !presenting && (
     <aside aria-label="Image and page" className="flex w-80 shrink-0 flex-col bg-surface">
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4 [&>*]:shrink-0">
-        {orientation}
+        {pageSettings}
         {hasImage && imageSection()}
       </div>
       {onDelete && (
@@ -1723,6 +1741,7 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
                       <span className="font-sans text-xs font-normal text-muted">of {sheets.length}</span>
                     </h2>
                     {/* The rotate buttons, in a row of their own under the title. */}
+                    <span className="-mb-1.5 text-[13px] text-muted">Rotate</span>
                     <div className="grid grid-cols-2 gap-2">
                       <button type="button" className={turn} aria-label="Rotate left" title="Rotate left" disabled={disabled} onClick={() => rotate(currentId, -90)}>
                         <RotateLeftIcon size={18} />

@@ -72,7 +72,7 @@ function Segmented({ value, disabled, onChange, labelled }) {
 
   return (
     <div className="flex flex-col gap-1.5 text-[13px] text-muted">
-      <span id="shape-label">Page orientation</span>
+      <span id="shape-label">Orientation</span>
       <div role="radiogroup" aria-labelledby="shape-label" onKeyDown={onKeyDown} className="grid grid-cols-3 gap-1 rounded-lg bg-tint p-1">
         {SEGMENTS.map((segment, index) => {
           const on = index === picked;
