@@ -4,11 +4,12 @@ import { useState } from "react";
 
 /**
  * A foldable section of the side panel. On a wide screen the sections keep their order, a folded one
- * is just its heading, and the open ones share the height that is left, each scrolling inside itself. Open ones
+ * is just its heading, and the open ones share the height that is left, each scrolling inside itself. One is never
+ * taller than what is in it, so what it does not need goes to the others. Open ones
  * keep a least height, and the panel scrolls when that is more than it has.
  */
 export const SECTION =
-  "border-b border-line min-[900px]:shrink-0 min-[900px]:open:min-h-28 min-[900px]:open:flex-1 min-[900px]:open:overflow-y-auto";
+  "border-b border-line min-[900px]:shrink-0 min-[900px]:open:min-h-28 min-[900px]:open:flex-1 min-[900px]:open:max-h-max min-[900px]:open:overflow-y-auto";
 
 /** A section's heading, with its caret. It stays at the top of the section while the rest of it scrolls. */
 export const SUMMARY =
