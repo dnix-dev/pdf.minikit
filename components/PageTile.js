@@ -9,7 +9,7 @@ import Thumbnail from "./Thumbnail";
 /** What a file dragged from the Files list carries: its id. */
 export const FILE_DRAG = "application/x-minikit-file";
 
-export default function PageTile({ page, file, number, pageNumber, letter, layout, like, place, selected, disabled, onSelect, onInsert, onPreview, onDelete, onDropFile, handleDrag = false }) {
+export default function PageTile({ page, file, number, pageNumber, letter, layout, like, place, selected, disabled, onSelect, onInsert, onPreview, onDelete, onDropFile, handleDrag = false, written }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging, isOver, active } =
     useSortable({ id: page.id, disabled });
   // A file from the Files list is being dragged over this page.
@@ -81,7 +81,7 @@ export default function PageTile({ page, file, number, pageNumber, letter, layou
         }
       >
         <span className="block overflow-hidden rounded bg-well phone:[&>div]:aspect-auto phone:[&>div]:h-[170px] short:[&>div]:!h-[100px]">
-        <Thumbnail item={file} pageNumber={page.index + 1} rotation={page.rotation} layout={layout} like={like} place={place} photo={page} stamps={page.stamps} />
+        <Thumbnail item={file} pageNumber={page.index + 1} rotation={page.rotation} layout={layout} like={like} place={place} photo={page} stamps={page.stamps} written={written} />
         </span>
       </button>
       {/* Selection is shown by the outline, the fill and this check mark. */}

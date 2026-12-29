@@ -10,6 +10,7 @@ import { parseRanges } from "@/lib/ranges";
 import BottomSheet from "./BottomSheet";
 import Dropdown from "./Dropdown";
 import FoldSection, { useOpen } from "./FoldSection";
+import PageTextFields from "./PageTextFields";
 
 const button = "rounded px-3 py-2 text-sm font-medium disabled:opacity-40 pointer-coarse:min-h-11";
 const primary = `${button} bg-accent text-on-accent`;
@@ -49,7 +50,7 @@ function caretAt(field, clientX) {
  * to the bottom. On small screens the panel is an ordinary part of the page, and only the
  * export buttons stay on screen.
  */
-export default function ExportPanel({ pages, sheets, files, selected, busy, onPreview, onExport, progress, failure, phone = false, actions, children }) {
+export default function ExportPanel({ pages, sheets, files, selected, busy, onPreview, onExport, progress, failure, phone = false, actions, pageTextValue, onPageText, children }) {
   const [name, setTypedName] = useState(savedName);
   const setName = (next) => {
     setTypedName(next);
@@ -65,6 +66,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
   const [error, setError] = useState("");
   const input = useRef(null);
   const [detailsOpen, setDetailsOpen] = useOpen("details", false);
+  const [textOpen, setTextOpen] = useOpen("page-text", false);
   const [open, setOpen] = useOpen("export", false);
   const detailsBox = useRef(null);
   const titleInput = useRef(null);
@@ -323,6 +325,13 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
                   Reset to {source ? fileName(source) : "None"}
                 </button>
               )}
+              <button type="button" className="flex h-11 w-full items-center justify-between text-sm font-semibold" aria-expanded={textOpen} onClick={() => setTextOpen(!textOpen)}>
+                Page numbers and watermark
+                <span aria-hidden className={`flex transition-transform ${textOpen ? "rotate-180" : ""}`}>
+                  <ChevronDownIcon size={16} />
+                </span>
+              </button>
+              {textOpen && <PageTextFields value={pageTextValue} onChange={onPageText} />}
             </div>
           </BottomSheet>
         )}
@@ -529,6 +538,23 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
                     Reset to {source ? fileName(source) : "None"}
                   </button>
                 )}
+              </div>
+            </details>
+            <details open={textOpen} className="group scroll-mt-14 border-t border-line pt-3 max-[899px]:scroll-mb-40">
+              <summary
+                className="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden pointer-coarse:min-h-11"
+                onClick={(event) => {
+                  event.preventDefault();
+                  setTextOpen(!textOpen);
+                }}
+              >
+                <span className="text-[13px] font-semibold">Page numbers and watermark</span>
+                <span aria-hidden className="ml-auto flex transition-transform group-open:rotate-180">
+                  <ChevronDownIcon size={16} />
+                </span>
+              </summary>
+              <div className="pt-2.5">
+                <PageTextFields value={pageTextValue} onChange={onPageText} />
               </div>
             </details>
           </div>

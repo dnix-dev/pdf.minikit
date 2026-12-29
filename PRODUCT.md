@@ -39,6 +39,7 @@ Privacy the user can check for themselves: there is no upload endpoint or server
 - Text in added images is made selectable by OCR in the browser, English only.
 - Password-protected and unreadable files are rejected with a message, and the other files stay loaded.
 - Page-level editing only. No rewriting of existing text, form filling or signing.
+- An export can carry page numbers and a text or image watermark on every page. The preview shows them, and they are not stored.
 - Phones and tablets (under 1024px wide, or a touch screen up to 1366px wide) have their own home page, workspace and preview: actions in a bar at the foot of the screen, bottom sheets for export, moving and page layout, and swipe (in any direction) and pinch in the preview. Removing a whole file, the page size, margin and image quality settings, and splitting into a ZIP are not on phones or tablets yet.
 - Files are never stored. Only settings are kept in the browser: theme, accent colour, file name pattern, which side panel sections are open, the state of the cat, and whether the tip about clicking a page has been shown.
 - Static export (Next.js), no server, no accounts.

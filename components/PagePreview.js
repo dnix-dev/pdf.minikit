@@ -167,7 +167,7 @@ async function measurePage(file, page) {
  * A scrolling view of `pages` in a modal, with zoom and text search.
  * `currentId` is the page in view; `onCurrent` reports when it changes.
  */
-export default function PagePreview({ pages: kept, files, layout, likes, currentId, number, note, disabled, onCurrent, canUndo, canRedo, onUndo, onRedo, onShape, onPlace, onStamps, onMoveStamp, onMovePicture, onRotate,  onReplacePage, onMove, onMoveTo, onDelete, onAddPages, problems = [], addedStamp = null, onClose }) {
+export default function PagePreview({ pages: kept, files, layout, likes, currentId, number, note, disabled, onCurrent, canUndo, canRedo, onUndo, onRedo, onShape, onPlace, onStamps, onMoveStamp, onMovePicture, onRotate,  onReplacePage, onMove, onMoveTo, onDelete, onAddPages, problems = [], addedStamp = null, writtenOnPages, onClose }) {
   const dialog = useRef(null);
   // A page as it would be with the flip or angle being chosen, shown before it is kept.
   const [draft, setDraft] = useState(null);
@@ -504,6 +504,8 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
     const frame = { width: pixels(pageWidth), height: pixels(pageHeight) };
     return {
       frame,
+      // The page's size in points, for what the export writes on it.
+      points: placed[0].size,
       items: placed.map(({ page, meta, layedOut, fitted, box }) => ({
         page,
         meta,
@@ -1443,6 +1445,7 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
               fileOf={fileOf}
               options={layout}
               likes={likes}
+              writtenOnPages={writtenOnPages}
               onPick={goTo}
               onMove={move}
               onDelete={onDelete && !disabled && !narrow ? removeAt : undefined}
@@ -1558,6 +1561,9 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
                           `Page ${number(sheet[0].id)}, from ${fileOf(sheet[0]).name}`
                         }
                         {...size}
+                        writtenOnPages={writtenOnPages}
+                        pageNumber={number(sheet[0].id)}
+                        pageTotal={sheets.length}
                         fileOf={fileOf}
                         chosen={picked ? null : currentId}
                         // Pressing a picture picks the picture, so an added image is let go of.

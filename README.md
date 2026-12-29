@@ -22,6 +22,7 @@ Before you share an export, check its title, author, subject and keywords: they 
 - **Work on pages.** Select with a click, Select all or a dragged box. Reorder by dragging, move to a page number, rotate, delete, set the orientation, and undo and redo.
 - **Lay out images.** Choose the page size and margins, place an image, drag and resize it with guide lines, and add images on top of any page, each with its own layer order. An added image can be moved to another page by dragging it onto that page.
 - **Preview before you export.** Zoom, thumbnails, text search, a full screen view, and a clear display that hides every control. What the preview shows is what gets exported.
+- **Number and mark pages.** Page numbers (bottom centre, bottom right or top right, with or without the total) and a diagonal text watermark, an image watermark of the size and strength you choose, or both, on every page, shown on the thumbnails and in the preview. Thumbnails draw the number larger than it will be, so that it can be read. Latin characters only. Numbers start at 1 in each exported file, and neither setting is remembered.
 - **Export.** One PDF, the selected pages, or several files in a ZIP (on larger screens). File names can be built from snippets, and you can set the PDF's title, author, subject and keywords, which start as a source PDF's own. With several PDFs, you pick which one.
 - **Make it yours.** A light, dark or system theme, and eight accent colours (ink, blue, purple, orange, pink, maroon, teal and graphite). The whole colour scheme follows the accent you pick.
 - **Search scanned images.** Text in added images is made selectable by OCR in the browser (English only).
@@ -31,7 +32,7 @@ Before you share an export, check its title, author, subject and keywords: they 
 Phones and tablets get their own layout (screens under 1024px wide, and touch screens up to 1366px):
 
 - **Pages** are in two columns. Tap to select, double-tap to preview, and drag a page by its handle to reorder it. The actions for the selected pages are in a bar at the foot of the screen.
-- **Export** is in the same bar, with a sheet for the file name and the PDF's details.
+- **Export** is in the same bar, with a sheet for the file name, the PDF's details, page numbers and the watermark.
 - **The preview** fills the screen. Swipe left or up for the next page, right or down for the one before, and pinch to zoom. Tap a picture before you drag or resize it. In **Layout**, **Image** can flip either kind or set it to any angle; a flipped photo's text is no longer searchable in the export.
 
 Removing a whole file, the page size, margin and image quality settings, and splitting into a ZIP are not on phones or tablets yet.

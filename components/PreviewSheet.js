@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { pdfInset } from "@/lib/margins";
 import { clearThumb, lightThumb } from "@/lib/thumbs";
+import PageText from "./PageText";
 import { pictureViewport } from "@/lib/stamps";
 import { guidesFor } from "@/lib/snap";
 import Guides from "./Guides";
@@ -230,7 +231,7 @@ const CORNERS = [
 ];
 
 /** One output page of the scrolling preview. Its content is only drawn while near the visible area. */
-export default function PreviewSheet({ id, label, frame, items, fileOf, chosen, scroller, marks, cropMarks = true, ...rest }) {
+export default function PreviewSheet({ id, label, frame, points, writtenOnPages, pageNumber, pageTotal, items, fileOf, chosen, scroller, marks, cropMarks = true, ...rest }) {
   const element = useRef(null);
   const [near, setNear] = useState(false);
 
@@ -285,6 +286,7 @@ export default function PreviewSheet({ id, label, frame, items, fileOf, chosen, 
         />
       ))}
       {pictureStamps(false)}
+      {near && writtenOnPages && <PageText points={points} at={{ number: pageNumber, total: pageTotal }} settings={writtenOnPages} />}
     </div>
   );
 }

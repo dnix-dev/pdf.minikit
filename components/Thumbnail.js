@@ -4,8 +4,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { sheetFor } from "@/lib/layout";
 import { tiltFit } from "@/lib/picture-edit";
 import { paintStamps } from "@/lib/stamps";
+import PageText from "./PageText";
+import { hasPageText } from "@/lib/page-text";
 
 const WIDTH = 160;
+// A page number at its own size is a few pixels high here, so it is drawn this large at least.
+const LEAST_NUMBER = 0.1;
 
 /** The images added on a picture, laid over its whole page. They are in thousandths of the page. */
 export function StampLayer({ stamps: all, aspect, under = false }) {
@@ -44,7 +48,7 @@ function orientationOf(width, height) {
 }
 
 /** Renders one page, only once it scrolls into view. */
-export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like, place, stamps, photo }) {
+export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like, place, stamps, photo, written }) {
   const holder = useRef(null);
   const [src, setSrc] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -95,7 +99,17 @@ export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like
 
   const sideways = rotation % 180 !== 0;
   const shown = natural && (sideways ? [natural[1], natural[0]] : natural);
-  const sheet = shown && sheetFor(...shown, item.kind === "image", layout, like, place);
+  const marked = written && hasPageText(written.settings);
+  let sheet = shown && sheetFor(...shown, item.kind === "image", layout, like, place);
+  // A PDF page's own size in points, which what is written on it is measured by.
+  let points = sheet?.page;
+  if (marked && shown && item.kind === "pdf") {
+    const [across, down] = item.sizes[pageNumber - 1];
+    const own = sideways ? [down, across] : [across, down];
+    points = sheetFor(...own, false, layout, like)?.page ?? own;
+    // Framed even when left as it is, so that the text has the page's edges to go by.
+    sheet ??= { page: shown, box: { x: 0, y: 0, width: shown[0], height: shown[1] } };
+  }
   // The page as it will come out: its own shape, or the sheet it is placed on.
   const [pageWidth, pageHeight] = (sheet ? sheet.page : shown) ?? [];
   const alt = `${item.name}, page ${pageNumber}${pageWidth ? `, ${orientationOf(pageWidth, pageHeight)}` : ""}`;
@@ -180,6 +194,7 @@ export default function Thumbnail({ item, pageNumber, rotation = 0, layout, like
             <StampLayer stamps={stamps} aspect={width / height} />
           </div>
         )}
+        {marked && <PageText points={points} at={written} settings={written.settings} least={LEAST_NUMBER} />}
       </div>
     );
   }

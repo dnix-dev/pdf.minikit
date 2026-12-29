@@ -24,6 +24,7 @@ import { DEFAULT_IMAGE_OPTIONS, layoutFor, references, sheetFor } from "@/lib/la
 import { isDocument } from "@/lib/convert/index";
 import { DOC_NAMES } from "@/lib/convert/index";
 import { IMAGE_NAMES } from "@/lib/image-types";
+import { NO_PAGE_TEXT } from "@/lib/page-text";
 import { FILE_ACCEPT, FILE_NAMES, loadFile, RejectedFile } from "@/lib/load-file";
 import { marginKey, pdfInset } from "@/lib/margins";
 import { PHONE } from "@/lib/phone";
@@ -178,6 +179,8 @@ export default function Workspace() {
   const [reading, setReading] = useState("");
   const [progress, setProgress] = useState("");
   const [exportError, setExportError] = useState("");
+  // Page numbers and a watermark for the export, held only while the page is open.
+  const [writtenOnPages, setWrittenOnPages] = useState(NO_PAGE_TEXT);
   const [selection, setSelected] = useState(new Set());
   const anchor = useRef(null);
   const colourIndex = useRef(0);
@@ -573,7 +576,7 @@ export default function Workspace() {
           ),
         })),
       );
-      download(await buildFiles(sized, files, { ...imageOptions, details }, setProgress));
+      download(await buildFiles(sized, files, { ...imageOptions, details, pageText: writtenOnPages }, setProgress));
     } catch (error) {
       console.error(error);
       setExportError(
@@ -698,6 +701,7 @@ export default function Workspace() {
         page={page}
         file={fileOf(page)}
         number={pages.indexOf(page) + 1}
+        written={{ settings: writtenOnPages, number: pages.indexOf(page) + 1, total: pages.length }}
         letter={fileLetter(files.indexOf(fileOf(page)))}
         layout={{ ...layoutFor(page, imageOptions), turn: page.orientation }}
         like={likes.get(page.id)}
@@ -1179,7 +1183,7 @@ export default function Workspace() {
           >
             {/* A second ledge for the cat, along the whole top edge of this panel: it can leap across to it and back, and walk under the theme switch above. */}
             {hasWork && wide && !narrow && <div ref={ledgeB} aria-hidden className="pointer-events-none absolute inset-x-0 bottom-full z-10 max-[899px]:hidden" style={{ height: 90 }} />}
-            <ExportPanel pages={pages} sheets={sheets} files={files} selected={selected} busy={busy} onPreview={previewSelected} onExport={exportFiles} progress={progress} failure={exportError} phone={narrow} actions={phoneActions}>
+            <ExportPanel pages={pages} sheets={sheets} files={files} selected={selected} busy={busy} onPreview={previewSelected} onExport={exportFiles} progress={progress} failure={exportError} phone={narrow} actions={phoneActions} pageTextValue={writtenOnPages} onPageText={setWrittenOnPages}>
               <FoldSection name="files" title={`Files (${files.length})`} defaultOpen>
                 <ul className="space-y-3 px-4 pb-4">
                   {files.map((item, index) => (
@@ -1245,6 +1249,7 @@ export default function Workspace() {
           pages={previewPages}
           files={files}
           layout={imageOptions}
+          writtenOnPages={writtenOnPages}
           likes={likes}
           currentId={previewId}
           number={(id) => pages.findIndex((page) => page.id === id) + 1}
