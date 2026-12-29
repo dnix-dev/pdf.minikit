@@ -1,5 +1,6 @@
 {
   "redirects": [{ "source": "/pdf", "destination": "/", "permanent": false }],
+  "rewrites": [{ "source": "/google99303eb82731833c.html", "destination": "/google99303eb82731833c" }],
   "headers": [
     {
       "source": "/(.*)",

@@ -76,7 +76,7 @@ The build is a static export (Next.js), so `out/` can be served from any static 
 
 ### Deploying to Vercel
 
-Import the repository, and Vercel builds it with `npm run build`. [vercel.json](vercel.json) sets the content security policy and redirects the old `/pdf` address to `/`. Add your domain under the project's Domains settings.
+Import the repository, and Vercel builds it with `npm run build`. [vercel.json](vercel.json) sets the content security policy, redirects the old `/pdf` address to `/`, and serves the Google verification file at its `.html` address. Add your domain under the project's Domains settings.
 
 ## How it is put together
 
