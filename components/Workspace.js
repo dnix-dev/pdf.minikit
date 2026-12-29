@@ -904,16 +904,6 @@ export default function Workspace() {
                   Choose files
                 </span>
               </label>
-              <div className="mt-4 flex w-full items-center gap-3 rounded-[10px] border-2 border-accent-fg bg-tint px-3 py-2.5 text-left text-[13px] leading-snug tablet:max-w-sm">
-                <svg viewBox="0 0 24 24" className="size-6 shrink-0 text-accent-fg" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  <rect x="5" y="10.5" width="14" height="10" rx="2" />
-                  <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
-                </svg>
-                <p>
-                  <strong className="block font-semibold">Files never leave your device.</strong>
-                  Turn off Wi-Fi and try it.
-                </p>
-              </div>
               <ul aria-label="What you can add" className="mt-4 flex flex-wrap justify-center gap-1.5 text-xs">
                 {["PDF", "Documents", "Photos"].map((kind) => (
                   <li key={kind} className="rounded-full bg-tint px-2.5 py-1">
@@ -1333,7 +1323,7 @@ export default function Workspace() {
 
       <footer className={`mt-auto flex flex-wrap items-center gap-x-6 gap-y-2 text-sm [@media(max-height:640px)]:py-2 [@media(max-height:640px)]:lg:min-h-0 ${hasWork ? "justify-end py-3 phone:hidden" : "justify-between py-5 lg:min-h-20 phone:flex-col phone:!items-stretch phone:!gap-1 phone:!py-2"}`}>
         {!hasWork && (
-          <p className="phone:hidden">
+          <p className="phone:text-balance phone:text-center phone:text-[13px]">
             <strong className="font-semibold">Files never leave your device.</strong> Turn off your Wi-Fi and try it.
           </p>
         )}
