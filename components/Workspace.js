@@ -883,7 +883,7 @@ export default function Workspace() {
                 Add your <br />
                 pages.
               </h2>
-              <p className="mt-4 text-sm text-muted">Sort them, then export one PDF.</p>
+              <p className="mt-4 max-w-xs text-sm text-muted">Merge and split confidential PDFs in your browser. Nothing is uploaded.</p>
               <label className="mt-6 w-full cursor-pointer tablet:max-w-sm">
                 <input type="file" multiple accept={FILE_ACCEPT} className="peer sr-only" disabled={progress !== ""} onChange={chooseFiles} />
                 <span className="flex h-[52px] items-center justify-center gap-3 rounded-[10px] bg-accent text-[15px] font-semibold text-on-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-fg">
@@ -893,6 +893,16 @@ export default function Workspace() {
                   Choose files
                 </span>
               </label>
+              <div className="mt-4 flex w-full items-center gap-3 rounded-[10px] border-2 border-accent-fg bg-tint px-3 py-2.5 text-left text-[13px] leading-snug tablet:max-w-sm">
+                <svg viewBox="0 0 24 24" className="size-6 shrink-0 text-accent-fg" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <rect x="5" y="10.5" width="14" height="10" rx="2" />
+                  <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
+                </svg>
+                <p>
+                  <strong className="block font-semibold">Files never leave your device.</strong>
+                  Turn off Wi-Fi and try it.
+                </p>
+              </div>
               <ul aria-label="What you can add" className="mt-4 flex flex-wrap justify-center gap-1.5 text-xs">
                 {["PDF", "Documents", "Photos"].map((kind) => (
                   <li key={kind} className="rounded-full bg-tint px-2.5 py-1">
@@ -920,7 +930,7 @@ export default function Workspace() {
             <h2 className="whitespace-nowrap font-display font-bold leading-[1.05] tracking-[-0.02em]" style={{ fontSize: "min(7.5rem, calc(100cqw / 10.6), 11vh)" }}>
               Drop your pages here.
             </h2>
-            <p className="text-base text-muted lg:text-lg">PDFs, documents and photos, in any order. Sort them out, then export.</p>
+            <p className="max-w-2xl text-base text-muted lg:text-lg">Merge and split confidential PDFs in your browser. Nothing is uploaded.</p>
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-5 [@media(max-height:640px)]:flex-row [@media(max-height:640px)]:flex-wrap [@media(max-height:640px)]:items-center [@media(max-height:640px)]:gap-x-4 [@media(max-height:640px)]:gap-y-2">
               <label className="shrink-0 cursor-pointer">
                 <input
@@ -1310,18 +1320,6 @@ export default function Workspace() {
       )}
 
       <footer className={`mt-auto flex flex-wrap items-center gap-x-6 gap-y-2 text-sm [@media(max-height:640px)]:py-2 [@media(max-height:640px)]:lg:min-h-0 ${hasWork ? "justify-end py-3 phone:hidden" : "justify-between py-5 lg:min-h-20 phone:flex-col phone:!items-stretch phone:!gap-1 phone:!py-2"}`}>
-        {!hasWork && (
-          <div className="hidden items-center gap-3 px-1 text-[13px] leading-snug phone:flex">
-            <svg viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <rect x="5" y="10.5" width="14" height="10" rx="2" />
-              <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
-            </svg>
-            <p>
-              <strong className="block font-semibold">Files never leave your device.</strong>
-              Turn off Wi-Fi and try it.
-            </p>
-          </div>
-        )}
         {!hasWork && (
           <p className="phone:hidden">
             <strong className="font-semibold">Files never leave your device.</strong> Turn off your Wi-Fi and try it.

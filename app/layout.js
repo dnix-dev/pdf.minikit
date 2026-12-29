@@ -26,20 +26,27 @@ const bricolage = localFont({
 
 // The address the site is served from. Set NEXT_PUBLIC_SITE_URL if it moves to another domain.
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://pdf.ndcls.dev";
-const TITLE = "PDF minikit";
+const NAME = "PDF minikit";
+const TITLE = `${NAME}: private PDF merger and splitter in your browser`;
+// Kept under about 160 characters, which is what search results show.
 const DESCRIPTION =
-  "Combine PDFs, images and documents into one PDF in your browser. Reorder, rotate and split pages. Files never leave your device.";
+  "Privacy-first PDF merger and splitter for sensitive and confidential files. Runs in your browser: nothing is uploaded, no account, no analytics.";
 
 export const metadata = {
   metadataBase: new URL(SITE),
   title: TITLE,
   description: DESCRIPTION,
+  applicationName: NAME,
+  category: "productivity",
+  keywords: ["private PDF tool", "merge PDF", "split PDF", "combine PDF without upload", "offline PDF editor", "images to PDF"],
+  robots: { index: true, follow: true },
   // The app is the home page, so this is the address search engines and shared links should use.
   alternates: { canonical: "/" },
   openGraph: {
     type: "website",
     url: "/",
-    siteName: TITLE,
+    siteName: NAME,
+    locale: "en_US",
     title: TITLE,
     description: DESCRIPTION,
   },

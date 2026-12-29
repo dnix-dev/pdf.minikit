@@ -16,7 +16,7 @@ Desktop first. It must also work well on phones.
 
 ## Product Purpose
 
-Combine, split, reorder and lay out PDFs and images entirely in the browser, then download the result. Success is that the job gets done without any file leaving the device, including on large documents.
+A privacy-first PDF tool: the safety and privacy of the user's documents come before features. Combine, split, reorder and lay out PDFs and images entirely in the browser, then download the result. Success is that the job gets done without any file leaving the device, including on large documents.
 
 ## Positioning
 

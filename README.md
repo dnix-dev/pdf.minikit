@@ -1,8 +1,18 @@
 # PDF minikit
 
+A privacy-first web app to merge and split sensitive and confidential PDFs, such as contracts, IDs, medical and financial papers. Everything runs in your browser, and nothing is uploaded to a server. **Your files never leave your device.**
+
 Combine, split, reorder and lay out PDFs, images and documents in your browser, then download the result as one PDF or as several files in a ZIP.
 
-**Files never leave your device.** There is no upload endpoint and no server-side processing. The built app's content security policy blocks outside connections, and the browser's Network tab shows no file requests. After the first visit it also works offline. Reading text in images offline needs one image added while online first.
+## Privacy and safety
+
+- **Nothing is uploaded.** There is no upload endpoint and no server-side processing. Files are read and processed inside the browser tab.
+- **No account and no analytics.**
+- **Outside connections are blocked.** The built app's content security policy stops the page from connecting to other sites.
+- **Files are not kept.** Closing or refreshing the tab clears them, and your originals are never changed. Only settings are kept in the browser.
+- **Check it yourself.** Watch the Network tab in the browser's developer tools while you export, or turn off your connection and keep working. After the first visit the app works offline. Reading text in images offline needs one image added while online first.
+
+Before you share an export, check its title, author, subject and keywords: they start as a source PDF's own. The site's host can see that you visited, as with any website, but not your files.
 
 ![The workspace, with two pages selected](docs/screenshots/workspace.png)
 
