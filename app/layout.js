@@ -2,6 +2,7 @@ import localFont from "next/font/local";
 import { CSP } from "@/lib/csp";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { SCHEME_SCRIPT } from "@/lib/scheme";
+import { DESCRIPTION, NAME, SITE, TITLE } from "@/lib/site";
 import "./globals.css";
 
 // Bundled with the app, so nothing is requested from another site.
@@ -23,14 +24,6 @@ const bricolage = localFont({
     { path: "./fonts/bricolage-grotesque-latin-700-normal.woff2", weight: "700", style: "normal" },
   ],
 });
-
-// The address the site is served from. Set NEXT_PUBLIC_SITE_URL if it moves to another domain.
-const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://pdf.ndcls.dev";
-const NAME = "PDF minikit";
-const TITLE = `${NAME}: private PDF merger and splitter in your browser`;
-// Kept under about 160 characters, which is what search results show.
-const DESCRIPTION =
-  "Privacy-first PDF merger and splitter for sensitive and confidential files. Runs in your browser: nothing is uploaded, no account, no analytics.";
 
 export const metadata = {
   metadataBase: new URL(SITE),
