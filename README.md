@@ -18,7 +18,7 @@ Before you share an export, check its title, author, subject and keywords: they 
 
 ## What it does
 
-- **Add anything.** PDF, JPG, PNG, WebP, HEIC, DNG (its embedded preview), GIF, BMP and AVIF. Documents (DOCX, ODT, ODS, ODP, RTF, HTML, Markdown, TXT, CSV, XLSX and PPTX) are turned into a PDF in the browser when you add them, and from then on they are pages like any other.
+- **Add anything.** PDF, JPG, PNG, WebP, SVG, HEIC, DNG (its embedded preview), GIF, BMP and AVIF. Documents (DOCX, ODT, ODS, ODP, RTF, HTML, Markdown, TXT, CSV, XLSX and PPTX) are turned into a PDF in the browser when you add them, and from then on they are pages like any other.
 - **Work on pages.** Select with a click, Select all or a dragged box. Reorder by dragging, move to a page number, rotate, delete, set the orientation, and undo and redo.
 - **Lay out images.** Choose the page size and margins, place an image, drag and resize it with guide lines, and add images on top of any page, each with its own layer order. An added image can be moved to another page by dragging it onto that page.
 - **Preview before you export.** Zoom, thumbnails, text search, a full screen view, and a clear display that hides every control. What the preview shows is what gets exported.
