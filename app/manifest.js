@@ -6,7 +6,7 @@ export default function manifest() {
   return {
     name: "PDF minikit",
     short_name: "minikit",
-    description: "Combine and split PDFs in your browser. Files never leave your device.",
+    description: "Privacy-first PDF merger and splitter for sensitive and confidential files. Nothing is uploaded.",
     start_url: `${base}/`,
     scope: `${base}/`,
     display: "standalone",

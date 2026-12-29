@@ -1,21 +1,28 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { cloneElement, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { findMatches, matchBox } from "@/lib/find";
 import { IMAGE_ACCEPT } from "@/lib/image-types";
 import { FILE_ACCEPT } from "@/lib/load-file";
 import { layoutFor, marginOf, sheetFor } from "@/lib/layout";
+import { marginKey, pdfInset } from "@/lib/margins";
 import { PHONE } from "@/lib/phone";
 import { groupPages } from "@/lib/pages";
 import { placeNotice, stampNotice } from "@/lib/notices";
-import { alignedStamp, canRestack, fanOut, pictureViewport, blankPicture, restack, stampForPicture, transferredStamp, turnedPicture, stampFromFile, stampSpare, sizedStamp } from "@/lib/stamps";
-import Dropdown from "./Dropdown";
-import BottomSheet from "./BottomSheet";
+import { alignedStamp, canRestack, fanOut, framedStamp, frameFor, pictureViewport, blankPicture, restack, stampForPicture, transferredStamp, turnedPicture, stampFromFile, stampSpare, sizedStamp, turnedStamp, resizedStamp, stampBox } from "@/lib/stamps";
+import MoveImagePopover from "./MoveImagePopover";
+import SizeFields from "./SizeFields";
 import MoveSheet from "./MoveSheet";
 import MoveTo from "./MoveTo";
 import PreviewSheet from "./PreviewSheet";
+import TransformControls from "./TransformControls";
+import { flipPicture, flipStamp, liftedPicture, pictureAngle, stampAngle, turnPicture, turnStampTo, normalAngle } from "@/lib/picture-edit";
 import PreviewStrip from "./PreviewStrip";
 import {
+  CheckIcon,
+  MinusIcon,
+  RulerIcon,
+  PlusIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -31,6 +38,8 @@ import {
   RedoIcon,
   RotateLeftIcon,
   RotateRightIcon,
+  ToBackIcon,
+  ToFrontIcon,
   TrashIcon,
   UndoIcon,
 } from "./PreviewIcons";
@@ -83,12 +92,18 @@ const heading = "font-display text-xl font-bold leading-tight text-ink";
 const turn =
   "flex h-10 items-center justify-center rounded-md bg-tint text-ink transition-colors duration-150 hover:bg-well/60 disabled:opacity-40 pointer-coarse:h-11";
 
+// The actions under an image's controls.
+const tile =
+  "flex min-w-0 flex-col items-center justify-center gap-2 rounded-lg py-2.5 text-[13px] font-medium text-ink hover:bg-tint aria-expanded:bg-tint disabled:opacity-40 disabled:hover:bg-transparent";
+
 /**
  * Nine places to put a picture: the rows are top, middle and bottom, the columns left, centre and right.
+ * The pad is a small copy of the page: `ratio` is its width over its height and `inset` its margins, as
+ * fractions [left, top, right, bottom]; `size` is the length of its longer side. The dots sit on the margins.
  * `cells` hold each one's name, whether it is the current place and whether it would move the picture.
  * The arrow keys move between them, and Tab goes in and out as one stop.
  */
-function AlignPad({ cells, columns, onPick }) {
+function AlignPad({ cells, columns, onPick, ratio = 1, inset = [0, 0, 0, 0], size = 132, tips = true }) {
   const refs = useRef([]);
   const [roving, setRoving] = useState(null);
   const pressed = cells.findIndex((cell) => cell.pressed);
@@ -111,32 +126,59 @@ function AlignPad({ cells, columns, onPick }) {
     refs.current[target]?.focus();
   }
 
+  // Very long and thin pages are drawn a little less so, to leave the dots room.
+  const shape = Math.min(2, Math.max(0.5, ratio));
+  const rows = cells.length / columns;
+  const margined = inset.some((part) => part > 0.005);
+  // Where a dot sits in its cell: against the margin on an outer row or column, and in the middle otherwise.
+  const toward = (index, count) => (count === 1 || (index > 0 && index < count - 1) ? "center" : index === 0 ? "flex-start" : "flex-end");
+
   return (
-    <div role="group" aria-label="Align picture" data-pad style={{ gridTemplateColumns: `repeat(${columns}, auto)` }} className="grid w-fit shrink-0 rounded border border-control bg-surface p-1">
+    <div
+      role="group"
+      aria-label="Align picture"
+      data-pad
+      style={{ width: size * Math.min(1, shape), height: size / Math.max(1, shape) }}
+      className="relative shrink-0 rounded border border-control bg-surface"
+    >
+      <div
+        style={{
+          left: `${inset[0] * 100}%`,
+          top: `${inset[1] * 100}%`,
+          right: `${inset[2] * 100}%`,
+          bottom: `${inset[3] * 100}%`,
+          gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+          gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
+        }}
+        className={`absolute grid ${margined ? "outline-dashed outline-1 outline-control" : ""}`}
+      >
       {cells.map((cell, index) => (
         <button
           key={cell.label}
           ref={(element) => (refs.current[index] = element)}
           type="button"
-          title={cell.label}
+          title={tips ? cell.label : undefined}
           aria-label={cell.label}
           aria-pressed={cell.pressed}
           aria-disabled={!cell.enabled}
           tabIndex={index === stop ? 0 : -1}
-          className={`flex size-[26px] items-center justify-center rounded-sm outline-offset-[-2px] pointer-coarse:size-9 phone:size-10 ${
-            cell.pressed ? "bg-tint" : "hover:bg-tint aria-disabled:hover:bg-transparent"
-          }`}
+          style={{ justifyContent: toward(index % columns, columns), alignItems: toward(Math.floor(index / columns), rows) }}
+          className="flex min-h-0 min-w-0 rounded-sm p-1 outline-offset-[-2px] hover:bg-tint aria-disabled:hover:bg-transparent"
           onFocus={() => setRoving(index)}
           onKeyDown={(event) => onKeyDown(event, index)}
           onClick={() => cell.enabled && onPick(cell)}
         >
-          {cell.pressed ? (
-            <span className="size-3 rounded-[2px] bg-accent" />
-          ) : (
-            <span className={`size-1.5 rounded-full bg-ink ${cell.enabled ? "" : "opacity-25"}`} />
-          )}
+          {/* The same box either way, so that the chosen place lines up with the others. */}
+          <span className="flex size-3 items-center justify-center">
+            {cell.pressed ? (
+              <span className="size-3 rounded-[2px] bg-accent" />
+            ) : (
+              <span className={`size-1.5 rounded-full bg-ink ${cell.enabled ? "" : "opacity-25"}`} />
+            )}
+          </span>
         </button>
       ))}
+      </div>
     </div>
   );
 }
@@ -158,11 +200,23 @@ async function measurePage(file, page) {
  * A scrolling view of `pages` in a modal, with zoom and text search.
  * `currentId` is the page in view; `onCurrent` reports when it changes.
  */
-export default function PagePreview({ pages, files, layout, likes, currentId, number, note, disabled, onCurrent, canUndo, canRedo, onUndo, onRedo, onShape, onPlace, onStamps, onMoveStamp, onMovePicture, onRotate, onMove, onMoveTo, onDelete, onAddPages, problems = [], onClose }) {
+export default function PagePreview({ pages: kept, files, layout, likes, currentId, number, note, disabled, onCurrent, canUndo, canRedo, onUndo, onRedo, onShape, onPlace, onStamps, onMoveStamp, onMovePicture, onRotate,  onReplacePage, onMove, onMoveTo, onDelete, onAddPages, problems = [], addedStamp = null, writtenOnPages, onClose }) {
   const dialog = useRef(null);
+  // A page as it would be with the flip or angle being chosen, shown before it is kept.
+  const [draft, setDraft] = useState(null);
+  const pages = draft ? kept.map((page) => (page.id === draft.id ? draft : page)) : kept;
   const scroller = useRef(null);
   const findInput = useRef(null);
   const addInput = useRef(null);
+  // Set while a picture moves from the side panel: its section goes, so the focus goes to the image's Move button.
+  const focusMove = useRef(false);
+  useEffect(() => {
+    if (!focusMove.current) return;
+    const move = document.querySelector('[aria-labelledby="preview-image"] [aria-haspopup="dialog"]:enabled');
+    if (!move) return;
+    focusMove.current = false;
+    move.focus();
+  });
   const pagesInput = useRef(null);
   const [addError, setAddError] = useState("");
   const metas = useRef(new Map());
@@ -191,9 +245,24 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   }, []);
   const narrowNow = useRef(narrow);
   narrowNow.current = narrow;
+  // Wider than a phone held upright, the image tools stand beside the page; narrower, they open under it.
+  const [wide, setWide] = useState(() => window.matchMedia("(min-width: 641px)").matches);
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 641px)");
+    const update = () => setWide(query.matches);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  const side = narrow && wide;
+  const [tab, setTab] = useState("adjust");
   const [findOpen, setFindOpen] = useState(false);
   // The phone's sheet that is open, and the button that opened it.
   const [panel, setPanel] = useState(null);
+  const closeButton = useRef(null);
+  const onPhone = narrow && !wide && panel?.name === "layout";
+  useEffect(() => {
+    if (onPhone) closeButton.current?.focus();
+  }, [onPhone]);
   // A finger that may turn out to be a swipe or a tap.
   const swipe = useRef(null);
   const padding = useRef(PAD_Y);
@@ -214,7 +283,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   // Unticked, the handles stretch width and height separately.
   const [locked, setLocked] = useState(true);
   // The added image that was pressed last, which the side panel's Image section is about.
-  const [selectedStamp, setSelectedStamp] = useState(null);
+  const [selectedStamp, setSelectedStamp] = useState(addedStamp);
   // The message about the last change, shown for a few seconds.
   const [notice, setNotice] = useState(null);
 
@@ -270,15 +339,30 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   const holds = (id) => (sheet) => sheet.some((page) => page.id === id);
   const at = Math.max(0, sheets.findIndex(holds(currentId)));
   const current = pages.find((page) => page.id === currentId) ?? pages[0];
+  // The white border of the PDF page in view, measured once an image is on it.
+  const [border, setBorder] = useState(null);
+  const bordering = files.find((file) => file.id === current.fileId)?.kind === "pdf" && Boolean(current.stamps?.length);
+  useEffect(() => {
+    let cancelled = false;
+    if (bordering) pdfInset(files.find((file) => file.id === current.fileId), current).then((inset) => !cancelled && setBorder({ key: marginKey(current), inset }));
+    return () => {
+      cancelled = true;
+    };
+  }, [bordering, current.fileId, current.index, current.rotation]);
 
   /** The size of the output page a picture is on, in the units the layout uses. */
   function pageOfPicture(page = current) {
+    return sheetOfPicture(page)?.page ?? null;
+  }
+
+  /** That page as laid out, with where its picture sits on it. */
+  function sheetOfPicture(page = current) {
     const meta = metas.current.get(keyOf(page));
     const sheet = sheets.find(holds(page.id));
     if (!meta || !sheet) return null;
     const sideways = page.rotation % 180 !== 0;
     const [width, height] = sideways ? [meta.height, meta.width] : [meta.width, meta.height];
-    return sheetFor(width, height, true, layoutFor(sheet[0], layout), likes.get(page.id), page.place)?.page ?? null;
+    return sheetFor(width, height, true, layoutFor(sheet[0], layout), likes.get(page.id), page.place) ?? null;
   }
 
   /** A page as shown, the way an added image on it is measured; null while its size is not known. */
@@ -313,13 +397,32 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
         height: (box.height / pageWidth) * 1000,
         turn: 0,
       };
-      const moved = transferredStamp(placed, pictureViewport(pageWidth, pageHeight), to);
-      await onMovePicture(from.id, target.id, moved, await blankPicture(width, height));
+      const moved = transferredStamp(liftedPicture(from, placed), pictureViewport(pageWidth, pageHeight), to);
+      await onMovePicture(from.id, target.id, moved, await blankPicture(...pageShape(from, width, height)));
       say(`Picture moved to page ${number(target.id)}`);
       setSelectedStamp(moved.id);
       if (from.id === current.id) onCurrent(target.id);
     } catch {
       setAddError("The picture could not be moved.");
+    }
+  }
+
+  // The shape of the page under a picture, for the white one left when the picture goes. A picture turned by itself
+  // sits on a page the shape it was before.
+  const pageShape = (page, width, height) => ((page.spun ?? 0) % 180 ? [height, width] : [width, height]);
+
+  // Takes the picture off its page. The page stays, white, with any added images.
+  async function removePicture(id) {
+    const page = pageOf(id);
+    const meta = metas.current.get(keyOf(page));
+    if (!meta) return;
+    const sideways = page.rotation % 180 !== 0;
+    const size = sideways ? [meta.height, meta.width] : [meta.width, meta.height];
+    try {
+      await onMovePicture(id, null, null, await blankPicture(...pageShape(page, ...size)));
+      say("Image removed");
+    } catch {
+      setAddError("The picture could not be removed.");
     }
   }
 
@@ -459,6 +562,8 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     const frame = { width: pixels(pageWidth), height: pixels(pageHeight) };
     return {
       frame,
+      // The page's size in points, for what the export writes on it.
+      points: placed[0].size,
       items: placed.map(({ page, meta, layedOut, fitted, box }) => ({
         page,
         meta,
@@ -652,20 +757,21 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     const onPicture = fileOf(current).kind === "image";
     const made = [];
     const unread = [];
+    // On a photo page an image starts with the photo's margins; on a PDF page, small and in the middle.
+    const sheet = onPicture ? sheetOfPicture(current) : null;
+    const frame = sheet && frameFor(sheet, current.frame, fileOf(current).blank);
     for (const picked of list) {
       try {
-        // Both go on the output page, in the middle of it, as their own thing.
-        made.push(
-          onPicture
-            ? await stampForPicture(picked, ...(pageOfPicture() ?? [meta.width, meta.height]))
-            : await stampFromFile(picked, meta.page, current.rotation),
-        );
+        if (onPicture) {
+          const image = await stampForPicture(picked, ...(sheet?.page ?? [meta.width, meta.height]));
+          made.push(frame ? framedStamp(image, frame) : image);
+        } else made.push(await stampFromFile(picked, meta.page, current.rotation));
       } catch {
         unread.push(picked.name);
       }
     }
     if (made.length > 0) {
-      const added = fanOut(made, onPicture);
+      const added = onPicture ? made : fanOut(made);
       stamp(current.id, [...(current.stamps ?? []), ...added]);
       setSelectedStamp(added[added.length - 1].id);
     }
@@ -678,6 +784,12 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
 
   function onKeyDown(event) {
     const key = event.key.toLowerCase();
+    // Heard here too, because a browser may not let the dialog's own cancel be stopped.
+    if (key === "escape" && sheetOpen) {
+      event.preventDefault();
+      closePanel();
+      return;
+    }
     if ((event.ctrlKey || event.metaKey) && key === "f") {
       event.preventDefault();
       // On a phone the box is not there until search is opened, and it takes the focus itself.
@@ -763,7 +875,17 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
       : picked && metas.current.get(keyOf(current))?.page
         ? metas.current.get(keyOf(current)).page.getViewport({ scale: 1, rotation: (metas.current.get(keyOf(current)).page.rotate + current.rotation) % 360 })
         : null;
-  const spare = stampView ? stampSpare(picked, stampView, marginOf(layout)) : { x: true, y: true };
+  // On a photo page it keeps the margins the photo does, which may be a PDF page's rather than the Margin menu's.
+  const margins = picked && isImage ? sheetOfPicture()?.area : null;
+  // On a PDF page it keeps the white border the page's own content has, side by side and top to bottom; where
+  // the content runs to the edge, the Margin menu's.
+  const bordered = stampView && !isImage && border?.key === marginKey(current) ? border.inset : null;
+  const gaps = margins
+    ? [margins.x, margins.y]
+    : bordered
+      ? [stampView.width, stampView.height].map((length, axis) => (bordered[axis] > 0.005 ? bordered[axis] * length : marginOf(layout)))
+      : marginOf(layout);
+  const spare = stampView ? stampSpare(picked, stampView, gaps) : { x: true, y: true };
   const stampRows = spare.y || !spare.x ? ROWS : [null];
   const stampColumns = spare.x || !spare.y ? COLUMNS : [null];
   const stampCells = stampView
@@ -771,7 +893,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
         stampColumns.map((columnPair) => {
           const [row, rowName] = rowPair ?? [];
           const [column, columnName] = columnPair ?? [];
-          const target = alignedStamp(picked, stampView, row, column, marginOf(layout));
+          const target = alignedStamp(picked, stampView, row, column, gaps);
           return {
             label: `Align image ${[rowName, columnName].filter(Boolean).join(" ")}`,
             pressed: !target.moves,
@@ -781,6 +903,25 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
         }),
       )
     : [];
+  // What the position pad is drawn as: the page in view, in its shape and with the margins the dots go to.
+  const padPage = () => {
+    const meta = metas.current.get(keyOf(current));
+    // Not before the pages and the room for them have been measured.
+    if (!meta || !area) return { size: narrow ? 210 : 168 };
+    const { frame } = sizeOf(sheets[at]);
+    let inset = [0, 0, 0, 0];
+    const laid = isImage && sheetOfPicture();
+    if (laid?.area) {
+      const { page, area } = laid;
+      // The area is measured from the bottom, as PDF pages are.
+      inset = [area.x / page[0], (page[1] - area.y - area.height) / page[1], (page[0] - area.x - area.width) / page[0], area.y / page[1]];
+    } else if (picked && stampView) {
+      const short = Math.min(stampView.width, stampView.height) / 4;
+      const [side, end] = Array.isArray(gaps) ? gaps : [Math.min(gaps, short), Math.min(gaps, short)];
+      inset = [side / stampView.width, end / stampView.height, side / stampView.width, end / stampView.height];
+    }
+    return { ratio: frame.width / frame.height, inset, size: narrow ? 210 : 168 };
+  };
   const alignStampTo = ({ target }) =>
     stamp(current.id, stamps.map((added) => (added.id === picked.id ? { ...added, cx: target.cx, cy: target.cy } : added)));
   function removePicked() {
@@ -790,29 +931,38 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
   // Added images are drawn in order, the last one on top. On a picture the picture itself is a layer
   // too, which an image can go behind; so is a PDF page's own content.
   const layerFor = (id) => ({
-    front: canRestack(stamps, id),
-    back: canRestack(stamps, id),
+    front: canRestack(stamps, id, isImage),
+    back: canRestack(stamps, id, isImage),
   });
   const restackBy = (id, toFront) => {
     const next = restack(stamps, id, toFront);
     if (next !== stamps) stamp(current.id, next);
   };
-  // Draws the page itself, a picture or a PDF page's content, over or under the added images.
-  const pageLayer = (
-    <div className="mt-3 grid grid-cols-2 gap-2">
-      <button type="button" className={ctl} title="Draw the picture over the added images" disabled={disabled || !layerFor(null).front} onClick={() => restackBy(null, true)}>
-        To front
-      </button>
-      <button type="button" className={ctl} title="Draw the picture under the added images" disabled={disabled || !layerFor(null).back} onClick={() => restackBy(null, false)}>
-        To back
-      </button>
+  // In the side panel, Keep ratio is a switch that always stands beside the pad, with the two layer buttons in a row under them.
+  const layers = (id, over) => (
+    <div role="group" aria-label="Layer" className="mt-3 grid grid-cols-2 gap-2">
+      {[
+        [true, "To front", <ToFrontIcon key="front" size={16} />, `Draw ${over} over`],
+        [false, "To back", <ToBackIcon key="back" size={16} />, `Draw ${over} under`],
+      ].map(([toFront, name, icon, title]) => (
+        <button
+          key={name}
+          type="button"
+          className="flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-lg bg-tint px-1 text-[13px] font-medium text-ink hover:bg-well/60 disabled:opacity-40 pointer-coarse:min-h-11"
+          title={narrow ? undefined : title}
+          disabled={disabled || !layerFor(id)[toFront ? "front" : "back"]}
+          onClick={() => restackBy(id, toFront)}
+        >
+          {icon}
+          {name}
+        </button>
+      ))}
     </div>
   );
-  const keepRatio = (
-    <label className="flex items-center gap-2.5 text-sm text-ink pointer-coarse:min-h-11">
-      <input type="checkbox" className="size-5 accent-accent" checked={locked} onChange={(event) => setLocked(event.target.checked)} />
-      Keep ratio
-    </label>
+  const switchTrack = (
+    <span aria-hidden className="relative h-6 w-10 shrink-0 rounded-full bg-control transition-colors group-aria-checked:bg-accent">
+      <span className="absolute left-0.5 top-0.5 size-5 rounded-full bg-surface transition-transform group-aria-checked:translate-x-4 group-aria-checked:bg-on-accent" />
+    </span>
   );
   // The magnifier and Fit: in the top bar, and over the page in full screen.
   const zoomBlock = (className, withFullscreen = false) => (
@@ -837,18 +987,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     </div>
   );
   const count = `${sheets.length} ${sheets.length === 1 ? "page" : "pages"}`;
-  // Shown in the side panel, and on a phone in the Layout sheet.
-  // Resizing without a drag, on a phone: each press is a tenth larger or smaller.
-  const sizeRow = (name, smaller, larger) => (
-    <div role="group" aria-label={`${name} size`} className="mt-3 grid grid-cols-2 gap-2">
-      <button type="button" className={`${ctl} min-h-11`} aria-label={`Make the ${name} smaller`} disabled={disabled || !smaller} onClick={smaller || undefined}>
-        Smaller
-      </button>
-      <button type="button" className={`${ctl} min-h-11`} aria-label={`Make the ${name} larger`} disabled={disabled || !larger} onClick={larger || undefined}>
-        Larger
-      </button>
-    </div>
-  );
+  // Resizing without a drag: each press is a tenth larger or smaller.
   /** Sets the picture `factor` times its size, or null when the page leaves it no room to change. */
   const resizePicture = (factor) => {
     const meta = metas.current.get(keyOf(current));
@@ -868,115 +1007,289 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     const sized = sizedStamp(picked, viewport, factor);
     return sized.changes ? () => stamp(currentId, stamps.map((other) => (other.id === picked.id ? sized.stamp : other))) : null;
   };
-  const pictureSection = isImage && !picked && !fileOf(current).blank && (
-      <>
-        <section aria-labelledby="preview-picture">
-          <h2 id="preview-picture" className={heading}>
-            Picture
-          </h2>
-          <div className="mt-3 flex items-start gap-4">
-            <AlignPad cells={cells} columns={padColumns.length} onPick={alignTo} />
-            <div className="flex min-w-0 flex-col gap-3 pt-1">
-              {keepRatio}
-              <button
-                type="button"
-                className="inline-flex items-center gap-2 text-left text-sm font-medium text-ink disabled:text-muted disabled:opacity-70 pointer-coarse:min-h-11"
-                aria-label="Reset position"
-                title="Reset position"
-                disabled={disabled || !current.place}
-                onClick={() => place(currentId)}
-              >
-                <RotateLeftIcon size={16} />
-                Reset
-              </button>
-            </div>
-          </div>
-          {narrow && sizeRow("picture", resizePicture(1 / 1.1), resizePicture(1.1))}
-          {onMovePicture && sheets.length > 1 && (
-            <label className="mt-3 block text-sm font-medium text-ink">
-              Move picture to page
-              <Dropdown
-                className="mt-1 h-10 w-full rounded border border-control bg-surface px-2 text-sm text-ink pointer-coarse:min-h-11"
-                value=""
-                placeholder="Choose a page…" title="Puts this picture on that page as an added image, and leaves this page white"
-                disabled={disabled || !ready}
-                options={sheets.filter((sheet) => sheet[0].id !== current.id).map((sheet) => ({ value: sheet[0].id, label: `Page ${number(sheet[0].id)}` }))}
-                onChange={movePictureTo}
-              />
-            </label>
-          )}
-          {stamps.length > 0 && pageLayer}
-          <p className="mt-3 hidden text-xs text-muted pointer-coarse:block">Tap the picture on the page, then drag it or its dots.</p>
-        </section>
-      </>
+  const [unit, setUnit] = useState("mm");
+  // The boxes for an exact size are put away until the ruler is pressed.
+  const [sizing, setSizing] = useState(false);
+  /** The chosen image's size in points as it comes out on the page, how large it can be, and how to set it. */
+  const exactSize = () => {
+    const meta = metas.current.get(keyOf(current));
+    if (!meta) return null;
+    const sideways = current.rotation % 180 !== 0;
+    const [width, height] = sideways ? [meta.height, meta.width] : [meta.width, meta.height];
+    const shaped = layoutFor(sheets[at][0], layout);
+    if (picked) {
+      if (!stampView) return null;
+      // A PDF page given a margin or another shape is drawn smaller, and the images on it with it.
+      const refit = !isImage && sheetFor(width, height, false, shaped, likes.get(current.id));
+      const shrink = refit ? refit.box.width / width : 1;
+      const box = stampBox(picked, stampView);
+      return {
+        key: picked.id,
+        width: box.width * shrink,
+        height: box.height * shrink,
+        most: [stampView.width * shrink, stampView.height * shrink],
+        onSize: (across, down) => {
+          const next = resizedStamp(picked, stampView, across / shrink, down / shrink);
+          stamp(currentId, stamps.map((other) => (other.id === picked.id ? next : other)));
+        },
+      };
+    }
+    const sheetWith = (own) => sheetFor(width, height, true, shaped, likes.get(current.id), own);
+    const [laid, fitted] = [sheetWith(current.place), sheetWith(undefined)];
+    if (!laid?.box || !fitted?.box) return null;
+    return {
+      key: current.id,
+      width: laid.box.width,
+      height: laid.box.height,
+      most: laid.page,
+      onSize: (across, down) => {
+        const scale = across / fitted.box.width;
+        const stretch = down / (fitted.box.height * scale);
+        place(currentId, { ...current.place, scale, stretch: Math.abs(stretch - 1) > 0.001 ? stretch : undefined });
+      },
+    };
+  };
+  /** Turns one added image on a page a quarter turn, without turning the page. */
+  const turnStamp = (id, added, degrees = 90) => {
+    const page = pageOf(id);
+    const viewport = viewportOf(page);
+    if (viewport) stamp(id, page.stamps.map((other) => (other.id === added.id ? turnedStamp(added, viewport, degrees) : other)));
+  };
+  // The one way back to an image the picture is covering, which cannot be picked.
+  const coveredLayer = stamps.some((added) => added.behind);
+  const hasPicture = isImage && !picked && !fileOf(current).blank;
+  // Flip and rotate, for the picture or the picked image. Each change starts from the page as it is kept.
+  const keptPage = kept.find((page) => page.id === current.id) ?? current;
+  const commit = () => {
+    if (!draft) return;
+    if (JSON.stringify(draft) !== JSON.stringify(keptPage)) {
+      onReplacePage(draft);
+      say("Image rotated");
+    }
+    setDraft(null);
+  };
+  // A quarter turn of the image by itself, on phones and tablets.
+  const quarterTurn = (degrees) => {
+    setDraft(null);
+    if (picked) return turnStamp(currentId, picked, degrees);
+    onReplacePage(turnPicture(keptPage, normalAngle(pictureAngle(keptPage) + degrees)));
+    say("Image rotated");
+  };
+  const flipped = (next) => {
+    setDraft(null);
+    onReplacePage(next);
+    say("Image flipped");
+  };
+  const withPicked = (change) => ({
+    ...keptPage,
+    stamps: keptPage.stamps.map((added) => (added.id === picked.id ? change(added, viewportOf(keptPage)) : added)),
+  });
+  const transforms = picked
+    ? stampView && (
+        <TransformControls
+          key={picked.id}
+          tips={!narrow}
+          onTurn={quarterTurn}
+          flipped={{ x: Boolean(picked.flipX), y: Boolean(picked.flipY) }}
+          angle={stampAngle(picked, stampView)}
+          disabled={disabled}
+          onFlip={(axis) => flipped(withPicked((added, viewport) => flipStamp(added, viewport, axis)))}
+          onPreview={(angle) => setDraft(withPicked((added, viewport) => turnStampTo(added, viewport, angle)))}
+          onCommit={commit}
+        />
+      )
+    : hasPicture && (
+        <TransformControls
+          key={current.id}
+          tips={!narrow}
+          onTurn={quarterTurn}
+          // A flip as seen is one of the file's own two, which swap on a sideways page.
+          flipped={(current.rotation - (current.spun ?? 0)) % 180 ? { x: Boolean(current.flipY), y: Boolean(current.flipX) } : { x: Boolean(current.flipX), y: Boolean(current.flipY) }}
+          angle={pictureAngle(current)}
+          disabled={disabled}
+          onFlip={(axis) => flipped(flipPicture(keptPage, axis))}
+          onPreview={(angle) => setDraft(turnPicture(keptPage, angle))}
+          onCommit={commit}
+        />
+      );
+  const resetImage = ({ reset }) => {
+    setDraft(null);
+    onReplacePage(reset());
+    say("Image reset");
+  };
+  const resetButton = ({ changed, reset }) => (
+    <button
+      type="button"
+      className="-mr-2 inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-ink hover:bg-tint disabled:text-muted disabled:opacity-60 disabled:hover:bg-transparent pointer-coarse:h-11"
+      aria-label="Reset image"
+      title={narrow ? undefined : "Reset image"}
+      disabled={disabled || !changed}
+      onClick={() => resetImage({ reset })}
+    >
+      <RotateLeftIcon size={14} />
+      Reset
+    </button>
+  );
+  // The section's heading, with Reset beside it: it takes off what `changed` says is there.
+  const titleRow = (id, state) => (
+    <div className="flex items-center justify-between gap-3">
+      {/* In the side panel it is the size of the page number's heading above. */}
+      <h2 id={id} className={narrow ? heading : "font-display text-base font-bold leading-tight text-ink"}>
+        Image
+      </h2>
+      {resetButton(state)}
+    </div>
+  );
+  const unflipped = { flipX: false, flipY: false };
+  // The picture as it was added: upright on its page, unmirrored, and where the layout puts it.
+  const pictureState = () => ({
+    changed: current.place || pictureAngle(current) || current.flipX || current.flipY,
+    reset: () => ({ ...turnPicture(keptPage, 0), ...unflipped, place: undefined }),
+  });
+  // An added image keeps where it was put and its size; only its turning and mirroring come off.
+  const imageState = () => ({
+    changed: (stampView && stampAngle(picked, stampView)) || picked.flipX || picked.flipY,
+    reset: () => withPicked((added, viewport) => ({ ...turnStampTo(added, viewport, 0), ...unflipped })),
+  });
+  // Add, move and remove, the same three on every screen.
+  const pictureActions = (
+    <div className="mt-4 grid grid-cols-3 gap-1 border-t border-line pt-3">
+      <button type="button" className={tile} title={narrow ? undefined : "Add an image on top of this picture"} disabled={disabled || !ready} onClick={() => addInput.current.click()}>
+        <ImagePlusIcon size={20} />
+        Add image
+      </button>
+      <MoveImagePopover
+        what="picture"
+        title={narrow ? "" : "Puts this picture on that page as an added image, and leaves this page white"}
+        className={tile}
+        sheets={sheets}
+        currentId={current.id}
+        fileOf={fileOf}
+        options={layout}
+        likes={likes}
+        disabled={disabled || !ready || !onMovePicture}
+        onMove={(id) => {
+          focusMove.current = true;
+          movePictureTo(id);
+        }}
+      />
+      <button type="button" className={tile} title={narrow ? undefined : "Take the picture off and leave this page white"} disabled={disabled || !ready || !onMovePicture || fileOf(current).blank} onClick={() => removePicture(current.id)}>
+        <TrashIcon size={20} />
+        Remove
+      </button>
+    </div>
+  );
+  const imageActions = (
+    <div className="mt-4 grid grid-cols-3 gap-1 border-t border-line pt-3">
+      <button type="button" className={tile} title={narrow ? undefined : "Add one more image on top of this page"} disabled={disabled || !ready} onClick={() => addInput.current.click()}>
+        <ImagePlusIcon size={20} />
+        Add image
+      </button>
+      <MoveImagePopover
+        title={narrow ? "" : undefined}
+        className={tile}
+        sheets={sheets}
+        currentId={current.id}
+        fileOf={fileOf}
+        options={layout}
+        likes={likes}
+        disabled={disabled || !ready || !onMoveStamp}
+        onMove={moveImageTo}
+      />
+      <button type="button" className={tile} title={narrow ? undefined : "Take the selected image off this page"} disabled={disabled} onClick={removePicked}>
+        <TrashIcon size={20} />
+        Remove
+      </button>
+    </div>
+  );
+  // The image's controls, in two parts: the phone shows one at a time, the tablet and desktop both.
+  const hasImage = Boolean(picked) || hasPicture;
+  const adjustTools = () => {
+    const [name, resize] = picked ? ["image", resizeImage] : ["picture", resizePicture];
+    const step = (label, Icon, run) => (
+      <button type="button" className="flex h-11 w-14 items-center justify-center text-ink disabled:opacity-40" aria-label={`Make the ${name} ${label}`} disabled={disabled || !run} onClick={run || undefined}>
+        <Icon size={18} />
+      </button>
     );
-  const imageSection = picked && (
-      <>
-        <section aria-labelledby="preview-image">
-          <h2 id="preview-image" className={heading}>
-            Image
-          </h2>
-          <div className="mt-3 flex items-start gap-4">
-            {stampCells.length > 0 && <AlignPad cells={stampCells} columns={stampColumns.length} onPick={alignStampTo} />}
-            <div className="flex min-w-0 flex-col gap-3 pt-1">{keepRatio}</div>
-          </div>
-          {narrow && sizeRow("image", resizeImage(1 / 1.1), resizeImage(1.1))}
-          <div className="mt-3 grid grid-cols-2 gap-2">
+    const exact = exactSize();
+    return (
+      <div className="flex flex-col gap-2">
+        {transforms}
+        <div role="group" aria-label={`${name} size`} className="flex items-center justify-between gap-3 text-sm font-medium text-ink">
+          Size
+          {exact && (
             <button
               type="button"
-              className={ctl}
-              title="Draw this image over the others"
-              disabled={disabled || !layerFor(picked.id).front}
-              onClick={() => restackBy(picked.id, true)}
+              className="ml-auto flex size-11 items-center justify-center rounded-xl text-ink hover:bg-tint aria-expanded:bg-tint"
+              aria-label="Exact size"
+              title={narrow ? undefined : "Exact size"}
+              aria-expanded={sizing}
+              onClick={() => setSizing(!sizing)}
             >
-              To front
+              <RulerIcon size={18} />
             </button>
-            <button
-              type="button"
-              className={ctl}
-              title="Draw this image under the others"
-              disabled={disabled || !layerFor(picked.id).back}
-              onClick={() => restackBy(picked.id, false)}
-            >
-              To back
-            </button>
-          </div>
-          {onMoveStamp && sheets.length > 1 && (
-            <label className="mt-3 block text-sm font-medium text-ink">
-              Move image to page
-              <Dropdown
-                className="mt-1 h-10 w-full rounded border border-control bg-surface px-2 text-sm text-ink pointer-coarse:min-h-11"
-                value=""
-                placeholder="Choose a page…"
-                disabled={disabled || !ready}
-                options={sheets.filter((sheet) => sheet[0].id !== current.id).map((sheet) => ({ value: sheet[0].id, label: `Page ${number(sheet[0].id)}` }))}
-                onChange={moveImageTo}
-              />
-            </label>
           )}
-          <div className="mt-2 flex flex-col gap-2">
-            <button title="Take the selected image off this page" type="button" className={`${ctl} w-full`} disabled={disabled} onClick={removePicked}>
-              Remove image
-            </button>
-            <button title="Add one more image on top of this page" type="button" className={`${ctl} w-full`} disabled={disabled || !ready} onClick={() => addInput.current.click()}>
-              Add another image
-            </button>
-          </div>
-        </section>
-      </>
+          <span className="flex divide-x divide-line rounded-xl bg-tint">
+            {step("smaller", MinusIcon, resize(1 / 1.1))}
+            {step("larger", PlusIcon, resize(1.1))}
+          </span>
+        </div>
+        {sizing && exact && <SizeFields {...exact} key={exact.key} locked={locked} unit={unit} onUnit={setUnit} disabled={disabled} />}
+        <button type="button" role="switch" aria-checked={locked} className="group flex h-11 w-full items-center justify-between gap-3 text-sm font-medium text-ink" onClick={() => setLocked(!locked)}>
+          Keep ratio
+          {switchTrack}
+        </button>
+      </div>
     );
-  // A PDF page has no Picture section, so its layer buttons are on their own.
-  const layerSection = !isImage && !picked && stamps.length > 0 && (
+  };
+  const positionTools = () => {
+    const places = picked
+      ? { cells: stampCells, columns: stampColumns.length, onPick: alignStampTo }
+      : { cells, columns: padColumns.length, onPick: alignTo };
+    const id = picked?.id ?? null;
+    return (
       <>
-        <section aria-labelledby="preview-layer">
-          <h2 id="preview-layer" className={heading}>
-            Page layer
-          </h2>
-          {pageLayer}
-        </section>
+        {places.cells.length > 0 && (
+          <div className="flex justify-center">
+            <AlignPad {...places} {...padPage()} tips={!narrow} />
+          </div>
+        )}
+        {/* Only where there is something to draw over or under. */}
+        {/* The desktop keeps them in place for a picked image, greyed out when there is nothing to reorder. */}
+        {(layerFor(id).front || layerFor(id).back || (!narrow && picked)) && layers(id, picked ? "this image" : "the picture")}
       </>
     );
+  };
+  const shownState = () => (picked ? imageState() : pictureState());
+  // Everything under the Image heading, for the tablet's and the desktop's side panel.
+  const imageSection = () => (
+    <section aria-labelledby="preview-image">
+      {titleRow("preview-image", shownState())}
+      <div className="mt-2">{adjustTools()}</div>
+      <p className="mb-1.5 mt-2 text-[13px] text-muted">Position</p>
+      {positionTools()}
+      {panelActions()}
+    </section>
+  );
+  const panelActions = () => (picked ? imageActions : pictureActions);
   const pageTotal = sheets.length;
+  // The tools: always there on a tablet, and on a phone while the Layout button has them open.
+  const sheetOpen = narrow && !side && !presenting && panel?.name === "layout";
+  const editing = narrow && !presenting && (side || sheetOpen);
+  // While they are open, a picture with nothing on it is already selected, so that it drags at once. With added
+  // images on the page it is selected by a tap, like them, and a press elsewhere lets go of it again.
+  const layered = stamps.length > 0;
+  useEffect(() => {
+    setUnlocked(editing && !layered ? currentId : null);
+  }, [editing, layered, currentId, picked?.id]);
+  const closePanel = () => {
+    const { opener } = panel;
+    setPanel(null);
+    // Done with the image: its dots and broken line go with the tools.
+    setSelectedStamp(null);
+    // Once the button is back on screen.
+    setTimeout(() => opener?.isConnected && opener.focus());
+  };
   const closeFind = () => {
     setQuery("");
     setFindOpen(false);
@@ -1046,13 +1359,15 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
     </button>
   );
   const phoneBar = (
-    <div hidden={presenting} role="toolbar" aria-label="Page tools" className="grid shrink-0 grid-cols-6 border-t border-line bg-surface px-1 py-1">
-      {action("Left", "Rotate left", <RotateLeftIcon />, !disabled, () => rotate(currentId, -90))}
-      {action("Right", "Rotate right", <RotateRightIcon />, !disabled, () => rotate(currentId, 90))}
-      {action("Layout", "Page layout", <LayoutIcon />, !disabled, (event) => setPanel({ name: "layout", opener: event.currentTarget }), "dialog")}
+    <div hidden={presenting || sheetOpen} role="toolbar" aria-label="Page tools" className={`grid shrink-0 border-t border-line bg-surface px-1 py-1 ${side ? "grid-cols-2" : "grid-cols-4"}`}>
+      {!side &&
+        action("Layout", "Page layout", <LayoutIcon />, !disabled, (event) => {
+          setTab("adjust");
+          setPanel({ name: "layout", opener: event.currentTarget });
+        })}
       {action("Image", "Add image", <ImagePlusIcon size={18} />, !disabled && ready, () => addInput.current.click())}
       {action("Move", "Move page", <HashIcon />, !disabled && Boolean(onMoveTo) && pageTotal > 1, (event) => setPanel({ name: "move", opener: event.currentTarget }), "dialog")}
-      {action("Delete", "Delete page", <TrashIcon />, !disabled && Boolean(onDelete), removePage)}
+      {!side && action("Delete", "Delete page", <TrashIcon />, !disabled && Boolean(onDelete), removePage)}
     </div>
   );
   const addTile = onAddPages ? (
@@ -1066,24 +1381,91 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
       +
     </button>
   ) : null;
-  const layoutSheet = panel?.name === "layout" && (
-    <BottomSheet
-      title="Page layout"
-      opener={panel.opener}
-      onClose={() => setPanel(null)}
-      footer={
-        <button type="button" className="flex h-12 w-full items-center justify-center rounded-[10px] bg-accent text-sm font-semibold text-on-accent" onClick={() => setPanel(null)}>
-          Done
-        </button>
-      }
-    >
-      <div className="flex flex-col gap-5">
-        <ShapeSelect stacked labelled value={sheets[at][0].orientation ?? ""} disabled={disabled} onChange={(orientation) => shape(currentId, orientation)} />
-        {pictureSection}
-        {imageSection}
-        {layerSection}
+  // The page's own turning and shape: the phone's Page tab, and the head of the tablet's panel.
+  const pageTurn = (label, Icon, degrees) => (
+    <button type="button" className="flex h-11 items-center justify-center gap-2 rounded-lg bg-tint text-sm font-semibold text-ink disabled:opacity-40" aria-label={`Rotate page ${label.toLowerCase()}`} disabled={disabled} onClick={() => rotate(currentId, degrees)}>
+      <Icon size={18} />
+      {label}
+    </button>
+  );
+  const pageSettings = (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[13px] text-muted">Rotate</span>
+        <div className="grid grid-cols-2 gap-2">
+          {pageTurn("Left", RotateLeftIcon, -90)}
+          {pageTurn("Right", RotateRightIcon, 90)}
+        </div>
       </div>
-    </BottomSheet>
+      <ShapeSelect stacked labelled value={sheets[at][0].orientation ?? ""} disabled={disabled} onChange={(next) => shape(currentId, next)} />
+    </div>
+  );
+  // In the flow under the page, not over it, so the page is fitted to what is left and stays in reach.
+  const onPage = !hasImage || tab === "page";
+  const tabButton = (value, label) => (
+    <button
+      type="button"
+      aria-pressed={tab === value}
+      className="h-10 min-w-0 flex-1 rounded-md px-1 text-sm font-semibold text-ink/75 aria-pressed:bg-surface aria-pressed:text-ink aria-pressed:shadow-[0_1px_3px_rgba(0,0,0,0.16)]"
+      onClick={() => setTab(value)}
+    >
+      {label}
+    </button>
+  );
+  const phonePanel = sheetOpen && (
+    <section aria-label="Image and page" className="flex max-h-[55dvh] shrink-0 flex-col rounded-t-[20px] bg-surface pb-[env(safe-area-inset-bottom)] shadow-sheet">
+      <div className="flex shrink-0 items-center gap-2 px-3 pb-2 pt-3">
+        {hasImage ? (
+          <div role="group" aria-label="Show" className="flex min-w-0 flex-1 gap-1 rounded-lg bg-tint p-1">
+            {tabButton("adjust", "Adjust")}
+            {tabButton("position", "Position")}
+            {tabButton("page", "Page")}
+          </div>
+        ) : (
+          <h2 className={`${heading} mr-auto`}>Page</h2>
+        )}
+        {!onPage && (
+          <button
+            type="button"
+            className="flex size-10 shrink-0 items-center justify-center rounded-full text-ink disabled:opacity-30"
+            aria-label="Reset image"
+            disabled={disabled || !shownState().changed}
+            onClick={() => resetImage(shownState())}
+          >
+            <RotateLeftIcon size={18} />
+          </button>
+        )}
+        <button ref={closeButton} type="button" className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent" aria-label="Close panel" onClick={closePanel}>
+          <CheckIcon size={20} />
+        </button>
+      </div>
+      <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-3 pt-1">
+        {onPage ? (
+          pageSettings
+        ) : (
+          <>
+            {tab === "adjust" ? adjustTools() : positionTools()}
+            {panelActions()}
+          </>
+        )}
+      </div>
+    </section>
+  );
+  const sidePanel = side && !presenting && (
+    <aside aria-label="Image and page" className="flex w-80 shrink-0 flex-col bg-surface">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4 [&>*]:shrink-0">
+        {pageSettings}
+        {hasImage && imageSection()}
+      </div>
+      {onDelete && (
+        <div className="shrink-0 border-t border-line px-4 py-1">
+          <button type="button" className="flex h-12 w-full items-center justify-center gap-2 text-sm font-medium text-muted disabled:opacity-40" disabled={disabled} onClick={removePage}>
+            <TrashIcon size={16} />
+            Delete page
+          </button>
+        </div>
+      )}
+    </aside>
   );
   const moveSheet = panel?.name === "move" && (
     <MoveSheet title={`Move page ${at + 1} to`} total={pageTotal} opener={panel.opener} onClose={() => setPanel(null)} onMove={send} />
@@ -1109,16 +1491,17 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
       onClose={(event) => event.target === event.currentTarget && onClose()}
       // Esc leaves full screen first, and only then closes the preview.
       onCancel={(event) => {
-        if (event.target !== event.currentTarget || !presenting) return;
+        if (event.target !== event.currentTarget || (!presenting && !sheetOpen)) return;
         event.preventDefault();
-        setPresenting(false);
+        if (presenting) setPresenting(false);
+        else closePanel();
       }}
       onKeyDown={onKeyDown}
       // Only the backdrop reports the dialog itself as the target.
       onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}
       className={presenting || narrow ? "m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden rounded-none bg-page p-0 text-ink backdrop:bg-transparent" : "m-auto h-[calc(100dvh-1.5rem)] max-h-none w-[calc(100vw-1.5rem)] max-w-[110rem] overflow-hidden rounded-[10px] bg-page p-0 text-ink shadow-sheet backdrop:bg-black/60 lg:h-[calc(100dvh-3rem)] lg:w-[calc(100vw-3rem)]"}
     >
-      <div className={`relative flex h-full flex-col ${narrow ? "pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]" : ""}`}>
+      <div className={`relative flex h-full flex-col ${narrow ? `pt-[env(safe-area-inset-top)] ${sheetOpen ? "" : "pb-[env(safe-area-inset-bottom)]"} pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]` : ""}`}>
         {narrow ? phoneHeader : (
         <header hidden={presenting} className="flex min-h-16 shrink-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-line px-3 py-2 min-[900px]:gap-x-3 min-[900px]:px-5">
           <p className="order-1 mr-auto flex min-w-0 items-baseline gap-3 min-[900px]:order-none" title={title}>
@@ -1187,8 +1570,11 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
           </div>
         )}
 
-        <div className={`flex min-h-0 flex-1 flex-col ${narrow ? "overflow-hidden" : `overflow-y-auto min-[900px]:grid min-[900px]:overflow-hidden ${presenting ? "min-[900px]:grid-cols-1" : "min-[900px]:grid-cols-[128px_minmax(0,1fr)_264px]"}`}`}>
-          <div hidden={presenting} className={narrow ? "order-2 flex shrink-0 items-center bg-surface" : "flex shrink-0 items-center gap-2 border-b border-line px-2 min-[900px]:min-h-0 min-[900px]:flex-col min-[900px]:items-stretch min-[900px]:gap-0 min-[900px]:border-b-0 min-[900px]:border-r min-[900px]:px-0"}>
+        {/* On a tablet the tools stand beside the page; everywhere else these two wrappers are not there. */}
+        <div className={side ? "flex min-h-0 flex-1" : "contents"}>
+        <div className={side ? "flex min-h-0 min-w-0 flex-1 flex-col" : "contents"}>
+        <div className={`flex min-h-0 flex-1 flex-col ${narrow ? "overflow-hidden" : `overflow-y-auto min-[900px]:grid min-[900px]:overflow-hidden ${presenting ? "min-[900px]:grid-cols-1" : "min-[900px]:grid-cols-[128px_minmax(0,1fr)_320px]"}`}`}>
+          <div hidden={presenting || sheetOpen} className={narrow ? "order-2 flex shrink-0 items-center bg-surface" : "flex shrink-0 items-center gap-2 border-b border-line px-2 min-[900px]:min-h-0 min-[900px]:flex-col min-[900px]:items-stretch min-[900px]:gap-0 min-[900px]:border-b-0 min-[900px]:border-r min-[900px]:px-0"}>
             <PreviewStrip
               sheets={sheets}
               at={at}
@@ -1196,6 +1582,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
               fileOf={fileOf}
               options={layout}
               likes={likes}
+              writtenOnPages={writtenOnPages}
               onPick={goTo}
               onMove={move}
               onDelete={onDelete && !disabled && !narrow ? removeAt : undefined}
@@ -1311,6 +1698,9 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                           `Page ${number(sheet[0].id)}, from ${fileOf(sheet[0]).name}`
                         }
                         {...size}
+                        writtenOnPages={writtenOnPages}
+                        pageNumber={number(sheet[0].id)}
+                        pageTotal={sheets.length}
                         fileOf={fileOf}
                         chosen={picked ? null : currentId}
                         // Pressing a picture picks the picture, so an added image is let go of.
@@ -1320,12 +1710,14 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                         }}
                         movable={!disabled && !presenting}
                         unlocked={unlocked}
+                        editing={editing}
                         onUnlock={setUnlocked}
                         free={!locked}
                         onPlace={place}
                         onStamps={stamp}
                         onTransferStamp={onMoveStamp && transferStamp}
                         onMovePicture={onMovePicture && ((fromId, toId) => movePictureTo(toId, pageOf(fromId)))}
+                        onRemovePicture={onMovePicture && removePicture}
                         selectedStamp={selectedStamp}
                         onSelectStamp={setSelectedStamp}
                         scroller={scroller}
@@ -1400,13 +1792,14 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
           >
             <div className="relative flex min-h-0 flex-1 flex-col">
               <div className="flex min-h-0 flex-1 flex-col rounded bg-surface">
-                <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
-                  <div className="flex flex-col gap-3">
+                <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 [&>*]:shrink-0">
+                  <div className="flex flex-col gap-2">
                     <h2 id="preview-page" className="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap font-display text-base font-bold leading-tight text-ink">
                       <span>Page {pageNumber}</span>
                       <span className="font-sans text-xs font-normal text-muted">of {sheets.length}</span>
                     </h2>
                     {/* The rotate buttons, in a row of their own under the title. */}
+                    <span className="-mb-0.5 text-[13px] text-muted">Rotate</span>
                     <div className="grid grid-cols-2 gap-2">
                       <button type="button" className={turn} aria-label="Rotate left" title="Rotate left" disabled={disabled} onClick={() => rotate(currentId, -90)}>
                         <RotateLeftIcon size={18} />
@@ -1415,13 +1808,12 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                         <RotateRightIcon size={18} />
                       </button>
                     </div>
+                    <ShapeSelect stacked value={sheets[at][0].orientation ?? ""} disabled={disabled} onChange={(orientation) => shape(currentId, orientation)} />
                   </div>
-                  <ShapeSelect stacked value={sheets[at][0].orientation ?? ""} disabled={disabled} onChange={(orientation) => shape(currentId, orientation)} />
-                {pictureSection}
-                {imageSection}
+                {!narrow && hasImage && imageSection()}
                   {onMoveTo && sheets.length > 1 && <MoveTo stacked total={sheets.length} disabled={disabled} className={ctl} onMove={send} />}
                   {/* Full width, but grey like the other tools so it does not shout. */}
-                  {!picked && (
+                  {!picked && !hasPicture && (
                     <button
                       type="button"
                       className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-tint text-sm font-semibold text-ink transition-colors duration-150 hover:bg-well/60 disabled:opacity-40 pointer-coarse:h-14"
@@ -1433,7 +1825,6 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
                       Add image
                     </button>
                   )}
-                {layerSection}
                 </div>
                 {onDelete && (
                   <div className="shrink-0 border-t border-line px-4 py-1">
@@ -1456,6 +1847,10 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
         </div>
 
         {narrow && phoneBar}
+        </div>
+        {sidePanel}
+        </div>
+        {phonePanel}
 
         <input
           ref={pagesInput}
@@ -1489,7 +1884,7 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
         />
 
         {/* Always present, so that screen readers hear each new message. */}
-        <div role="status" className={`pointer-events-none absolute inset-x-0 flex justify-center ${narrow ? (presenting ? "bottom-20" : "bottom-40 short:bottom-28") : "bottom-20"}`}>
+        <div role="status" className={`pointer-events-none absolute inset-x-0 flex justify-center ${narrow ? (presenting ? "bottom-20" : sheetOpen ? "top-16" : "bottom-40 short:bottom-28") : "bottom-20"}`} style={side && !presenting ? { right: "20rem" } : undefined}>
           {notice && (
             <p className="pointer-events-auto flex items-center gap-2 rounded bg-ink px-2.5 py-1 text-xs text-surface shadow-sheet">
               {notice.text}
@@ -1526,7 +1921,6 @@ export default function PagePreview({ pages, files, layout, likes, currentId, nu
             {hint && <p className="rounded-full bg-ink/80 px-3 py-1 text-xs text-surface">← → change page · Esc leaves full screen</p>}
           </div>
         )}
-        {narrow && layoutSheet}
         {narrow && moveSheet}
       </div>
     </dialog>

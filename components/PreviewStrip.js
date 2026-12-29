@@ -23,7 +23,7 @@ function alongStrip({ transform, draggingNodeRect: item, containerNodeRect: stri
     : { ...transform, x: keep(transform.x, "left", "width"), y: 0 };
 }
 
-function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick, onDelete, small }) {
+function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick, onDelete, small, writtenOnPages, total }) {
   const id = sheet[0].id;
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: !sortable });
   const first = sheet[0];
@@ -54,6 +54,8 @@ function Item({ sheet, number, current, sortable, fileOf, options, likes, onPick
           like={likes.get(first.id)}
           place={first.place}
           stamps={first.stamps}
+          photo={first}
+          written={writtenOnPages && { settings: writtenOnPages, number, total }}
         />
         {/* The page number, on the thumbnail itself. */}
         <span
@@ -149,6 +151,7 @@ export default function PreviewStrip({ sheets, at, sortable, onPick, onMove, onD
               onPick={() => onPick(index)}
               onDelete={onDelete && (() => onDelete(index))}
               small={small}
+              total={sheets.length}
               {...rest}
             />
           ))}

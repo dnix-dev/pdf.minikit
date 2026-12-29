@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { pdfInset } from "@/lib/margins";
 import { clearThumb, lightThumb } from "@/lib/thumbs";
+import PageText from "./PageText";
 import { pictureViewport } from "@/lib/stamps";
 import { guidesFor } from "@/lib/snap";
 import Guides from "./Guides";
 import ResizeHandles from "./ResizeHandles";
+import { drawnFlip, tiltFit } from "@/lib/picture-edit";
 import Stamp from "./Stamp";
 import useDragResize from "./useDragResize";
 import { drawImage, MAX_SIDE } from "@/lib/image";
@@ -35,7 +37,7 @@ const release = (canvas) => {
 };
 
 /** One image or PDF page where it sits on the output page. */
-function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, chosen, onChoose, movable, unlocked, onUnlock, onPlace, onStamps, onTransferStamp, onMovePicture, marks, selectedStamp, onSelectStamp }) {
+function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, chosen, onChoose, movable, unlocked, editing, onUnlock, onPlace, onStamps, onTransferStamp, onMovePicture, onRemovePicture, marks, selectedStamp, onSelectStamp }) {
   const holder = useRef(null);
   const [state, setState] = useState("loading");
   // On a touch screen a picture moves only once it has been tapped, so that a swipe over it still scrolls.
@@ -80,7 +82,7 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
         if (onMovePicture && event.buttons && pictureSrc) {
           // The picture as it sits in its box, turned the way the page has it.
           const turned = page.rotation % 180 !== 0;
-          lightThumb(event, { src: pictureSrc, width: turned ? shown.height : shown.width, height: turned ? shown.width : shown.height, angle: page.rotation });
+          lightThumb(event, { src: pictureSrc, width: turned ? shown.height : shown.width, height: turned ? shown.width : shown.height, angle: page.rotation + (page.tilt ?? 0) });
         }
         own.onPointerMove(event);
       },
@@ -149,6 +151,10 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
   }
 
   const image = file.kind === "image";
+  // The picture's own flip and tilt go on what was drawn; its box and dots stay upright.
+  const [flipAcross, flipDown] = drawnFlip(page);
+  const fit = tiltFit(width, height, page.tilt);
+  const own = image && (page.tilt || flipAcross < 0 || flipDown < 0) ? { transform: `rotate(${page.tilt ?? 0}deg) scale(${fit * flipAcross}, ${fit * flipDown})` } : undefined;
   // A white page left by a moved picture has nothing to grab or resize.
   const grabbable = image && !file.blank;
   const stamps = page.stamps ?? [];
@@ -160,7 +166,7 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
     const natural = meta.page.getViewport({ scale: 1, rotation });
     viewport = meta.page.getViewport({ scale: width / natural.width, rotation });
   }
-  const outline = chosen ? "outline-2 outline-dashed outline-[color:var(--on-page)]" : "outline-1 outline-dashed outline-[#8d879d]";
+  const frame = chosen ? "outline-2 outline-[color:var(--on-page)]" : "outline-1 outline-[#8d879d]";
   const pdfStamp = (stamp) => (
     <Stamp
       key={stamp.id}
@@ -170,6 +176,7 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
       free={free}
       inset={inset}
       selected={selectedStamp === stamp.id}
+      editing={editing}
       onSelect={onSelectStamp}
       onChange={(next) => onStamps(page.id, page.stamps.map((other) => (other.id === next.id ? next : other)))}
       onRemove={() => onStamps(page.id, page.stamps.filter((other) => other.id !== stamp.id))}
@@ -182,7 +189,7 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
       {hit && <Guides guides={guides} hit={hit} bounds={cell} />}
       <div
         data-item={page.id}
-        className={`absolute ${grabbable && movable ? `group cursor-move select-none ${outline}` : ""} ${grabbable && touchMoving ? "touch-none" : ""}`}
+        className={`absolute ${grabbable && movable ? "group cursor-move select-none" : ""} ${grabbable && touchMoving ? "touch-none" : ""}`}
         style={shown}
         {...(grabbable ? dragBind() : {})}
         // A click is a tap: a swipe that scrolls ends without one.
@@ -190,8 +197,15 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
       >
         {/* Added images marked behind sit under the page, which is blended over them so that its white lets them show. */}
         {!image && stamps.filter((stamp) => stamp.behind).map(pdfStamp)}
-        <div ref={holder} className={`size-full ${!image && stamps.some((stamp) => stamp.behind) ? "pointer-events-none mix-blend-multiply" : ""}`} />
-        {grabbable && movable && <ResizeHandles bind={bind} touch={touchMoving} />}
+        <div ref={holder} style={own} className={`size-full ${!image && stamps.some((stamp) => stamp.behind) ? "pointer-events-none mix-blend-multiply" : ""}`} />
+        {grabbable && movable && <ResizeHandles
+            bind={bind}
+            touch={touchMoving}
+            frame={frame}
+            removeLabel={`Remove ${file.name}`}
+            // With the tools open, their Remove button does this, and the corner keeps its dot.
+            onRemove={!editing && onRemovePicture && !file.blank ? () => onRemovePicture(page.id) : undefined}
+          />}
         {!image && stamps.filter((stamp) => !stamp.behind).map(pdfStamp)}
         {highlights.map((mark) => (
           <span
@@ -219,7 +233,7 @@ const CORNERS = [
 ];
 
 /** One output page of the scrolling preview. Its content is only drawn while near the visible area. */
-export default function PreviewSheet({ id, label, frame, items, fileOf, chosen, scroller, marks, cropMarks = true, ...rest }) {
+export default function PreviewSheet({ id, label, frame, points, writtenOnPages, pageNumber, pageTotal, items, fileOf, chosen, scroller, marks, cropMarks = true, ...rest }) {
   const element = useRef(null);
   const [near, setNear] = useState(false);
 
@@ -246,6 +260,7 @@ export default function PreviewSheet({ id, label, frame, items, fileOf, chosen, 
                 free={rest.free}
                 inset={[0, 0]}
                 selected={rest.selectedStamp === stamp.id}
+                editing={rest.editing}
                 onSelect={rest.onSelectStamp}
                 onChange={(next) => rest.onStamps(page.id, page.stamps.map((other) => (other.id === next.id ? next : other)))}
                 onRemove={() => rest.onStamps(page.id, page.stamps.filter((other) => other.id !== stamp.id))}
@@ -274,6 +289,7 @@ export default function PreviewSheet({ id, label, frame, items, fileOf, chosen, 
         />
       ))}
       {pictureStamps(false)}
+      {near && writtenOnPages && <PageText points={points} at={{ number: pageNumber, total: pageTotal }} settings={writtenOnPages} />}
     </div>
   );
 }

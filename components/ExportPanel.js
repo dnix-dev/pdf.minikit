@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { ChevronDownIcon, FileInfoIcon } from "./PreviewIcons";
+import { ChevronDownIcon, EyeIcon, FileIcon, FileInfoIcon } from "./PreviewIcons";
 import { fileLetter } from "@/lib/letters";
 import { NO_DETAILS } from "@/lib/metadata";
 import { fillName, savedName, saveName, SNIPPETS, splitBaseName } from "@/lib/names";
@@ -10,6 +10,7 @@ import { parseRanges } from "@/lib/ranges";
 import BottomSheet from "./BottomSheet";
 import Dropdown from "./Dropdown";
 import FoldSection, { useOpen } from "./FoldSection";
+import PageTextFields, { PageTextHeading } from "./PageTextFields";
 
 const button = "rounded px-3 py-2 text-sm font-medium disabled:opacity-40 pointer-coarse:min-h-11";
 const primary = `${button} bg-accent text-on-accent`;
@@ -30,6 +31,15 @@ const row = "flex h-[34px] items-center rounded bg-tint pl-2.5 focus-within:ring
 const rowLabel = "w-[70px] shrink-0 text-[11px] font-semibold text-muted";
 const rowValue = "h-full min-w-0 flex-1 rounded bg-transparent pr-2.5 text-[13px] text-ink lg:text-xs";
 
+/** Opens and shuts its content by height, when asked to move at all. Shut, it takes no focus and is not read out. */
+function Fold({ shown, children }) {
+  return (
+    <div inert={!shown} className={`grid transition-[grid-template-rows,visibility] duration-150 motion-reduce:transition-none ${shown ? "grid-rows-[1fr]" : "invisible grid-rows-[0fr]"}`}>
+      <div className="min-h-0 overflow-hidden">{children}</div>
+    </div>
+  );
+}
+
 /** The place in a text box nearest to the pointer, counted in characters. */
 function caretAt(field, clientX) {
   const style = getComputedStyle(field);
@@ -49,7 +59,7 @@ function caretAt(field, clientX) {
  * to the bottom. On small screens the panel is an ordinary part of the page, and only the
  * export buttons stay on screen.
  */
-export default function ExportPanel({ pages, sheets, files, selected, busy, onPreview, onExport, progress, failure, phone = false, actions, children }) {
+export default function ExportPanel({ pages, sheets, files, selected, busy, onPreview, onExport, progress, failure, phone = false, actions, pageTextValue, onPageText, children }) {
   const [name, setTypedName] = useState(savedName);
   const setName = (next) => {
     setTypedName(next);
@@ -65,6 +75,15 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
   const [error, setError] = useState("");
   const input = useRef(null);
   const [detailsOpen, setDetailsOpen] = useOpen("details", false);
+  const [textOpen, setTextOpen] = useOpen("page-text", false);
+  // Folded, the foot of the side panel is just its export buttons, which leaves more room above.
+  const [footOpen, setFootOpen] = useOpen("export-footer", true);
+  // The first page's size in points, for the small page in the numbers and watermark section. An image's is taken as A4.
+  const lead = sheets[0]?.[0];
+  const own = lead && files.find((file) => file.id === lead.fileId)?.sizes?.[lead.index];
+  const sample = !own ? [595, 842] : lead.rotation % 180 ? [own[1], own[0]] : own;
+  const textFields = () => <PageTextFields value={pageTextValue} onChange={onPageText} sample={sample} total={Math.max(1, sheets.length)} />;
+  const textHeading = () => <PageTextHeading value={pageTextValue} total={Math.max(1, sheets.length)} open={textOpen} />;
   const [open, setOpen] = useOpen("export", false);
   const detailsBox = useRef(null);
   const titleInput = useRef(null);
@@ -323,6 +342,10 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
                   Reset to {source ? fileName(source) : "None"}
                 </button>
               )}
+              <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2 text-left" aria-expanded={textOpen} onClick={() => setTextOpen(!textOpen)}>
+                {textHeading()}
+              </button>
+              {textOpen && textFields()}
             </div>
           </BottomSheet>
         )}
@@ -413,7 +436,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
           </button>
         </div>
         {/* Room for a few fields at once, however short the window. */}
-        <FoldSection name="export" title="Export" state={[open, setOpen]} className="min-[900px]:open:!min-h-72">
+        <FoldSection name="export" title="Export" pinned state={[open, setOpen]} className="min-[900px]:!min-h-72">
           <div className="space-y-3 px-4 pb-4">
             {/* The outer box keeps the spacing, so that the inner one can reach past it. */}
             <div>
@@ -479,7 +502,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
               ))}
             </div>
             {/* The margins keep it clear of the sticky heading above, and on phones of the footer below. */}
-            <details ref={detailsBox} open={detailsOpen} className="group scroll-mt-14 border-t border-line pt-3 max-[899px]:scroll-mb-40">
+            <details ref={detailsBox} open={detailsOpen} className="group scroll-mt-2 border-t border-line pt-3 max-[899px]:scroll-mb-40">
               <summary
                 className="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden pointer-coarse:min-h-11"
                 onClick={(event) => {
@@ -531,64 +554,103 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
                 )}
               </div>
             </details>
+            <details open={textOpen} className="border-t border-line pt-3">
+              <summary
+                className="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden pointer-coarse:min-h-11"
+                onClick={(event) => {
+                  event.preventDefault();
+                  setTextOpen(!textOpen);
+                }}
+              >
+                {textHeading()}
+              </summary>
+              <div className="pt-2.5">{textFields()}</div>
+            </details>
           </div>
         </FoldSection>
       </div>
 
-      <div className="shrink-0 space-y-3 border-t border-line bg-surface px-4 pb-4 pt-3 max-[899px]:sticky max-[899px]:bottom-0 max-[899px]:z-30">
-        {/* The details' title, at hand while they are out of sight. Not in a form, so Enter does nothing. */}
-        {pages.length > 0 && !detailsShown && (
-          <label className={`${row} focus-within:bg-surface`}>
-            <span className="w-11 shrink-0 text-[11px] font-semibold text-muted">Title</span>
-            <input
-              className={`${rowValue} placeholder:text-muted/90`}
-              value={details.title}
-              placeholder="Add a PDF title"
-              autoComplete="off"
-              onChange={(event) => edit("title", event.target.value)}
-            />
-          </label>
-        )}
-        {first && !disabled && (
-          <p className="truncate text-center text-sm text-muted" title={filled()}>
-            Saves as <span className="font-semibold text-ink">{filled()}</span>
-          </p>
-        )}
-        <p role="status" className="text-sm text-muted empty:hidden">
-          {progress}
-        </p>
-        {failure && (
-          <p role="alert" className="rounded border border-red-300 bg-red-50 p-2 text-sm text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
-            {failure}
-          </p>
-        )}
-        <button title="Merge all the pages into one PDF and save it"
+      <div className="shrink-0 border-t border-line bg-surface px-4 pb-4 pt-2 max-[899px]:sticky max-[899px]:bottom-0 max-[899px]:z-30">
+        <button
           type="button"
-          className={`${primary} h-10 w-full`}
-          disabled={disabled}
-          onClick={() => onExport([{ name: filled(), pages }], details)}
+          className="flex min-h-11 w-full items-center gap-2.5 rounded text-left"
+          aria-expanded={footOpen}
+          aria-controls="export-foot"
+          onClick={() => setFootOpen(!footOpen)}
         >
-          Export as one PDF
+          <span aria-hidden className="flex shrink-0 text-muted">
+            <FileIcon size={18} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[11px] leading-tight text-muted">Saves as</span>
+            {/* The end of a long name is cut, never its extension. */}
+            <span className="flex text-sm font-semibold leading-snug text-ink" title={filled()}>
+              <span className="truncate">{filled().replace(/\.pdf$/i, "")}</span>
+              <span className="shrink-0">{filled().match(/\.pdf$/i)?.[0]}</span>
+            </span>
+          </span>
+          <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-tint">
+            <span className={`flex transition-transform motion-reduce:transition-none ${footOpen ? "" : "rotate-180"}`}>
+              <ChevronDownIcon size={16} />
+            </span>
+          </span>
         </button>
-        {chosen.length > 0 && (
-          <>
-            {!everything && (
-              <button title="Save only the selected pages as a PDF"
-                type="button"
-                className={`${secondary} h-11 w-full`}
-                disabled={busy}
-                onClick={() =>
-                  onExport([{ name: `${splitBaseName(chosen, files, filled())}-selected.pdf`, pages: chosen }], details)
-                }
-              >
-                Export selected ({chosen.length})
+        <div className="empty:hidden [&>:not(:empty)]:mt-2">{status}</div>
+        <div id="export-foot">
+          {/* One layout for each state. One grows as the other shrinks, and the hidden one is out of reach. */}
+          <Fold shown={footOpen}>
+            <div className="space-y-2 pt-2">
+              {/* The details' title, at hand while they are out of sight. Not in a form, so Enter does nothing. */}
+              {pages.length > 0 && !detailsShown && (
+                <label className="block rounded-lg bg-tint px-3 py-1.5 focus-within:ring-2 focus-within:ring-inset focus-within:ring-accent-fg">
+                  <span className="block text-[11px] leading-tight text-muted">Title</span>
+                  <input
+                    className="w-full bg-transparent text-[13px] text-ink outline-none placeholder:text-muted/90 focus-visible:outline-none"
+                    value={details.title}
+                    placeholder="Add a PDF title"
+                    autoComplete="off"
+                    onChange={(event) => edit("title", event.target.value)}
+                  />
+                </label>
+              )}
+              <button title="Merge all the pages into one PDF and save it" type="button" className={`${primary} h-10 w-full`} disabled={disabled} onClick={exportAll}>
+                Export as one PDF
               </button>
-            )}
-            <button title={everything ? "Look through all the pages in a large view" : "Look through the selected pages in a large view"} type="button" className="w-full rounded px-2 py-1 text-sm font-semibold text-accent-fg underline underline-offset-2 disabled:opacity-40 pointer-coarse:min-h-11" disabled={busy} onClick={onPreview}>
-              {everything ? "Preview all" : "Preview selected"} ({chosen.length})
-            </button>
-          </>
-        )}
+              <div className="flex gap-2">
+                {chosen.length > 0 && !everything && (
+                  <button title="Save only the selected pages as a PDF" type="button" className={`${secondary} h-10 min-w-0 flex-1 whitespace-nowrap`} disabled={busy} onClick={exportChosen}>
+                    Export selected ({chosen.length})
+                  </button>
+                )}
+                <button
+                  title={chosen.length > 0 && !everything ? "Look through the selected pages in a large view" : "Look through all the pages in a large view"}
+                  type="button"
+                  className={`${secondary} flex h-10 items-center justify-center gap-2 ${chosen.length > 0 && !everything ? "" : "flex-1"}`}
+                  disabled={disabled}
+                  onClick={onPreview}
+                >
+                  <EyeIcon size={16} />
+                  Preview
+                </button>
+              </div>
+            </div>
+          </Fold>
+          <Fold shown={!footOpen}>
+            <div className="flex gap-2 pt-2">
+              <button title="Merge all the pages into one PDF and save it" type="button" className={`${primary} h-10 min-w-0 flex-1 whitespace-nowrap`} disabled={disabled} onClick={exportAll}>
+                {chosen.length > 0 && !everything ? "Export all" : "Export as one PDF"}
+              </button>
+              {chosen.length > 0 && !everything && (
+                <button title="Save only the selected pages as a PDF" type="button" className={`${secondary} h-10 whitespace-nowrap`} aria-label={`Export selected (${chosen.length})`} disabled={busy} onClick={exportChosen}>
+                  Selected ({chosen.length})
+                </button>
+              )}
+              <button type="button" className={`${secondary} flex h-10 w-11 shrink-0 items-center justify-center !px-0`} aria-label="Preview" title="Preview" disabled={disabled} onClick={onPreview}>
+                <EyeIcon size={18} />
+              </button>
+            </div>
+          </Fold>
+        </div>
       </div>
     </>
   );

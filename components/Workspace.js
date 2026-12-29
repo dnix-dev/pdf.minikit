@@ -24,11 +24,13 @@ import { DEFAULT_IMAGE_OPTIONS, layoutFor, references, sheetFor } from "@/lib/la
 import { isDocument } from "@/lib/convert/index";
 import { DOC_NAMES } from "@/lib/convert/index";
 import { IMAGE_NAMES } from "@/lib/image-types";
+import { NO_PAGE_TEXT } from "@/lib/page-text";
 import { FILE_ACCEPT, FILE_NAMES, loadFile, RejectedFile } from "@/lib/load-file";
 import { marginKey, pdfInset } from "@/lib/margins";
 import { PHONE } from "@/lib/phone";
 import { deletePages, insertPages, groupPages, movePage, moveTo, pagesOf, moveStamp, placePage, rotatePages, select, shapePages, stampPage } from "@/lib/pages";
 import MoveSheet from "./MoveSheet";
+import { liftedPicture } from "@/lib/picture-edit";
 import Cat from "./Cat";
 import CatTest from "./CatTest";
 import Logo from "./Logo";
@@ -42,7 +44,7 @@ import ImageOptions from "./ImageOptions";
 import CatMenu from "./CatMenu";
 import MoveTo from "./MoveTo";
 import PagePreview from "./PagePreview";
-import { blankPicture, fanOut, pictureViewport, stampForPicture, stampFromFile, transferredStamp, turnedPicture } from "@/lib/stamps";
+import { blankPicture, fanOut, framedStamp, frameFor, pictureViewport, stampForPicture, stampFromFile, transferredStamp, turnedPicture } from "@/lib/stamps";
 import PageTile, { FILE_DRAG } from "./PageTile";
 import { ChevronDownIcon, CloseIcon, ImageMoveIcon, ImagePlusIcon, RedoIcon, RotateLeftIcon, RotateRightIcon, TrashIcon, UndoIcon, ArrowRightIcon, EyeIcon, FilePlusIcon, OrientationIcon } from "./PreviewIcons";
 import ShapeSelect from "./ShapeSelect";
@@ -177,6 +179,8 @@ export default function Workspace() {
   const [reading, setReading] = useState("");
   const [progress, setProgress] = useState("");
   const [exportError, setExportError] = useState("");
+  // Page numbers and a watermark for the export, held only while the page is open.
+  const [writtenOnPages, setWrittenOnPages] = useState(NO_PAGE_TEXT);
   const [selection, setSelected] = useState(new Set());
   const anchor = useRef(null);
   const colourIndex = useRef(0);
@@ -189,6 +193,8 @@ export default function Workspace() {
   // On a phone: the button that opened the Move sheet, or null while it is shut.
   const [moveFrom, setMoveFrom] = useState(null);
   const [previewId, setPreviewId] = useState(null);
+  // The image just added from the page actions, for the preview that opens on it.
+  const [addedStamp, setAddedStamp] = useState(null);
   // The pages the preview is limited to, or null when it covers all of them.
   const [previewOnly, setPreviewOnly] = useState(null);
   // Undo in the preview only reaches changes made there: how much history came before
@@ -410,6 +416,13 @@ export default function Workspace() {
     setPreviewId(pages.find((page) => selected.has(page.id)).id);
   }
 
+  // Every page, from the first, leaving the selection as it is.
+  function previewAll() {
+    startPreview();
+    setPreviewOnly(null);
+    setPreviewId(pages[0].id);
+  }
+
   function changeInPreview(next) {
     setUndone(0);
     changePages(next);
@@ -432,27 +445,38 @@ export default function Workspace() {
   }
 
   /** A page as shown, the way an added image on it is measured. */
+  // A photo page as laid out, measured with its picture turned as it is shown.
+  async function sheetOf(page) {
+    const bitmap = await createImageBitmap(fileOf(page).file, { imageOrientation: "from-image" });
+    const [width, height] = page.rotation % 180 ? [bitmap.height, bitmap.width] : [bitmap.width, bitmap.height];
+    bitmap.close();
+    return sheetFor(width, height, true, layoutFor(page, imageOptions), likes.get(page.id), page.place);
+  }
+
   async function viewportOf(page) {
     const file = fileOf(page);
     if (file.kind === "pdf") {
       const rendered = await file.rendered.getPage(page.index + 1);
       return rendered.getViewport({ scale: 1, rotation: (rendered.rotate + page.rotation) % 360 });
     }
-    const bitmap = await createImageBitmap(file.file, { imageOrientation: "from-image" });
-    const [width, height] = page.rotation % 180 ? [bitmap.height, bitmap.width] : [bitmap.width, bitmap.height];
-    bitmap.close();
-    return pictureViewport(...sheetFor(width, height, true, layoutFor(page, imageOptions), likes.get(page.id), page.place).page);
+    return pictureViewport(...(await sheetOf(page)).page);
   }
 
   // The picture of a page goes onto another page as an added image; the page stays, with a white picture.
   async function applyPictureMove(fromId, toId, stamp, blank) {
     const item = await loadFile(blank);
+    // Where the picture was, for an image added to the page later.
+    const from = pages.find((page) => page.id === fromId);
+    const frame = fileOf(from).blank ? from.frame : frameFor(await sheetOf(from));
     const colour = COLOURS[colourIndex.current++ % COLOURS.length];
     addedFiles.current = [...addedFiles.current, item];
     changeStateInPreview((state) => ({
       ...state,
       files: [...state.files, { ...item, colour, blank: true }],
-      pages: moveStamp(state.pages, fromId, toId, stamp).map((page) => (page.id === fromId ? { ...page, fileId: item.id, rotation: 0 } : page)),
+      // With no stamp the picture is only taken away.
+      pages: (stamp ? moveStamp(state.pages, fromId, toId, stamp) : state.pages).map((page) =>
+        page.id === fromId ? { ...page, fileId: item.id, rotation: 0, spun: 0, tilt: undefined, flipX: false, flipY: false, frame } : page,
+      ),
     }));
   }
 
@@ -476,8 +500,8 @@ export default function Workspace() {
         height: (box.height / pageWidth) * 1000,
         turn: 0,
       };
-      const moved = transferredStamp(placed, pictureViewport(pageWidth, pageHeight), await viewportOf(target));
-      await applyPictureMove(page.id, target.id, moved, await blankPicture(width, height));
+      const moved = transferredStamp(liftedPicture(page, placed), pictureViewport(pageWidth, pageHeight), await viewportOf(target));
+      await applyPictureMove(page.id, target.id, moved, await blankPicture(...((page.spun ?? 0) % 180 ? [height, width] : [width, height])));
     } catch {
       setExportError("The picture could not be moved.");
     }
@@ -513,14 +537,12 @@ export default function Workspace() {
     const onPicture = isImage(page);
     const made = [];
     const unread = [];
+    const sheet = onPicture ? await sheetOf(page) : null;
+    const frame = sheet && frameFor(sheet, page.frame, fileOf(page).blank);
     for (const picked of list) {
       try {
         if (onPicture) {
-          // A picture takes the image on the picture as it is shown, so measure it turned.
-          const bitmap = await createImageBitmap(fileOf(page).file, { imageOrientation: "from-image" });
-          const [width, height] = page.rotation % 180 ? [bitmap.height, bitmap.width] : [bitmap.width, bitmap.height];
-          bitmap.close();
-          made.push(await stampForPicture(picked, width, height));
+          made.push(framedStamp(await stampForPicture(picked, ...sheet.page), frame));
         } else {
           const pdfPage = await fileOf(page).rendered.getPage(page.index + 1);
           made.push(await stampFromFile(picked, pdfPage, page.rotation));
@@ -530,8 +552,10 @@ export default function Workspace() {
       }
     }
     if (made.length > 0) {
+      // The preview opens with the new image picked, so its buttons are there at once.
+      setAddedStamp(made.at(-1).id);
       openPreview(page.id);
-      changeInPreview((current) => stampPage(current, page.id, [...(page.stamps ?? []), ...fanOut(made, onPicture)]));
+      changeInPreview((current) => stampPage(current, page.id, [...(page.stamps ?? []), ...(onPicture ? made : fanOut(made))]));
     }
     if (unread.length > 0) {
       setRejected(unread.map((picked) => ({ id: newId(), name: picked.name, message: "This image could not be read." })));
@@ -559,7 +583,7 @@ export default function Workspace() {
           ),
         })),
       );
-      download(await buildFiles(sized, files, { ...imageOptions, details }, setProgress));
+      download(await buildFiles(sized, files, { ...imageOptions, details, pageText: writtenOnPages }, setProgress));
     } catch (error) {
       console.error(error);
       setExportError(
@@ -684,6 +708,7 @@ export default function Workspace() {
         page={page}
         file={fileOf(page)}
         number={pages.indexOf(page) + 1}
+        written={{ settings: writtenOnPages, number: pages.indexOf(page) + 1, total: pages.length }}
         letter={fileLetter(files.indexOf(fileOf(page)))}
         layout={{ ...layoutFor(page, imageOptions), turn: page.orientation }}
         like={likes.get(page.id)}
@@ -869,7 +894,7 @@ export default function Workspace() {
                 Add your <br />
                 pages.
               </h2>
-              <p className="mt-4 text-sm text-muted">Sort them, then export one PDF.</p>
+              <p className="mt-4 max-w-xs text-sm text-muted">Merge and split confidential PDFs in your browser. Nothing is uploaded.</p>
               <label className="mt-6 w-full cursor-pointer tablet:max-w-sm">
                 <input type="file" multiple accept={FILE_ACCEPT} className="peer sr-only" disabled={progress !== ""} onChange={chooseFiles} />
                 <span className="flex h-[52px] items-center justify-center gap-3 rounded-[10px] bg-accent text-[15px] font-semibold text-on-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-fg">
@@ -906,7 +931,7 @@ export default function Workspace() {
             <h2 className="whitespace-nowrap font-display font-bold leading-[1.05] tracking-[-0.02em]" style={{ fontSize: "min(7.5rem, calc(100cqw / 10.6), 11vh)" }}>
               Drop your pages here.
             </h2>
-            <p className="text-base text-muted lg:text-lg">PDFs, documents and photos, in any order. Sort them out, then export.</p>
+            <p className="max-w-2xl text-base text-muted lg:text-lg">Merge and split confidential PDFs in your browser. Nothing is uploaded.</p>
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-5 [@media(max-height:640px)]:flex-row [@media(max-height:640px)]:flex-wrap [@media(max-height:640px)]:items-center [@media(max-height:640px)]:gap-x-4 [@media(max-height:640px)]:gap-y-2">
               <label className="shrink-0 cursor-pointer">
                 <input
@@ -1155,7 +1180,7 @@ export default function Workspace() {
           >
             {/* A second ledge for the cat, along the whole top edge of this panel: it can leap across to it and back, and walk under the theme switch above. */}
             {hasWork && wide && !narrow && <div ref={ledgeB} aria-hidden className="pointer-events-none absolute inset-x-0 bottom-full z-10 max-[899px]:hidden" style={{ height: 90 }} />}
-            <ExportPanel pages={pages} sheets={sheets} files={files} selected={selected} busy={busy} onPreview={previewSelected} onExport={exportFiles} progress={progress} failure={exportError} phone={narrow} actions={phoneActions}>
+            <ExportPanel pages={pages} sheets={sheets} files={files} selected={selected} busy={busy} onPreview={() => (selected.size > 0 ? previewSelected() : previewAll())} onExport={exportFiles} progress={progress} failure={exportError} phone={narrow} actions={phoneActions} pageTextValue={writtenOnPages} onPageText={setWrittenOnPages}>
               <FoldSection name="files" title={`Files (${files.length})`} defaultOpen>
                 <ul className="space-y-3 px-4 pb-4">
                   {files.map((item, index) => (
@@ -1221,6 +1246,7 @@ export default function Workspace() {
           pages={previewPages}
           files={files}
           layout={imageOptions}
+          writtenOnPages={writtenOnPages}
           likes={likes}
           currentId={previewId}
           number={(id) => pages.findIndex((page) => page.id === id) + 1}
@@ -1235,6 +1261,7 @@ export default function Workspace() {
             setUndone(0);
             setShape(new Set([id]), orientation);
           }}
+          onReplacePage={(next) => changeInPreview((current) => current.map((page) => (page.id === next.id ? next : page)))}
           onPlace={(id, place) => changeInPreview((current) => placePage(current, id, place))}
           onStamps={(id, stamps) => changeInPreview((current) => stampPage(current, id, stamps))}
           onMoveStamp={(fromId, toId, stamp) => changeInPreview((current) => moveStamp(current, fromId, toId, stamp))}
@@ -1286,25 +1313,17 @@ export default function Workspace() {
             setSelected((current) => new Set([...current].filter((id) => !ids.has(id))));
             setPreviewId(nextId);
           }}
-          onClose={() => setPreviewId(null)}
+          onClose={() => {
+            setPreviewId(null);
+            setAddedStamp(null);
+          }}
+          addedStamp={addedStamp}
         />
       )}
 
       <footer className={`mt-auto flex flex-wrap items-center gap-x-6 gap-y-2 text-sm [@media(max-height:640px)]:py-2 [@media(max-height:640px)]:lg:min-h-0 ${hasWork ? "justify-end py-3 phone:hidden" : "justify-between py-5 lg:min-h-20 phone:flex-col phone:!items-stretch phone:!gap-1 phone:!py-2"}`}>
         {!hasWork && (
-          <div className="hidden items-center gap-3 px-1 text-[13px] leading-snug phone:flex">
-            <svg viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <rect x="5" y="10.5" width="14" height="10" rx="2" />
-              <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
-            </svg>
-            <p>
-              <strong className="block font-semibold">Files never leave your device.</strong>
-              Turn off Wi-Fi and try it.
-            </p>
-          </div>
-        )}
-        {!hasWork && (
-          <p className="phone:hidden">
+          <p className="phone:text-balance phone:text-center phone:text-[13px]">
             <strong className="font-semibold">Files never leave your device.</strong> Turn off your Wi-Fi and try it.
           </p>
         )}

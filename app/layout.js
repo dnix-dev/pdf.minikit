@@ -2,6 +2,7 @@ import localFont from "next/font/local";
 import { CSP } from "@/lib/csp";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { SCHEME_SCRIPT } from "@/lib/scheme";
+import { DESCRIPTION, NAME, SITE, TITLE } from "@/lib/site";
 import "./globals.css";
 
 // Bundled with the app, so nothing is requested from another site.
@@ -24,22 +25,21 @@ const bricolage = localFont({
   ],
 });
 
-// The address the site is served from. Set NEXT_PUBLIC_SITE_URL if it moves to another domain.
-const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://pdf.ndcls.dev";
-const TITLE = "PDF minikit";
-const DESCRIPTION =
-  "Combine PDFs, images and documents into one PDF in your browser. Reorder, rotate and split pages. Files never leave your device.";
-
 export const metadata = {
   metadataBase: new URL(SITE),
   title: TITLE,
   description: DESCRIPTION,
+  applicationName: NAME,
+  category: "productivity",
+  keywords: ["private PDF tool", "merge PDF", "split PDF", "combine PDF without upload", "offline PDF editor", "images to PDF"],
+  robots: { index: true, follow: true },
   // The app is the home page, so this is the address search engines and shared links should use.
   alternates: { canonical: "/" },
   openGraph: {
     type: "website",
     url: "/",
-    siteName: TITLE,
+    siteName: NAME,
+    locale: "en_US",
     title: TITLE,
     description: DESCRIPTION,
   },

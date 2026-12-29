@@ -46,6 +46,8 @@ export const RotateRightIcon = make(
     <path d="M21 3v5h-5" />
   </>,
 );
+export const FileIcon = make(<path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7zM14 3v4h4" />);
+
 export const FileInfoIcon = make(
   <>
     <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z" />
@@ -56,6 +58,14 @@ export const ChevronUpIcon = make(<path d="m6 15 6-6 6 6" />);
 export const ChevronDownIcon = make(<path d="m6 9 6 6 6-6" />);
 export const ChevronLeftIcon = make(<path d="m15 6-6 6 6 6" />);
 export const ChevronRightIcon = make(<path d="m9 6 6 6-6 6" />);
+export const RulerIcon = make(
+  <>
+    <rect x="2" y="8" width="20" height="8" rx="1.5" />
+    <path d="M6 8v3M10 8v4M14 8v3M18 8v4" />
+  </>,
+);
+export const MinusIcon = make(<path d="M5 12h14" />);
+export const PlusIcon = make(<path d="M12 5v14M5 12h14" />);
 export const CheckIcon = make(<path d="m5 12.5 4.5 4.5L19 7.5" />);
 export const TrashIcon = make(
   <>
@@ -138,6 +148,39 @@ export const ImageMoveIcon = make(
     <circle cx="8" cy="9" r="1.3" />
     <path d="m3 14 4-4 4 4 2-2 3 3" />
     <path d="M14 21h7M18 18l3 3-3 3" />
+  </>,
+);
+
+export const MoveIntoIcon = make(
+  <>
+    <path d="M15 3h4a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-4" />
+    <path d="m10 17 5-5-5-5M15 12H3" />
+  </>,
+);
+
+export const FlipAcrossIcon = make(
+  <>
+    <path d="M12 3v18" />
+    <path d="M8 7 3 12l5 5zM16 7l5 5-5 5z" />
+  </>,
+);
+export const FlipDownIcon = make(
+  <>
+    <path d="M3 12h18" />
+    <path d="M7 8l5-5 5 5zM7 16l5 5 5-5z" />
+  </>,
+);
+
+export const ToFrontIcon = make(
+  <>
+    <path d="M15 4H5a1 1 0 0 0-1 1v10" />
+    <rect x="9" y="9" width="11" height="11" rx="2" fill="currentColor" />
+  </>,
+);
+export const ToBackIcon = make(
+  <>
+    <rect x="4" y="4" width="11" height="11" rx="2" />
+    <path d="M20 9v10a1 1 0 0 1-1 1H9" />
   </>,
 );
 
