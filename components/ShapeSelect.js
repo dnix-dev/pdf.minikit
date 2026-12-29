@@ -86,7 +86,8 @@ function Segmented({ value, disabled, onChange, labelled }) {
               tabIndex={on || (picked < 0 && index === 0) ? 0 : -1}
               disabled={disabled}
               aria-label={segment.label}
-              title={segment.label}
+              // With the word showing, there is nothing for a tooltip to add.
+              title={labelled ? undefined : segment.label}
               className={`flex h-9 items-center justify-center gap-1.5 rounded-md px-1 text-xs font-medium transition-colors duration-150 disabled:opacity-40 pointer-coarse:h-11 ${
                 on ? "bg-surface text-ink shadow-[0_1px_3px_rgba(0,0,0,0.16)]" : "text-ink/75 hover:text-ink"
               }`}
