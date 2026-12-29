@@ -1183,8 +1183,12 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
   // The tools: always there on a tablet, and on a phone while the Layout button has them open.
   const sheetOpen = narrow && !side && !presenting && panel?.name === "layout";
   const editing = narrow && !presenting && (side || sheetOpen);
-  // While they are open the picture drags at once, without being tapped first.
-  const loose = editing ? currentId : unlocked;
+  // While they are open, a picture with nothing on it is already selected, so that it drags at once. With added
+  // images on the page it is selected by a tap, like them, and a press elsewhere lets go of it again.
+  const layered = stamps.length > 0;
+  useEffect(() => {
+    setUnlocked(editing && !layered ? currentId : null);
+  }, [editing, layered, currentId, picked?.id]);
   const closePanel = () => {
     const { opener } = panel;
     setPanel(null);
@@ -1490,7 +1494,7 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
                     }
                     // A second finger makes it a pinch, and an added image or an unlocked picture has its own drag.
                     swipe.current =
-                      narrow && event.isPrimary && !event.target.closest("[data-stamp]") && (!loose || event.target.closest("[data-item]")?.dataset.item !== loose)
+                      narrow && event.isPrimary && !event.target.closest("[data-stamp]") && (!unlocked || event.target.closest("[data-item]")?.dataset.item !== unlocked)
                         ? { id: event.pointerId, x: event.clientX, y: event.clientY }
                         : null;
                     fingers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -1574,7 +1578,7 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
                           if (id !== currentId) onCurrent(id);
                         }}
                         movable={!disabled && !presenting}
-                        unlocked={loose}
+                        unlocked={unlocked}
                         editing={editing}
                         onUnlock={setUnlocked}
                         free={!locked}
