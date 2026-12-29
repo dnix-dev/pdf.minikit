@@ -9,7 +9,6 @@ import { PHONE } from "@/lib/phone";
 import { groupPages } from "@/lib/pages";
 import { placeNotice, stampNotice } from "@/lib/notices";
 import { alignedStamp, canRestack, fanOut, framedStamp, frameFor, pictureViewport, blankPicture, restack, stampForPicture, transferredStamp, turnedPicture, stampFromFile, stampSpare, sizedStamp, turnedStamp } from "@/lib/stamps";
-import Dropdown from "./Dropdown";
 import BottomSheet from "./BottomSheet";
 import MoveImagePopover from "./MoveImagePopover";
 import MoveSheet from "./MoveSheet";
@@ -1048,6 +1047,69 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
       (stampView && stampAngle(picked, stampView)) || picked.flipX || picked.flipY,
       () => withPicked((added, viewport) => ({ ...turnStampTo(added, viewport, 0), ...unflipped })),
     );
+  // Add, move and remove, the same three on every screen.
+  const pictureActions = (
+    <div className="mt-4 grid grid-cols-3 gap-1 border-t border-line pt-3">
+      <button type="button" className={tile} title="Add an image on top of this picture" disabled={disabled || !ready} onClick={() => addInput.current.click()}>
+        <ImagePlusIcon size={20} />
+        Add image
+      </button>
+      <MoveImagePopover
+        what="picture"
+        title="Puts this picture on that page as an added image, and leaves this page white"
+        className={tile}
+        sheets={sheets}
+        currentId={current.id}
+        fileOf={fileOf}
+        options={layout}
+        likes={likes}
+        disabled={disabled || !ready || !onMovePicture}
+        onMove={(id) => {
+          focusMove.current = true;
+          movePictureTo(id);
+        }}
+      />
+      <button type="button" className={tile} title="Take the picture off and leave this page white" disabled={disabled || !ready || !onMovePicture || fileOf(current).blank} onClick={() => removePicture(current.id)}>
+        <TrashIcon size={20} />
+        Remove
+      </button>
+    </div>
+  );
+  const imageActions = (
+    <div className="mt-4 grid grid-cols-3 gap-1 border-t border-line pt-3">
+      <button type="button" className={tile} title="Add one more image on top of this page" disabled={disabled || !ready} onClick={() => addInput.current.click()}>
+        <ImagePlusIcon size={20} />
+        Add image
+      </button>
+      <MoveImagePopover
+        className={tile}
+        sheets={sheets}
+        currentId={current.id}
+        fileOf={fileOf}
+        options={layout}
+        likes={likes}
+        disabled={disabled || !ready || !onMoveStamp}
+        onMove={moveImageTo}
+      />
+      <button type="button" className={tile} title="Take the selected image off this page" disabled={disabled} onClick={removePicked}>
+        <TrashIcon size={20} />
+        Remove
+      </button>
+    </div>
+  );
+  // The image by itself, not the page it is on.
+  const turnImage = picked && (
+    <div role="group" aria-label="Image rotation" className="mt-2 grid grid-cols-2 gap-2">
+      <button type="button" className={`${ctl} flex items-center justify-center gap-2 pointer-coarse:min-h-11`} aria-label="Rotate the image left" disabled={disabled} onClick={() => turnStamp(currentId, picked, -90)}>
+        <RotateLeftIcon size={16} />
+        Left
+      </button>
+      <button type="button" className={`${ctl} flex items-center justify-center gap-2 pointer-coarse:min-h-11`} aria-label="Rotate the image right" disabled={disabled} onClick={() => turnStamp(currentId, picked, 90)}>
+        <RotateRightIcon size={16} />
+        Right
+      </button>
+    </div>
+  );
   const pictureSection = hasPicture && (
       <>
         <section aria-labelledby="preview-picture">
@@ -1060,25 +1122,8 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
                 <div className="min-w-0 pt-1">{keepRatio}</div>
               </div>
               {sizeRow("picture", resizePicture(1 / 1.1), resizePicture(1.1))}
-              {onMovePicture && sheets.length > 1 && (
-                <label className="mt-3 block text-sm font-medium text-ink">
-                  Move picture to page
-                  <Dropdown
-                    className="mt-1 h-10 w-full rounded border border-control bg-surface px-2 text-sm text-ink pointer-coarse:min-h-11"
-                    value=""
-                    placeholder="Choose a page…" title="Puts this picture on that page as an added image, and leaves this page white"
-                    disabled={disabled || !ready}
-                    options={sheets.filter((sheet) => sheet[0].id !== current.id).map((sheet) => ({ value: sheet[0].id, label: `Page ${number(sheet[0].id)}` }))}
-                    onChange={movePictureTo}
-                  />
-                </label>
-              )}
               {coveredLayer}
-              {onMovePicture && (
-                <button type="button" className={`${ctl} mt-2 w-full`} disabled={disabled || !ready || fileOf(current).blank} onClick={() => removePicture(current.id)}>
-                  Remove image
-                </button>
-              )}
+              {pictureActions}
               {touchHint}
             </>
           ) : (
@@ -1089,34 +1134,11 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
                 <AlignPad cells={cells} columns={padColumns.length} onPick={alignTo} />
                 {ratioSwitch}
               </div>
+              {sizeRow("picture", resizePicture(1 / 1.1), resizePicture(1.1))}
               {/* Here only to bring back an image the picture is covering, which cannot be picked. */}
               {stamps.some((added) => added.behind) && layers(null, "the picture")}
               {touchHint}
-              <div className="mt-4 grid grid-cols-3 gap-1 border-t border-line pt-3">
-                <button type="button" className={tile} title="Add an image on top of this picture" disabled={disabled || !ready} onClick={() => addInput.current.click()}>
-                  <ImagePlusIcon size={20} />
-                  Add image
-                </button>
-                <MoveImagePopover
-                  what="picture"
-                  title="Puts this picture on that page as an added image, and leaves this page white"
-                  className={tile}
-                  sheets={sheets}
-                  currentId={current.id}
-                  fileOf={fileOf}
-                  options={layout}
-                  likes={likes}
-                  disabled={disabled || !ready || !onMovePicture}
-                  onMove={(id) => {
-                    focusMove.current = true;
-                    movePictureTo(id);
-                  }}
-                />
-                <button type="button" className={tile} title="Take the picture off and leave this page white" disabled={disabled || !ready || !onMovePicture || fileOf(current).blank} onClick={() => removePicture(current.id)}>
-                  <TrashIcon size={20} />
-                  Remove
-                </button>
-              </div>
+              {pictureActions}
             </>
           )}
         </section>
@@ -1138,22 +1160,16 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
                 {stampCells.length > 0 && <AlignPad cells={stampCells} columns={stampColumns.length} onPick={alignStampTo} />}
                 {ratioSwitch}
               </div>
+              {sizeRow("image", resizeImage(1 / 1.1), resizeImage(1.1))}
+              {turnImage}
               {layers(picked.id, "this image")}
             </>
           )}
-          {narrow && sizeRow("image", resizeImage(1 / 1.1), resizeImage(1.1))}
-          {/* The image by itself, not the page it is on. */}
           {narrow && (
-            <div role="group" aria-label="Image rotation" className="mt-2 grid grid-cols-2 gap-2">
-              <button type="button" className={`${ctl} flex min-h-11 items-center justify-center gap-2`} aria-label="Rotate the image left" disabled={disabled} onClick={() => turnStamp(currentId, picked, -90)}>
-                <RotateLeftIcon size={16} />
-                Left
-              </button>
-              <button type="button" className={`${ctl} flex min-h-11 items-center justify-center gap-2`} aria-label="Rotate the image right" disabled={disabled} onClick={() => turnStamp(currentId, picked, 90)}>
-                <RotateRightIcon size={16} />
-                Right
-              </button>
-            </div>
+            <>
+              {sizeRow("image", resizeImage(1 / 1.1), resizeImage(1.1))}
+              {turnImage}
+            </>
           )}
           {narrow ? (
             <>
@@ -1177,50 +1193,11 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
                 To back
               </button>
             </div>
-            {onMoveStamp && sheets.length > 1 && (
-              <label className="mt-3 block text-sm font-medium text-ink">
-                Move image to page
-                <Dropdown
-                  className="mt-1 h-10 w-full rounded border border-control bg-surface px-2 text-sm text-ink pointer-coarse:min-h-11"
-                  value=""
-                  placeholder="Choose a page…"
-                  disabled={disabled || !ready}
-                  options={sheets.filter((sheet) => sheet[0].id !== current.id).map((sheet) => ({ value: sheet[0].id, label: `Page ${number(sheet[0].id)}` }))}
-                  onChange={moveImageTo}
-                />
-              </label>
-            )}
-            <div className="mt-2 flex flex-col gap-2">
-              <button title="Take the selected image off this page" type="button" className={`${ctl} w-full`} disabled={disabled} onClick={removePicked}>
-                Remove image
-              </button>
-              <button title="Add one more image on top of this page" type="button" className={`${ctl} w-full`} disabled={disabled || !ready} onClick={() => addInput.current.click()}>
-                Add another image
-              </button>
-            </div>
+            {imageActions}
             </>
           ) : (
             <>
-              <div className="mt-4 grid grid-cols-3 gap-1 border-t border-line pt-3">
-                <button type="button" className={tile} title="Add one more image on top of this page" disabled={disabled || !ready} onClick={() => addInput.current.click()}>
-                  <ImagePlusIcon size={20} />
-                  Add image
-                </button>
-                <MoveImagePopover
-                  className={tile}
-                  sheets={sheets}
-                  currentId={current.id}
-                  fileOf={fileOf}
-                  options={layout}
-                  likes={likes}
-                  disabled={disabled || !ready || !onMoveStamp}
-                  onMove={moveImageTo}
-                />
-                <button type="button" className={tile} title="Take the selected image off this page" disabled={disabled} onClick={removePicked}>
-                  <TrashIcon size={20} />
-                  Remove
-                </button>
-              </div>
+              {imageActions}
             </>
           )}
         </section>
