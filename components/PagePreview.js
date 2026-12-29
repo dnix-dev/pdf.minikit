@@ -1793,13 +1793,13 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
             <div className="relative flex min-h-0 flex-1 flex-col">
               <div className="flex min-h-0 flex-1 flex-col rounded bg-surface">
                 <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 [&>*]:shrink-0">
-                  <div className="flex flex-col gap-3">
+                  <div className="flex flex-col gap-2">
                     <h2 id="preview-page" className="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap font-display text-base font-bold leading-tight text-ink">
                       <span>Page {pageNumber}</span>
                       <span className="font-sans text-xs font-normal text-muted">of {sheets.length}</span>
                     </h2>
                     {/* The rotate buttons, in a row of their own under the title. */}
-                    <span className="-mb-1.5 text-[13px] text-muted">Rotate</span>
+                    <span className="-mb-0.5 text-[13px] text-muted">Rotate</span>
                     <div className="grid grid-cols-2 gap-2">
                       <button type="button" className={turn} aria-label="Rotate left" title="Rotate left" disabled={disabled} onClick={() => rotate(currentId, -90)}>
                         <RotateLeftIcon size={18} />
@@ -1808,8 +1808,8 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
                         <RotateRightIcon size={18} />
                       </button>
                     </div>
+                    <ShapeSelect stacked value={sheets[at][0].orientation ?? ""} disabled={disabled} onChange={(orientation) => shape(currentId, orientation)} />
                   </div>
-                  <ShapeSelect stacked value={sheets[at][0].orientation ?? ""} disabled={disabled} onChange={(orientation) => shape(currentId, orientation)} />
                 {!narrow && hasImage && imageSection()}
                   {onMoveTo && sheets.length > 1 && <MoveTo stacked total={sheets.length} disabled={disabled} className={ctl} onMove={send} />}
                   {/* Full width, but grey like the other tools so it does not shout. */}
