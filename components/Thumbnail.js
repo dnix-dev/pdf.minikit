@@ -9,7 +9,7 @@ import { hasPageText } from "@/lib/page-text";
 
 const WIDTH = 160;
 // A page number at its own size is a few pixels high here, so it is drawn this large at least.
-const LEAST_NUMBER = 0.1;
+const LEAST_NUMBER = 0.05;
 
 /** The images added on a picture, laid over its whole page. They are in thousandths of the page. */
 export function StampLayer({ stamps: all, aspect, under = false }) {

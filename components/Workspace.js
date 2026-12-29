@@ -416,6 +416,13 @@ export default function Workspace() {
     setPreviewId(pages.find((page) => selected.has(page.id)).id);
   }
 
+  // Every page, from the first, leaving the selection as it is.
+  function previewAll() {
+    startPreview();
+    setPreviewOnly(null);
+    setPreviewId(pages[0].id);
+  }
+
   function changeInPreview(next) {
     setUndone(0);
     changePages(next);
@@ -1183,7 +1190,7 @@ export default function Workspace() {
           >
             {/* A second ledge for the cat, along the whole top edge of this panel: it can leap across to it and back, and walk under the theme switch above. */}
             {hasWork && wide && !narrow && <div ref={ledgeB} aria-hidden className="pointer-events-none absolute inset-x-0 bottom-full z-10 max-[899px]:hidden" style={{ height: 90 }} />}
-            <ExportPanel pages={pages} sheets={sheets} files={files} selected={selected} busy={busy} onPreview={previewSelected} onExport={exportFiles} progress={progress} failure={exportError} phone={narrow} actions={phoneActions} pageTextValue={writtenOnPages} onPageText={setWrittenOnPages}>
+            <ExportPanel pages={pages} sheets={sheets} files={files} selected={selected} busy={busy} onPreview={() => (selected.size > 0 ? previewSelected() : previewAll())} onExport={exportFiles} progress={progress} failure={exportError} phone={narrow} actions={phoneActions} pageTextValue={writtenOnPages} onPageText={setWrittenOnPages}>
               <FoldSection name="files" title={`Files (${files.length})`} defaultOpen>
                 <ul className="space-y-3 px-4 pb-4">
                   {files.map((item, index) => (

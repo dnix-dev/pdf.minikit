@@ -55,10 +55,10 @@ export default function FoldSection({ name, title, defaultOpen = false, state, p
     return (
       <div className={`border-b border-line min-[900px]:flex min-[900px]:shrink-0 min-[900px]:flex-col ${open ? `min-[900px]:min-h-28 min-[900px]:flex-1 ${className}` : ""}`}>
         <button type="button" aria-expanded={open} className="w-full shrink-0 cursor-pointer bg-surface px-4 pb-3 pt-4 text-left font-display text-base font-bold pointer-coarse:min-h-11 pointer-coarse:leading-[2.75rem]" onClick={() => setOpen(!open)}>
-          <span aria-hidden className="mr-1.5 inline-block w-3 text-[11px]">
-            {open ? "▼" : "▶"}
+          {/* The same marker the other headings' summaries draw. */}
+          <span className="list-item list-inside" style={{ listStyleType: open ? "disclosure-open" : "disclosure-closed" }}>
+            {title}
           </span>
-          {title}
         </button>
         {open && <div className="min-[900px]:min-h-0 min-[900px]:flex-1 min-[900px]:overflow-y-auto">{children}</div>}
       </div>

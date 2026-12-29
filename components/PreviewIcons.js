@@ -46,6 +46,8 @@ export const RotateRightIcon = make(
     <path d="M21 3v5h-5" />
   </>,
 );
+export const FileIcon = make(<path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7zM14 3v4h4" />);
+
 export const FileInfoIcon = make(
   <>
     <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z" />
