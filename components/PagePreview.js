@@ -8,7 +8,7 @@ import { layoutFor, marginOf, sheetFor } from "@/lib/layout";
 import { PHONE } from "@/lib/phone";
 import { groupPages } from "@/lib/pages";
 import { placeNotice, stampNotice } from "@/lib/notices";
-import { alignedStamp, canRestack, fanOut, pictureViewport, blankPicture, restack, stampForPicture, transferredStamp, turnedPicture, stampFromFile, stampSpare, sizedStamp, turnedStamp } from "@/lib/stamps";
+import { alignedStamp, canRestack, fanOut, framedStamp, frameFor, pictureViewport, blankPicture, restack, stampForPicture, transferredStamp, turnedPicture, stampFromFile, stampSpare, sizedStamp, turnedStamp } from "@/lib/stamps";
 import Dropdown from "./Dropdown";
 import BottomSheet from "./BottomSheet";
 import MoveImagePopover from "./MoveImagePopover";
@@ -294,12 +294,17 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
 
   /** The size of the output page a picture is on, in the units the layout uses. */
   function pageOfPicture(page = current) {
+    return sheetOfPicture(page)?.page ?? null;
+  }
+
+  /** That page as laid out, with where its picture sits on it. */
+  function sheetOfPicture(page = current) {
     const meta = metas.current.get(keyOf(page));
     const sheet = sheets.find(holds(page.id));
     if (!meta || !sheet) return null;
     const sideways = page.rotation % 180 !== 0;
     const [width, height] = sideways ? [meta.height, meta.width] : [meta.width, meta.height];
-    return sheetFor(width, height, true, layoutFor(sheet[0], layout), likes.get(page.id), page.place)?.page ?? null;
+    return sheetFor(width, height, true, layoutFor(sheet[0], layout), likes.get(page.id), page.place) ?? null;
   }
 
   /** A page as shown, the way an added image on it is measured; null while its size is not known. */
@@ -335,12 +340,31 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
         turn: 0,
       };
       const moved = transferredStamp(liftedPicture(from, placed), pictureViewport(pageWidth, pageHeight), to);
-      await onMovePicture(from.id, target.id, moved, await blankPicture(width, height));
+      await onMovePicture(from.id, target.id, moved, await blankPicture(...pageShape(from, width, height)));
       say(`Picture moved to page ${number(target.id)}`);
       setSelectedStamp(moved.id);
       if (from.id === current.id) onCurrent(target.id);
     } catch {
       setAddError("The picture could not be moved.");
+    }
+  }
+
+  // The shape of the page under a picture, for the white one left when the picture goes. A picture turned by itself
+  // sits on a page the shape it was before.
+  const pageShape = (page, width, height) => ((page.spun ?? 0) % 180 ? [height, width] : [width, height]);
+
+  // Takes the picture off its page. The page stays, white, with any added images.
+  async function removePicture(id) {
+    const page = pageOf(id);
+    const meta = metas.current.get(keyOf(page));
+    if (!meta) return;
+    const sideways = page.rotation % 180 !== 0;
+    const size = sideways ? [meta.height, meta.width] : [meta.width, meta.height];
+    try {
+      await onMovePicture(id, null, null, await blankPicture(...pageShape(page, ...size)));
+      say("Image removed");
+    } catch {
+      setAddError("The picture could not be removed.");
     }
   }
 
@@ -673,20 +697,21 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
     const onPicture = fileOf(current).kind === "image";
     const made = [];
     const unread = [];
+    // On a photo page an image starts with the photo's margins; on a PDF page, small and in the middle.
+    const sheet = onPicture ? sheetOfPicture(current) : null;
+    const frame = sheet && frameFor(sheet, current.frame, fileOf(current).blank);
     for (const picked of list) {
       try {
-        // Both go on the output page, in the middle of it, as their own thing.
-        made.push(
-          onPicture
-            ? await stampForPicture(picked, ...(pageOfPicture() ?? [meta.width, meta.height]))
-            : await stampFromFile(picked, meta.page, current.rotation),
-        );
+        if (onPicture) {
+          const image = await stampForPicture(picked, ...(sheet?.page ?? [meta.width, meta.height]));
+          made.push(frame ? framedStamp(image, frame) : image);
+        } else made.push(await stampFromFile(picked, meta.page, current.rotation));
       } catch {
         unread.push(picked.name);
       }
     }
     if (made.length > 0) {
-      const added = fanOut(made, onPicture);
+      const added = onPicture ? made : fanOut(made);
       stamp(current.id, [...(current.stamps ?? []), ...added]);
       setSelectedStamp(added[added.length - 1].id);
     }
@@ -784,7 +809,10 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
       : picked && metas.current.get(keyOf(current))?.page
         ? metas.current.get(keyOf(current)).page.getViewport({ scale: 1, rotation: (metas.current.get(keyOf(current)).page.rotate + current.rotation) % 360 })
         : null;
-  const spare = stampView ? stampSpare(picked, stampView, marginOf(layout)) : { x: true, y: true };
+  // On a photo page it keeps the margins the photo does, which may be a PDF page's rather than the Margin menu's.
+  const margins = picked && isImage ? sheetOfPicture()?.area : null;
+  const gaps = margins ? [margins.x, margins.y] : marginOf(layout);
+  const spare = stampView ? stampSpare(picked, stampView, gaps) : { x: true, y: true };
   const stampRows = spare.y || !spare.x ? ROWS : [null];
   const stampColumns = spare.x || !spare.y ? COLUMNS : [null];
   const stampCells = stampView
@@ -792,7 +820,7 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
         stampColumns.map((columnPair) => {
           const [row, rowName] = rowPair ?? [];
           const [column, columnName] = columnPair ?? [];
-          const target = alignedStamp(picked, stampView, row, column, marginOf(layout));
+          const target = alignedStamp(picked, stampView, row, column, gaps);
           return {
             label: `Align image ${[rowName, columnName].filter(Boolean).join(" ")}`,
             pressed: !target.moves,
@@ -1044,6 +1072,11 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
                 </label>
               )}
               {coveredLayer}
+              {onMovePicture && (
+                <button type="button" className={`${ctl} mt-2 w-full`} disabled={disabled || !ready || fileOf(current).blank} onClick={() => removePicture(current.id)}>
+                  Remove image
+                </button>
+              )}
               {touchHint}
             </>
           ) : (
@@ -1057,7 +1090,7 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
               {/* Here only to bring back an image the picture is covering, which cannot be picked. */}
               {stamps.some((added) => added.behind) && layers(null, "the picture")}
               {touchHint}
-              <div className="mt-4 grid grid-cols-2 gap-1 border-t border-line pt-3">
+              <div className="mt-4 grid grid-cols-3 gap-1 border-t border-line pt-3">
                 <button type="button" className={tile} title="Add an image on top of this picture" disabled={disabled || !ready} onClick={() => addInput.current.click()}>
                   <ImagePlusIcon size={20} />
                   Add image
@@ -1077,6 +1110,10 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
                     movePictureTo(id);
                   }}
                 />
+                <button type="button" className={tile} title="Take the picture off and leave this page white" disabled={disabled || !ready || !onMovePicture || fileOf(current).blank} onClick={() => removePicture(current.id)}>
+                  <TrashIcon size={20} />
+                  Remove
+                </button>
               </div>
             </>
           )}
@@ -1536,6 +1573,7 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
                         onStamps={stamp}
                         onTransferStamp={onMoveStamp && transferStamp}
                         onMovePicture={onMovePicture && ((fromId, toId) => movePictureTo(toId, pageOf(fromId)))}
+                        onRemovePicture={onMovePicture && removePicture}
                         selectedStamp={selectedStamp}
                         onSelectStamp={setSelectedStamp}
                         scroller={scroller}

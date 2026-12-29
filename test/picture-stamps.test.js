@@ -143,3 +143,30 @@ test("turning a page's picture by itself leaves the page the shape it was", asyn
   const twice = turnPicture(page, 180);
   assert.deepEqual(sheetFor(600, 400, true, layoutFor(twice, options)).page, before.page);
 });
+
+test("an image added to a photo page starts within the photo's margins, also once the photo is gone", async () => {
+  const { framedStamp, frameFor } = await import("../lib/stamps.js");
+  // A 200 by 400 page with the photo 10 in from the sides, 40 from the top and 60 from the bottom.
+  const photo = frameFor({ page: [200, 400], box: { x: 10, y: 60, width: 180, height: 300 } });
+  assert.deepEqual(photo, { cx: 500, cy: 475, width: 900, height: 1500, tall: 2000 });
+
+  // A square image fills it from side to side, in the middle, and stays square.
+  const square = framedStamp({ id: "a", width: 350, height: 350 }, photo);
+  assert.deepEqual([square.cx, square.cy, square.width, square.height].map(Math.round), [500, 475, 900, 900]);
+
+  // On the blank page left behind, the remembered space is used while the page keeps its shape.
+  const blank = { page: [200, 400], box: { x: 10, y: 10, width: 180, height: 380 } };
+  assert.equal(frameFor(blank, photo, true), photo);
+  assert.equal(frameFor({ page: [400, 200], box: blank.box }, photo, true).tall, 500);
+  // A page with its own picture goes by that picture, whatever was remembered.
+  assert.equal(frameFor(blank, photo).height, 1900);
+});
+
+test("aligning an added image on a photo page keeps the photo's own side and end margins", async () => {
+  const { alignedStamp, pictureViewport } = await import("../lib/stamps.js");
+  const view = pictureViewport(400, 200);
+  const stamp = { id: "a", cx: 500, cy: 500, width: 100, height: 50, turn: 0 };
+  // The image is 40 by 20 there; 80 in from the side and 10 from the top.
+  const at = alignedStamp(stamp, view, "top", "left", [80, 10]);
+  assert.deepEqual(view.convertToViewportPoint(at.cx, at.cy).map(Math.round), [100, 20]);
+});

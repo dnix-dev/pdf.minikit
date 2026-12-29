@@ -43,7 +43,7 @@ import ImageOptions from "./ImageOptions";
 import CatMenu from "./CatMenu";
 import MoveTo from "./MoveTo";
 import PagePreview from "./PagePreview";
-import { blankPicture, fanOut, pictureViewport, stampForPicture, stampFromFile, transferredStamp, turnedPicture } from "@/lib/stamps";
+import { blankPicture, fanOut, framedStamp, frameFor, pictureViewport, stampForPicture, stampFromFile, transferredStamp, turnedPicture } from "@/lib/stamps";
 import PageTile, { FILE_DRAG } from "./PageTile";
 import { ChevronDownIcon, CloseIcon, ImageMoveIcon, ImagePlusIcon, RedoIcon, RotateLeftIcon, RotateRightIcon, TrashIcon, UndoIcon, ArrowRightIcon, EyeIcon, FilePlusIcon, OrientationIcon } from "./PreviewIcons";
 import ShapeSelect from "./ShapeSelect";
@@ -435,28 +435,37 @@ export default function Workspace() {
   }
 
   /** A page as shown, the way an added image on it is measured. */
+  // A photo page as laid out, measured with its picture turned as it is shown.
+  async function sheetOf(page) {
+    const bitmap = await createImageBitmap(fileOf(page).file, { imageOrientation: "from-image" });
+    const [width, height] = page.rotation % 180 ? [bitmap.height, bitmap.width] : [bitmap.width, bitmap.height];
+    bitmap.close();
+    return sheetFor(width, height, true, layoutFor(page, imageOptions), likes.get(page.id), page.place);
+  }
+
   async function viewportOf(page) {
     const file = fileOf(page);
     if (file.kind === "pdf") {
       const rendered = await file.rendered.getPage(page.index + 1);
       return rendered.getViewport({ scale: 1, rotation: (rendered.rotate + page.rotation) % 360 });
     }
-    const bitmap = await createImageBitmap(file.file, { imageOrientation: "from-image" });
-    const [width, height] = page.rotation % 180 ? [bitmap.height, bitmap.width] : [bitmap.width, bitmap.height];
-    bitmap.close();
-    return pictureViewport(...sheetFor(width, height, true, layoutFor(page, imageOptions), likes.get(page.id), page.place).page);
+    return pictureViewport(...(await sheetOf(page)).page);
   }
 
   // The picture of a page goes onto another page as an added image; the page stays, with a white picture.
   async function applyPictureMove(fromId, toId, stamp, blank) {
     const item = await loadFile(blank);
+    // Where the picture was, for an image added to the page later.
+    const from = pages.find((page) => page.id === fromId);
+    const frame = fileOf(from).blank ? from.frame : frameFor(await sheetOf(from));
     const colour = COLOURS[colourIndex.current++ % COLOURS.length];
     addedFiles.current = [...addedFiles.current, item];
     changeStateInPreview((state) => ({
       ...state,
       files: [...state.files, { ...item, colour, blank: true }],
-      pages: moveStamp(state.pages, fromId, toId, stamp).map((page) =>
-        page.id === fromId ? { ...page, fileId: item.id, rotation: 0, spun: 0, tilt: undefined, flipX: false, flipY: false } : page,
+      // With no stamp the picture is only taken away.
+      pages: (stamp ? moveStamp(state.pages, fromId, toId, stamp) : state.pages).map((page) =>
+        page.id === fromId ? { ...page, fileId: item.id, rotation: 0, spun: 0, tilt: undefined, flipX: false, flipY: false, frame } : page,
       ),
     }));
   }
@@ -482,7 +491,7 @@ export default function Workspace() {
         turn: 0,
       };
       const moved = transferredStamp(liftedPicture(page, placed), pictureViewport(pageWidth, pageHeight), await viewportOf(target));
-      await applyPictureMove(page.id, target.id, moved, await blankPicture(width, height));
+      await applyPictureMove(page.id, target.id, moved, await blankPicture(...((page.spun ?? 0) % 180 ? [height, width] : [width, height])));
     } catch {
       setExportError("The picture could not be moved.");
     }
@@ -518,14 +527,12 @@ export default function Workspace() {
     const onPicture = isImage(page);
     const made = [];
     const unread = [];
+    const sheet = onPicture ? await sheetOf(page) : null;
+    const frame = sheet && frameFor(sheet, page.frame, fileOf(page).blank);
     for (const picked of list) {
       try {
         if (onPicture) {
-          // A picture takes the image on the picture as it is shown, so measure it turned.
-          const bitmap = await createImageBitmap(fileOf(page).file, { imageOrientation: "from-image" });
-          const [width, height] = page.rotation % 180 ? [bitmap.height, bitmap.width] : [bitmap.width, bitmap.height];
-          bitmap.close();
-          made.push(await stampForPicture(picked, width, height));
+          made.push(framedStamp(await stampForPicture(picked, ...sheet.page), frame));
         } else {
           const pdfPage = await fileOf(page).rendered.getPage(page.index + 1);
           made.push(await stampFromFile(picked, pdfPage, page.rotation));
@@ -538,7 +545,7 @@ export default function Workspace() {
       // The preview opens with the new image picked, so its buttons are there at once.
       setAddedStamp(made.at(-1).id);
       openPreview(page.id);
-      changeInPreview((current) => stampPage(current, page.id, [...(page.stamps ?? []), ...fanOut(made, onPicture)]));
+      changeInPreview((current) => stampPage(current, page.id, [...(page.stamps ?? []), ...(onPicture ? made : fanOut(made))]));
     }
     if (unread.length > 0) {
       setRejected(unread.map((picked) => ({ id: newId(), name: picked.name, message: "This image could not be read." })));

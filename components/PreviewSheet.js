@@ -36,7 +36,7 @@ const release = (canvas) => {
 };
 
 /** One image or PDF page where it sits on the output page. */
-function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, chosen, onChoose, movable, unlocked, onUnlock, onPlace, onStamps, onTransferStamp, onMovePicture, marks, selectedStamp, onSelectStamp }) {
+function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, chosen, onChoose, movable, unlocked, onUnlock, onPlace, onStamps, onTransferStamp, onMovePicture, onRemovePicture, marks, selectedStamp, onSelectStamp }) {
   const holder = useRef(null);
   const [state, setState] = useState("loading");
   // On a touch screen a picture moves only once it has been tapped, so that a swipe over it still scrolls.
@@ -196,7 +196,13 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
         {/* Added images marked behind sit under the page, which is blended over them so that its white lets them show. */}
         {!image && stamps.filter((stamp) => stamp.behind).map(pdfStamp)}
         <div ref={holder} style={own} className={`size-full ${!image && stamps.some((stamp) => stamp.behind) ? "pointer-events-none mix-blend-multiply" : ""}`} />
-        {grabbable && movable && <ResizeHandles bind={bind} touch={touchMoving} frame={frame} />}
+        {grabbable && movable && <ResizeHandles
+            bind={bind}
+            touch={touchMoving}
+            frame={frame}
+            removeLabel={`Remove ${file.name}`}
+            onRemove={onRemovePicture && !file.blank ? () => onRemovePicture(page.id) : undefined}
+          />}
         {!image && stamps.filter((stamp) => !stamp.behind).map(pdfStamp)}
         {highlights.map((mark) => (
           <span
