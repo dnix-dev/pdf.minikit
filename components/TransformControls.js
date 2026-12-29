@@ -3,8 +3,8 @@
 import { useId, useRef, useState } from "react";
 import { FlipAcrossIcon, FlipDownIcon, RotateRightIcon } from "./PreviewIcons";
 
-const tile =
-  "flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium text-ink hover:bg-tint aria-expanded:bg-tint disabled:opacity-40 disabled:hover:bg-transparent pointer-coarse:min-h-14";
+export const toolTile =
+  "flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium text-ink hover:bg-surface/60 aria-expanded:bg-surface aria-expanded:shadow-sm disabled:opacity-40 disabled:hover:bg-transparent pointer-coarse:min-h-14";
 const tool =
   "flex h-10 items-center justify-center rounded-lg text-ink hover:bg-surface/60 aria-pressed:bg-surface aria-pressed:shadow-sm disabled:opacity-40 disabled:hover:bg-transparent pointer-coarse:h-11";
 
@@ -18,7 +18,7 @@ const at = (angle) => `calc(9px + (100% - 18px) * ${(angle + 180) / 360})`;
  * and `onCommit()` keeps what is shown, as one step to undo. `flipped` says which way it is mirrored, `{ x, y }`.
  * With `panel`, it is laid out for the side panel: the two flips as one bar, and the angle always shown.
  */
-export default function TransformControls({ angle, flipped, disabled, onFlip, onPreview, onCommit, panel = false }) {
+export default function TransformControls({ angle, flipped, disabled, onFlip, onPreview, onCommit, panel = false, children }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   // What is being typed, which need not be a number yet.
@@ -115,19 +115,20 @@ export default function TransformControls({ angle, flipped, disabled, onFlip, on
 
   return (
     <div className="mt-3">
-      <div role="group" aria-label="Flip and rotate" className="grid grid-cols-3 gap-1">
-        <button type="button" className={tile} aria-label="Flip horizontally" disabled={disabled} onClick={() => onFlip("x")}>
+      <div role="group" aria-label="Image tools" className="grid grid-cols-5 gap-0.5 rounded-xl bg-tint p-1">
+        <button type="button" className={toolTile} aria-label="Flip horizontally" disabled={disabled} onClick={() => onFlip("x")}>
           <FlipAcrossIcon size={18} />
           Flip H
         </button>
-        <button type="button" className={tile} aria-label="Flip vertically" disabled={disabled} onClick={() => onFlip("y")}>
+        <button type="button" className={toolTile} aria-label="Flip vertically" disabled={disabled} onClick={() => onFlip("y")}>
           <FlipDownIcon size={18} />
           Flip V
         </button>
-        <button type="button" className={tile} aria-expanded={open} disabled={disabled} onClick={() => setOpen(!open)}>
+        <button type="button" className={toolTile} aria-expanded={open} disabled={disabled} onClick={() => setOpen(!open)}>
           <RotateRightIcon size={18} />
           Rotate
         </button>
+        {children}
       </div>
       {open && (
         <div className="mt-2 flex items-center gap-2">

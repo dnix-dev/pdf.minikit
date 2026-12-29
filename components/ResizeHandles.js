@@ -14,6 +14,11 @@ const HANDLES = [
   [1, 1, "cursor-nwse-resize"],
 ];
 
+// A finger gets 40px round each dot, mostly outside the box, so that a small picture can still be taken hold of.
+// Listed for left, middle and right, then top, middle and bottom.
+const REACH_X = ["pointer-coarse:after:-left-6 pointer-coarse:after:right-0", "pointer-coarse:after:-inset-x-3", "pointer-coarse:after:left-0 pointer-coarse:after:-right-6"];
+const REACH_Y = ["pointer-coarse:after:-top-6 pointer-coarse:after:bottom-0", "pointer-coarse:after:-inset-y-3", "pointer-coarse:after:top-0 pointer-coarse:after:-bottom-6"];
+
 /**
  * The dots on the sides and corners of a box that resize it. `bind` comes from useDragResize;
  * `skip` leaves out one direction, where something else sits.
@@ -62,7 +67,7 @@ export default function ResizeHandles({ bind, skip, shown = false, touch, frame,
           key={`${x},${y}`}
           title="Drag to resize"
           data-resize={`${x},${y}`}
-          className={`absolute z-10 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[var(--on-page)] pointer-coarse:size-5 pointer-coarse:touch-none ${visible} ${cursor}`}
+          className={`absolute z-10 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[var(--on-page)] pointer-coarse:size-5 pointer-coarse:touch-none pointer-coarse:after:absolute pointer-coarse:after:content-[''] ${REACH_X[x + 1]} ${REACH_Y[y + 1]} ${visible} ${cursor}`}
           style={{ left: `${(x + 1) * 50}%`, top: `${(y + 1) * 50}%` }}
           {...bind([x, y])}
         />

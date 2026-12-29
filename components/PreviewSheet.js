@@ -37,7 +37,7 @@ const release = (canvas) => {
 };
 
 /** One image or PDF page where it sits on the output page. */
-function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, chosen, onChoose, movable, unlocked, onUnlock, onPlace, onStamps, onTransferStamp, onMovePicture, onRemovePicture, marks, selectedStamp, onSelectStamp }) {
+function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, chosen, onChoose, movable, unlocked, editing, onUnlock, onPlace, onStamps, onTransferStamp, onMovePicture, onRemovePicture, marks, selectedStamp, onSelectStamp }) {
   const holder = useRef(null);
   const [state, setState] = useState("loading");
   // On a touch screen a picture moves only once it has been tapped, so that a swipe over it still scrolls.
@@ -176,6 +176,7 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
       free={free}
       inset={inset}
       selected={selectedStamp === stamp.id}
+      editing={editing}
       onSelect={onSelectStamp}
       onChange={(next) => onStamps(page.id, page.stamps.map((other) => (other.id === next.id ? next : other)))}
       onRemove={() => onStamps(page.id, page.stamps.filter((other) => other.id !== stamp.id))}
@@ -202,7 +203,8 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
             touch={touchMoving}
             frame={frame}
             removeLabel={`Remove ${file.name}`}
-            onRemove={onRemovePicture && !file.blank ? () => onRemovePicture(page.id) : undefined}
+            // With the tools open, their Remove button does this, and the corner keeps its dot.
+            onRemove={!editing && onRemovePicture && !file.blank ? () => onRemovePicture(page.id) : undefined}
           />}
         {!image && stamps.filter((stamp) => !stamp.behind).map(pdfStamp)}
         {highlights.map((mark) => (
@@ -258,6 +260,7 @@ export default function PreviewSheet({ id, label, frame, points, writtenOnPages,
                 free={rest.free}
                 inset={[0, 0]}
                 selected={rest.selectedStamp === stamp.id}
+                editing={rest.editing}
                 onSelect={rest.onSelectStamp}
                 onChange={(next) => rest.onStamps(page.id, page.stamps.map((other) => (other.id === next.id ? next : other)))}
                 onRemove={() => rest.onStamps(page.id, page.stamps.filter((other) => other.id !== stamp.id))}

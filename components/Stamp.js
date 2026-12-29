@@ -9,7 +9,7 @@ import ResizeHandles from "./ResizeHandles";
 import useDragResize from "./useDragResize";
 
 /** One added image on a PDF page in the preview: drag it, resize it or remove it. */
-export default function Stamp({ stamp, viewport, movable, free, inset, selected = false, onSelect, onChange, onRemove, onTransfer }) {
+export default function Stamp({ stamp, viewport, movable, free, inset, editing = false, selected = false, onSelect, onChange, onRemove, onTransfer }) {
   const [src, setSrc] = useState(null);
   const box = stampBox(stamp, viewport);
   const tilted = box.angle % 90 !== 0;
@@ -69,6 +69,8 @@ export default function Stamp({ stamp, viewport, movable, free, inset, selected 
     };
   };
 
+  // With the tools open, their Remove button does this for the picked image, and the corner keeps its dot.
+  const cross = !(editing && selected);
   // The image is turned inside its box, so a quarter turn swaps its sides, and a tilted one is smaller than its box.
   const scale = shown.width / box.width;
   const inner = tilted ? box.size.map((side) => side * scale) : box.angle % 180 ? [shown.height, shown.width] : [shown.width, shown.height];
@@ -94,20 +96,22 @@ export default function Stamp({ stamp, viewport, movable, free, inset, selected 
         )}
         {movable && (
           <>
-            <button
-              type="button"
-              aria-label={`Remove ${stamp.file.name}`}
-              className={`absolute -right-3 -top-3 z-10 flex size-6 items-center justify-center rounded-full border-2 border-white bg-[var(--on-page)] text-sm leading-none text-white focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:size-8 ${selected ? "" : "opacity-0"}`}
-              // Keeps a press here from starting a drag.
-              onPointerDown={(event) => event.stopPropagation()}
-              onClick={onRemove}
-            >
-              ×
-            </button>
+            {cross && (
+              <button
+                type="button"
+                aria-label={`Remove ${stamp.file.name}`}
+                className={`absolute -right-3 -top-3 z-10 flex size-6 items-center justify-center rounded-full border-2 border-white bg-[var(--on-page)] text-sm leading-none text-white focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:size-8 ${selected ? "" : "opacity-0"}`}
+                // Keeps a press here from starting a drag.
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={onRemove}
+              >
+                ×
+              </button>
+            )}
             {/* The remove button has the top right corner. */}
             <ResizeHandles
               bind={bindHere}
-              skip="1,-1"
+              skip={cross ? "1,-1" : undefined}
               shown={selected}
               frame={selected ? "outline-2 outline-[color:var(--on-page)]" : "outline-1 outline-[#8d879d]"}
             />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { cloneElement, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { findMatches, matchBox } from "@/lib/find";
 import { IMAGE_ACCEPT } from "@/lib/image-types";
 import { FILE_ACCEPT } from "@/lib/load-file";
@@ -9,15 +9,17 @@ import { PHONE } from "@/lib/phone";
 import { groupPages } from "@/lib/pages";
 import { placeNotice, stampNotice } from "@/lib/notices";
 import { alignedStamp, canRestack, fanOut, framedStamp, frameFor, pictureViewport, blankPicture, restack, stampForPicture, transferredStamp, turnedPicture, stampFromFile, stampSpare, sizedStamp, turnedStamp } from "@/lib/stamps";
-import BottomSheet from "./BottomSheet";
 import MoveImagePopover from "./MoveImagePopover";
 import MoveSheet from "./MoveSheet";
 import MoveTo from "./MoveTo";
 import PreviewSheet from "./PreviewSheet";
-import TransformControls from "./TransformControls";
+import TransformControls, { toolTile } from "./TransformControls";
 import { flipPicture, flipStamp, liftedPicture, pictureAngle, stampAngle, turnPicture, turnStampTo } from "@/lib/picture-edit";
 import PreviewStrip from "./PreviewStrip";
 import {
+  CheckIcon,
+  MinusIcon,
+  PlusIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -211,9 +213,24 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
   }, []);
   const narrowNow = useRef(narrow);
   narrowNow.current = narrow;
+  // Wider than a phone held upright, the image tools stand beside the page; narrower, they open under it.
+  const [wide, setWide] = useState(() => window.matchMedia("(min-width: 641px)").matches);
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 641px)");
+    const update = () => setWide(query.matches);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  const side = narrow && wide;
+  const [tab, setTab] = useState("image");
   const [findOpen, setFindOpen] = useState(false);
   // The phone's sheet that is open, and the button that opened it.
   const [panel, setPanel] = useState(null);
+  const closeButton = useRef(null);
+  const onPhone = narrow && !wide && panel?.name === "layout";
+  useEffect(() => {
+    if (onPhone) closeButton.current?.focus();
+  }, [onPhone]);
   // A finger that may turn out to be a swipe or a tap.
   const swipe = useRef(null);
   const padding = useRef(PAD_Y);
@@ -725,6 +742,12 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
 
   function onKeyDown(event) {
     const key = event.key.toLowerCase();
+    // Heard here too, because a browser may not let the dialog's own cancel be stopped.
+    if (key === "escape" && sheetOpen) {
+      event.preventDefault();
+      closePanel();
+      return;
+    }
     if ((event.ctrlKey || event.metaKey) && key === "f") {
       event.preventDefault();
       // On a phone the box is not there until search is opened, and it takes the focus itself.
@@ -847,26 +870,9 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
     const next = restack(stamps, id, toFront);
     if (next !== stamps) stamp(current.id, next);
   };
-  // Draws the page itself, a picture or a PDF page's content, over or under the added images.
-  const pageLayer = (
-    <div className="mt-3 grid grid-cols-2 gap-2">
-      <button type="button" className={ctl} title="Draw the picture over the added images" disabled={disabled || !layerFor(null).front} onClick={() => restackBy(null, true)}>
-        To front
-      </button>
-      <button type="button" className={ctl} title="Draw the picture under the added images" disabled={disabled || !layerFor(null).back} onClick={() => restackBy(null, false)}>
-        To back
-      </button>
-    </div>
-  );
-  const keepRatio = (
-    <label className="flex items-center gap-2.5 text-sm text-ink pointer-coarse:min-h-11">
-      <input type="checkbox" className="size-5 accent-accent" checked={locked} onChange={(event) => setLocked(event.target.checked)} />
-      Keep ratio
-    </label>
-  );
   // In the side panel, Keep ratio is a switch that always stands beside the pad, with the two layer buttons in a row under them.
   const layers = (id, over) => (
-    <div role="group" aria-label="Layer" className="mt-2 grid grid-cols-2 gap-2">
+    <div role="group" aria-label="Layer" className="flex flex-col gap-2">
       {[
         [true, "To front", <ToFrontIcon key="front" size={16} />, `Draw ${over} over`],
         [false, "To back", <ToBackIcon key="back" size={16} />, `Draw ${over} under`],
@@ -885,19 +891,30 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
       ))}
     </div>
   );
-  const ratioSwitch = (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={locked}
-      className="group flex min-w-0 flex-1 flex-col items-center justify-center gap-2 rounded-lg text-sm font-medium text-ink"
-      onClick={() => setLocked(!locked)}
-    >
-      Keep ratio
-      <span aria-hidden className="relative h-6 w-10 shrink-0 rounded-full bg-control transition-colors group-aria-checked:bg-accent">
-        <span className="absolute left-0.5 top-0.5 size-5 rounded-full bg-surface transition-transform group-aria-checked:translate-x-4 group-aria-checked:bg-on-accent" />
-      </span>
-    </button>
+  const switchTrack = (
+    <span aria-hidden className="relative h-6 w-10 shrink-0 rounded-full bg-control transition-colors group-aria-checked:bg-accent">
+      <span className="absolute left-0.5 top-0.5 size-5 rounded-full bg-surface transition-transform group-aria-checked:translate-x-4 group-aria-checked:bg-on-accent" />
+    </span>
+  );
+  // The position pad, with Keep ratio to its right and, when there are any, the two layer buttons under that.
+  const besidePad = (pad, layerButtons) => (
+    <div className="mt-3 flex items-stretch gap-3">
+      {pad}
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={locked}
+          // Alone, the word stands over its switch; with the buttons under it, beside it, to save height.
+          className={`group flex items-center text-sm font-medium text-ink ${layerButtons ? "min-h-10 flex-wrap justify-around gap-x-2 gap-y-1 pointer-coarse:min-h-11" : "flex-1 flex-col justify-center gap-2 rounded-lg"}`}
+          onClick={() => setLocked(!locked)}
+        >
+          <span className="whitespace-nowrap">Keep ratio</span>
+          {switchTrack}
+        </button>
+        {layerButtons}
+      </div>
+    </div>
   );
   // The magnifier and Fit: in the top bar, and over the page in full screen.
   const zoomBlock = (className, withFullscreen = false) => (
@@ -922,8 +939,7 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
     </div>
   );
   const count = `${sheets.length} ${sheets.length === 1 ? "page" : "pages"}`;
-  // Shown in the side panel, and on a phone in the Layout sheet.
-  // Resizing without a drag, on a phone: each press is a tenth larger or smaller.
+  // Resizing without a drag: each press is a tenth larger or smaller.
   const sizeRow = (name, smaller, larger) => (
     <div role="group" aria-label={`${name} size`} className="mt-3 grid grid-cols-2 gap-2">
       <button type="button" className={`${ctl} min-h-11`} aria-label={`Make the ${name} smaller`} disabled={disabled || !smaller} onClick={smaller || undefined}>
@@ -960,8 +976,7 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
     if (viewport) stamp(id, page.stamps.map((other) => (other.id === added.id ? turnedStamp(added, viewport, degrees) : other)));
   };
   // The one way back to an image the picture is covering, which cannot be picked.
-  const coveredLayer = stamps.some((added) => added.behind) && pageLayer;
-  const touchHint = <p className="mt-3 hidden text-xs text-muted pointer-coarse:block">Tap the picture on the page, then drag it or its dots.</p>;
+  const coveredLayer = stamps.some((added) => added.behind);
   const hasPicture = isImage && !picked && !fileOf(current).blank;
   // Flip and rotate, for the picture or the picked image. Each change starts from the page as it is kept.
   const keptPage = kept.find((page) => page.id === current.id) ?? current;
@@ -1008,45 +1023,44 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
           onCommit={commit}
         />
       );
+  const resetButton = ({ changed, reset }) => (
+    <button
+      type="button"
+      className="-mr-2 inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-ink hover:bg-tint disabled:text-muted disabled:opacity-60 disabled:hover:bg-transparent pointer-coarse:h-11"
+      aria-label="Reset image"
+      title="Reset image"
+      disabled={disabled || !changed}
+      onClick={() => {
+        setDraft(null);
+        onReplacePage(reset());
+        say("Image reset");
+      }}
+    >
+      <RotateLeftIcon size={14} />
+      Reset
+    </button>
+  );
   // The section's heading, with Reset beside it: it takes off what `changed` says is there.
-  const titleRow = (id, changed, reset) => (
+  const titleRow = (id, state) => (
     <div className="flex items-center justify-between gap-3">
       {/* In the side panel it is the size of the page number's heading above. */}
       <h2 id={id} className={narrow ? heading : "font-display text-base font-bold leading-tight text-ink"}>
         Image
       </h2>
-      <button
-        type="button"
-        className="-mr-2 inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-ink hover:bg-tint disabled:text-muted disabled:opacity-60 disabled:hover:bg-transparent pointer-coarse:h-11"
-        aria-label="Reset image"
-        title="Reset image"
-        disabled={disabled || !changed}
-        onClick={() => {
-          setDraft(null);
-          onReplacePage(reset());
-          say("Image reset");
-        }}
-      >
-        <RotateLeftIcon size={14} />
-        Reset
-      </button>
+      {resetButton(state)}
     </div>
   );
   const unflipped = { flipX: false, flipY: false };
   // The picture as it was added: upright on its page, unmirrored, and where the layout puts it.
-  const pictureTitle = () =>
-    titleRow(
-      "preview-picture",
-      current.place || pictureAngle(current) || current.flipX || current.flipY,
-      () => ({ ...turnPicture(keptPage, 0), ...unflipped, place: undefined }),
-    );
+  const pictureState = () => ({
+    changed: current.place || pictureAngle(current) || current.flipX || current.flipY,
+    reset: () => ({ ...turnPicture(keptPage, 0), ...unflipped, place: undefined }),
+  });
   // An added image keeps where it was put and its size; only its turning and mirroring come off.
-  const imageTitle = () =>
-    titleRow(
-      "preview-image",
-      (stampView && stampAngle(picked, stampView)) || picked.flipX || picked.flipY,
-      () => withPicked((added, viewport) => ({ ...turnStampTo(added, viewport, 0), ...unflipped })),
-    );
+  const imageState = () => ({
+    changed: (stampView && stampAngle(picked, stampView)) || picked.flipX || picked.flipY,
+    reset: () => withPicked((added, viewport) => ({ ...turnStampTo(added, viewport, 0), ...unflipped })),
+  });
   // Add, move and remove, the same three on every screen.
   const pictureActions = (
     <div className="mt-4 grid grid-cols-3 gap-1 border-t border-line pt-3">
@@ -1110,100 +1124,73 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
       </button>
     </div>
   );
-  const pictureSection = hasPicture && (
+  const pictureSection = hasPicture && !narrow && (
       <>
         <section aria-labelledby="preview-picture">
-          {narrow ? (
-            <>
-              {pictureTitle()}
-              {transforms}
-              <div className="mt-3 flex items-start gap-4">
-                <AlignPad cells={cells} columns={padColumns.length} onPick={alignTo} />
-                <div className="min-w-0 pt-1">{keepRatio}</div>
-              </div>
-              {sizeRow("picture", resizePicture(1 / 1.1), resizePicture(1.1))}
-              {coveredLayer}
-              {pictureActions}
-              {touchHint}
-            </>
-          ) : (
-            <>
-              {pictureTitle()}
-              {transforms}
-              <div className="mt-3 flex items-stretch gap-2">
-                <AlignPad cells={cells} columns={padColumns.length} onPick={alignTo} />
-                {ratioSwitch}
-              </div>
-              {sizeRow("picture", resizePicture(1 / 1.1), resizePicture(1.1))}
-              {/* Here only to bring back an image the picture is covering, which cannot be picked. */}
-              {stamps.some((added) => added.behind) && layers(null, "the picture")}
-              {touchHint}
-              {pictureActions}
-            </>
-          )}
+          {titleRow("preview-picture", pictureState())}
+          {transforms}
+          {/* The layer buttons are here only to bring back an image the picture is covering, which cannot be picked. */}
+          {besidePad(<AlignPad cells={cells} columns={padColumns.length} onPick={alignTo} />, coveredLayer && layers(null, "the picture"))}
+          {sizeRow("picture", resizePicture(1 / 1.1), resizePicture(1.1))}
+          {pictureActions}
         </section>
       </>
     );
-  const imageSection = picked && (
+  const imageSection = picked && !narrow && (
       <>
         <section aria-labelledby="preview-image">
-          {imageTitle()}
+          {titleRow("preview-image", imageState())}
           {transforms}
-          {narrow ? (
-            <div className="mt-3 flex items-start gap-4">
-              {stampCells.length > 0 && <AlignPad cells={stampCells} columns={stampColumns.length} onPick={alignStampTo} />}
-              <div className="flex min-w-0 flex-col gap-3 pt-1">{keepRatio}</div>
-            </div>
-          ) : (
-            <>
-              <div className="mt-3 flex items-stretch gap-2">
-                {stampCells.length > 0 && <AlignPad cells={stampCells} columns={stampColumns.length} onPick={alignStampTo} />}
-                {ratioSwitch}
-              </div>
-              {sizeRow("image", resizeImage(1 / 1.1), resizeImage(1.1))}
-              {turnImage}
-              {layers(picked.id, "this image")}
-            </>
-          )}
-          {narrow && (
-            <>
-              {sizeRow("image", resizeImage(1 / 1.1), resizeImage(1.1))}
-              {turnImage}
-            </>
-          )}
-          {narrow ? (
-            <>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                className={ctl}
-                title="Draw this image over the others"
-                disabled={disabled || !layerFor(picked.id).front}
-                onClick={() => restackBy(picked.id, true)}
-              >
-                To front
-              </button>
-              <button
-                type="button"
-                className={ctl}
-                title="Draw this image under the others"
-                disabled={disabled || !layerFor(picked.id).back}
-                onClick={() => restackBy(picked.id, false)}
-              >
-                To back
-              </button>
-            </div>
-            {imageActions}
-            </>
-          ) : (
-            <>
-              {imageActions}
-            </>
-          )}
+          {besidePad(stampCells.length > 0 && <AlignPad cells={stampCells} columns={stampColumns.length} onPick={alignStampTo} />, layers(picked.id, "this image"))}
+          {sizeRow("image", resizeImage(1 / 1.1), resizeImage(1.1))}
+          {turnImage}
+          {imageActions}
         </section>
       </>
     );
+
+  // The phone and tablet controls: the tools, the position, Keep ratio and the three actions.
+  const hasImage = Boolean(picked) || hasPicture;
+  const imageTools = () => {
+    const [name, resize] = picked ? ["image", resizeImage] : ["picture", resizePicture];
+    const sizes = [
+      ["Smaller", <MinusIcon key="less" />, resize(1 / 1.1)],
+      ["Larger", <PlusIcon key="more" />, resize(1.1)],
+    ];
+    const places = picked
+      ? { cells: stampCells, columns: stampColumns.length, onPick: alignStampTo }
+      : { cells, columns: padColumns.length, onPick: alignTo };
+    return (
+      <>
+        {transforms &&
+          cloneElement(transforms, {
+            children: sizes.map(([label, icon, run]) => (
+              <button key={label} type="button" className={toolTile} aria-label={`Make the ${name} ${label.toLowerCase()}`} disabled={disabled || !run} onClick={run || undefined}>
+                {icon}
+                {label}
+              </button>
+            )),
+          })}
+        {besidePad(
+          places.cells.length > 0 && <AlignPad {...places} />,
+          picked ? layers(picked.id, "this image") : coveredLayer && layers(null, "the picture"),
+        )}
+        {picked ? imageActions : pictureActions}
+      </>
+    );
+  };
   const pageTotal = sheets.length;
+  // The tools: always there on a tablet, and on a phone while the Layout button has them open.
+  const sheetOpen = narrow && !side && !presenting && panel?.name === "layout";
+  const editing = narrow && !presenting && (side || sheetOpen);
+  // While they are open the picture drags at once, without being tapped first.
+  const loose = editing ? currentId : unlocked;
+  const closePanel = () => {
+    const { opener } = panel;
+    setPanel(null);
+    // Once the button is back on screen.
+    setTimeout(() => opener?.isConnected && opener.focus());
+  };
   const closeFind = () => {
     setQuery("");
     setFindOpen(false);
@@ -1273,10 +1260,14 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
     </button>
   );
   const phoneBar = (
-    <div hidden={presenting} role="toolbar" aria-label="Page tools" className="grid shrink-0 grid-cols-6 border-t border-line bg-surface px-1 py-1">
+    <div hidden={presenting || sheetOpen} role="toolbar" aria-label="Page tools" className={`grid shrink-0 border-t border-line bg-surface px-1 py-1 ${side ? "grid-cols-5" : "grid-cols-6"}`}>
       {action("Left", "Rotate left", <RotateLeftIcon />, !disabled, () => rotate(currentId, -90))}
       {action("Right", "Rotate right", <RotateRightIcon />, !disabled, () => rotate(currentId, 90))}
-      {action("Layout", "Page layout", <LayoutIcon />, !disabled, (event) => setPanel({ name: "layout", opener: event.currentTarget }), "dialog")}
+      {!side &&
+        action("Layout", "Page layout", <LayoutIcon />, !disabled, (event) => {
+          setTab("image");
+          setPanel({ name: "layout", opener: event.currentTarget });
+        })}
       {action("Image", "Add image", <ImagePlusIcon size={18} />, !disabled && ready, () => addInput.current.click())}
       {action("Move", "Move page", <HashIcon />, !disabled && Boolean(onMoveTo) && pageTotal > 1, (event) => setPanel({ name: "move", opener: event.currentTarget }), "dialog")}
       {action("Delete", "Delete page", <TrashIcon />, !disabled && Boolean(onDelete), removePage)}
@@ -1293,23 +1284,53 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
       +
     </button>
   ) : null;
-  const layoutSheet = panel?.name === "layout" && (
-    <BottomSheet
-      title="Page layout"
-      opener={panel.opener}
-      onClose={() => setPanel(null)}
-      footer={
-        <button type="button" className="flex h-12 w-full items-center justify-center rounded-[10px] bg-accent text-sm font-semibold text-on-accent" onClick={() => setPanel(null)}>
-          Done
-        </button>
-      }
+  const orientation = <ShapeSelect stacked labelled value={sheets[at][0].orientation ?? ""} disabled={disabled} onChange={(next) => shape(currentId, next)} />;
+  // In the flow under the page, not over it, so the page is fitted to what is left and stays in reach.
+  const imageTab = hasImage && tab === "image";
+  const tabButton = (value, label) => (
+    <button
+      type="button"
+      aria-pressed={tab === value}
+      className="h-10 rounded-md px-2.5 text-sm min-[360px]:min-w-[4.5rem] min-[360px]:px-3 font-semibold text-ink/75 aria-pressed:bg-surface aria-pressed:text-ink aria-pressed:shadow-[0_1px_3px_rgba(0,0,0,0.16)]"
+      onClick={() => setTab(value)}
     >
-      <div className="flex flex-col gap-5">
-        <ShapeSelect stacked labelled value={sheets[at][0].orientation ?? ""} disabled={disabled} onChange={(orientation) => shape(currentId, orientation)} />
-        {pictureSection}
-        {imageSection}
+      {label}
+    </button>
+  );
+  const phonePanel = sheetOpen && (
+    <section aria-label="Image and page" className="flex max-h-[55dvh] shrink-0 flex-col rounded-t-[20px] bg-surface pb-[env(safe-area-inset-bottom)] shadow-sheet">
+      <div className="flex shrink-0 items-center gap-2 px-3 pb-2 pt-3 min-[360px]:px-4">
+        {hasImage ? (
+          <div role="group" aria-label="Show" className="flex gap-1 rounded-lg bg-tint p-1">
+            {tabButton("image", "Image")}
+            {tabButton("page", "Page")}
+          </div>
+        ) : (
+          <h2 className={heading}>Page</h2>
+        )}
+        <span className="-ml-2 mr-auto" />
+        {imageTab && resetButton(picked ? imageState() : pictureState())}
+        <button ref={closeButton} type="button" className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent" aria-label="Close panel" onClick={closePanel}>
+          <CheckIcon size={20} />
+        </button>
       </div>
-    </BottomSheet>
+      <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-3 pt-1">{imageTab ? imageTools() : orientation}</div>
+    </section>
+  );
+  const sidePanel = side && !presenting && (
+    <aside aria-label="Image and page" className="flex w-80 shrink-0 flex-col gap-5 overflow-y-auto overscroll-contain bg-surface p-4 [&>*]:shrink-0">
+      <div className="flex flex-col gap-2">
+        <h2 className={heading}>Page layout</h2>
+        {orientation}
+      </div>
+      {hasImage && (
+        <section aria-labelledby="preview-image">
+          {titleRow("preview-image", picked ? imageState() : pictureState())}
+          {imageTools()}
+          <p className="mt-4 text-xs text-muted">Drag the picture or its dots on the page.</p>
+        </section>
+      )}
+    </aside>
   );
   const moveSheet = panel?.name === "move" && (
     <MoveSheet title={`Move page ${at + 1} to`} total={pageTotal} opener={panel.opener} onClose={() => setPanel(null)} onMove={send} />
@@ -1335,16 +1356,17 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
       onClose={(event) => event.target === event.currentTarget && onClose()}
       // Esc leaves full screen first, and only then closes the preview.
       onCancel={(event) => {
-        if (event.target !== event.currentTarget || !presenting) return;
+        if (event.target !== event.currentTarget || (!presenting && !sheetOpen)) return;
         event.preventDefault();
-        setPresenting(false);
+        if (presenting) setPresenting(false);
+        else closePanel();
       }}
       onKeyDown={onKeyDown}
       // Only the backdrop reports the dialog itself as the target.
       onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}
       className={presenting || narrow ? "m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden rounded-none bg-page p-0 text-ink backdrop:bg-transparent" : "m-auto h-[calc(100dvh-1.5rem)] max-h-none w-[calc(100vw-1.5rem)] max-w-[110rem] overflow-hidden rounded-[10px] bg-page p-0 text-ink shadow-sheet backdrop:bg-black/60 lg:h-[calc(100dvh-3rem)] lg:w-[calc(100vw-3rem)]"}
     >
-      <div className={`relative flex h-full flex-col ${narrow ? "pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]" : ""}`}>
+      <div className={`relative flex h-full flex-col ${narrow ? `pt-[env(safe-area-inset-top)] ${sheetOpen ? "" : "pb-[env(safe-area-inset-bottom)]"} pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]` : ""}`}>
         {narrow ? phoneHeader : (
         <header hidden={presenting} className="flex min-h-16 shrink-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-line px-3 py-2 min-[900px]:gap-x-3 min-[900px]:px-5">
           <p className="order-1 mr-auto flex min-w-0 items-baseline gap-3 min-[900px]:order-none" title={title}>
@@ -1413,8 +1435,11 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
           </div>
         )}
 
+        {/* On a tablet the tools stand beside the page; everywhere else these two wrappers are not there. */}
+        <div className={side ? "flex min-h-0 flex-1" : "contents"}>
+        <div className={side ? "flex min-h-0 min-w-0 flex-1 flex-col" : "contents"}>
         <div className={`flex min-h-0 flex-1 flex-col ${narrow ? "overflow-hidden" : `overflow-y-auto min-[900px]:grid min-[900px]:overflow-hidden ${presenting ? "min-[900px]:grid-cols-1" : "min-[900px]:grid-cols-[128px_minmax(0,1fr)_264px]"}`}`}>
-          <div hidden={presenting} className={narrow ? "order-2 flex shrink-0 items-center bg-surface" : "flex shrink-0 items-center gap-2 border-b border-line px-2 min-[900px]:min-h-0 min-[900px]:flex-col min-[900px]:items-stretch min-[900px]:gap-0 min-[900px]:border-b-0 min-[900px]:border-r min-[900px]:px-0"}>
+          <div hidden={presenting || sheetOpen} className={narrow ? "order-2 flex shrink-0 items-center bg-surface" : "flex shrink-0 items-center gap-2 border-b border-line px-2 min-[900px]:min-h-0 min-[900px]:flex-col min-[900px]:items-stretch min-[900px]:gap-0 min-[900px]:border-b-0 min-[900px]:border-r min-[900px]:px-0"}>
             <PreviewStrip
               sheets={sheets}
               at={at}
@@ -1465,7 +1490,7 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
                     }
                     // A second finger makes it a pinch, and an added image or an unlocked picture has its own drag.
                     swipe.current =
-                      narrow && event.isPrimary && !event.target.closest("[data-stamp]") && (!unlocked || event.target.closest("[data-item]")?.dataset.item !== unlocked)
+                      narrow && event.isPrimary && !event.target.closest("[data-stamp]") && (!loose || event.target.closest("[data-item]")?.dataset.item !== loose)
                         ? { id: event.pointerId, x: event.clientX, y: event.clientY }
                         : null;
                     fingers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -1549,7 +1574,8 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
                           if (id !== currentId) onCurrent(id);
                         }}
                         movable={!disabled && !presenting}
-                        unlocked={unlocked}
+                        unlocked={loose}
+                        editing={editing}
                         onUnlock={setUnlocked}
                         free={!locked}
                         onPlace={place}
@@ -1686,6 +1712,10 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
         </div>
 
         {narrow && phoneBar}
+        </div>
+        {sidePanel}
+        </div>
+        {phonePanel}
 
         <input
           ref={pagesInput}
@@ -1719,7 +1749,7 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
         />
 
         {/* Always present, so that screen readers hear each new message. */}
-        <div role="status" className={`pointer-events-none absolute inset-x-0 flex justify-center ${narrow ? (presenting ? "bottom-20" : "bottom-40 short:bottom-28") : "bottom-20"}`}>
+        <div role="status" className={`pointer-events-none absolute inset-x-0 flex justify-center ${narrow ? (presenting ? "bottom-20" : sheetOpen ? "top-16" : "bottom-40 short:bottom-28") : "bottom-20"}`} style={side && !presenting ? { right: "20rem" } : undefined}>
           {notice && (
             <p className="pointer-events-auto flex items-center gap-2 rounded bg-ink px-2.5 py-1 text-xs text-surface shadow-sheet">
               {notice.text}
@@ -1756,7 +1786,6 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
             {hint && <p className="rounded-full bg-ink/80 px-3 py-1 text-xs text-surface">← → change page · Esc leaves full screen</p>}
           </div>
         )}
-        {narrow && layoutSheet}
         {narrow && moveSheet}
       </div>
     </dialog>
