@@ -165,7 +165,7 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
     const natural = meta.page.getViewport({ scale: 1, rotation });
     viewport = meta.page.getViewport({ scale: width / natural.width, rotation });
   }
-  const outline = chosen ? "outline-2 outline-dashed outline-[color:var(--on-page)]" : "outline-1 outline-dashed outline-[#8d879d]";
+  const frame = chosen ? "outline-2 outline-[color:var(--on-page)]" : "outline-1 outline-[#8d879d]";
   const pdfStamp = (stamp) => (
     <Stamp
       key={stamp.id}
@@ -187,7 +187,7 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
       {hit && <Guides guides={guides} hit={hit} bounds={cell} />}
       <div
         data-item={page.id}
-        className={`absolute ${grabbable && movable ? `group cursor-move select-none ${outline}` : ""} ${grabbable && touchMoving ? "touch-none" : ""}`}
+        className={`absolute ${grabbable && movable ? "group cursor-move select-none" : ""} ${grabbable && touchMoving ? "touch-none" : ""}`}
         style={shown}
         {...(grabbable ? dragBind() : {})}
         // A click is a tap: a swipe that scrolls ends without one.
@@ -196,7 +196,7 @@ function PreviewItem({ page, file, meta, box, cell, area, fitted, free, near, ch
         {/* Added images marked behind sit under the page, which is blended over them so that its white lets them show. */}
         {!image && stamps.filter((stamp) => stamp.behind).map(pdfStamp)}
         <div ref={holder} style={own} className={`size-full ${!image && stamps.some((stamp) => stamp.behind) ? "pointer-events-none mix-blend-multiply" : ""}`} />
-        {grabbable && movable && <ResizeHandles bind={bind} touch={touchMoving} />}
+        {grabbable && movable && <ResizeHandles bind={bind} touch={touchMoving} frame={frame} />}
         {!image && stamps.filter((stamp) => !stamp.behind).map(pdfStamp)}
         {highlights.map((mark) => (
           <span

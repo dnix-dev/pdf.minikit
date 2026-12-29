@@ -78,7 +78,7 @@ export default function Stamp({ stamp, viewport, movable, free, inset, selected 
       {hit && <Guides guides={guides} hit={hit} bounds={bounds} />}
       <div
         data-stamp={stamp.id}
-        className={`group absolute ${movable ? `cursor-move touch-none select-none outline-dashed ${selected ? "outline-2 outline-[color:var(--on-page)]" : "outline-1 outline-[#8d879d]"}` : ""}`}
+        className={`group absolute ${movable ? "cursor-move touch-none select-none" : ""}`}
         style={{ left: shown.left, top: shown.top, width: shown.width, height: shown.height }}
         {...bindHere()}
       >
@@ -105,7 +105,12 @@ export default function Stamp({ stamp, viewport, movable, free, inset, selected 
               ×
             </button>
             {/* The remove button has the top right corner. */}
-            <ResizeHandles bind={bindHere} skip="1,-1" shown={selected} />
+            <ResizeHandles
+              bind={bindHere}
+              skip="1,-1"
+              shown={selected}
+              frame={selected ? "outline-2 outline-[color:var(--on-page)]" : "outline-1 outline-[#8d879d]"}
+            />
           </>
         )}
       </div>

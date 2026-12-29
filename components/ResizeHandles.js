@@ -17,11 +17,12 @@ const HANDLES = [
 /**
  * The dots on the sides and corners of a box that resize it. `bind` comes from useDragResize;
  * `skip` leaves out one direction, where something else sits.
+ * `frame`, when given, styles a broken line round the box that shows only when the dots do.
  * `touch`, when given, says whether the dots show on a touch screen, whatever was pressed.
  * The dots show while the box, which needs the `group` class, is hovered, or after it
  * was last pressed, until a press elsewhere.
  */
-export default function ResizeHandles({ bind, skip, shown = false, touch }) {
+export default function ResizeHandles({ bind, skip, shown = false, touch, frame }) {
   const holder = useRef(null);
   const [active, setActive] = useState(false);
   useEffect(() => {
@@ -31,14 +32,18 @@ export default function ResizeHandles({ bind, skip, shown = false, touch }) {
     return () => document.removeEventListener("pointerdown", press, true);
   }, []);
 
+  // The dots, and the broken line round the box, show and hide together.
+  const visible = `${active || shown ? "" : "invisible group-hover:visible"} ${touch === undefined ? "" : touch ? "pointer-coarse:!visible" : "pointer-coarse:!invisible"}`;
+
   return (
     <span ref={holder} className="contents">
+      {frame && <span aria-hidden="true" className={`pointer-events-none absolute inset-0 outline-dashed ${frame} ${visible}`} />}
       {HANDLES.filter(([x, y]) => `${x},${y}` !== skip).map(([x, y, cursor]) => (
         <span
           key={`${x},${y}`}
           title="Drag to resize"
           data-resize={`${x},${y}`}
-          className={`absolute z-10 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[var(--on-page)] pointer-coarse:size-5 pointer-coarse:touch-none ${active || shown ? "" : "invisible group-hover:visible"} ${touch === undefined ? "" : touch ? "pointer-coarse:!visible" : "pointer-coarse:!invisible"} ${cursor}`}
+          className={`absolute z-10 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[var(--on-page)] pointer-coarse:size-5 pointer-coarse:touch-none ${visible} ${cursor}`}
           style={{ left: `${(x + 1) * 50}%`, top: `${(y + 1) * 50}%` }}
           {...bind([x, y])}
         />
