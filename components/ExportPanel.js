@@ -10,7 +10,7 @@ import { parseRanges } from "@/lib/ranges";
 import BottomSheet from "./BottomSheet";
 import Dropdown from "./Dropdown";
 import FoldSection, { useOpen } from "./FoldSection";
-import PageTextFields from "./PageTextFields";
+import PageTextFields, { PageTextHeading } from "./PageTextFields";
 
 const button = "rounded px-3 py-2 text-sm font-medium disabled:opacity-40 pointer-coarse:min-h-11";
 const primary = `${button} bg-accent text-on-accent`;
@@ -67,6 +67,12 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
   const input = useRef(null);
   const [detailsOpen, setDetailsOpen] = useOpen("details", false);
   const [textOpen, setTextOpen] = useOpen("page-text", false);
+  // The first page's size in points, for the small page in the numbers and watermark section. An image's is taken as A4.
+  const lead = sheets[0]?.[0];
+  const own = lead && files.find((file) => file.id === lead.fileId)?.sizes?.[lead.index];
+  const sample = !own ? [595, 842] : lead.rotation % 180 ? [own[1], own[0]] : own;
+  const textFields = () => <PageTextFields value={pageTextValue} onChange={onPageText} sample={sample} total={Math.max(1, sheets.length)} />;
+  const textHeading = () => <PageTextHeading value={pageTextValue} total={Math.max(1, sheets.length)} open={textOpen} />;
   const [open, setOpen] = useOpen("export", false);
   const detailsBox = useRef(null);
   const titleInput = useRef(null);
@@ -325,13 +331,10 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
                   Reset to {source ? fileName(source) : "None"}
                 </button>
               )}
-              <button type="button" className="flex h-11 w-full items-center justify-between text-sm font-semibold" aria-expanded={textOpen} onClick={() => setTextOpen(!textOpen)}>
-                Page numbers and watermark
-                <span aria-hidden className={`flex transition-transform ${textOpen ? "rotate-180" : ""}`}>
-                  <ChevronDownIcon size={16} />
-                </span>
+              <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2 text-left" aria-expanded={textOpen} onClick={() => setTextOpen(!textOpen)}>
+                {textHeading()}
               </button>
-              {textOpen && <PageTextFields value={pageTextValue} onChange={onPageText} />}
+              {textOpen && textFields()}
             </div>
           </BottomSheet>
         )}
@@ -422,7 +425,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
           </button>
         </div>
         {/* Room for a few fields at once, however short the window. */}
-        <FoldSection name="export" title="Export" state={[open, setOpen]} className="min-[900px]:open:!min-h-72">
+        <FoldSection name="export" title="Export" pinned state={[open, setOpen]} className="min-[900px]:!min-h-72">
           <div className="space-y-3 px-4 pb-4">
             {/* The outer box keeps the spacing, so that the inner one can reach past it. */}
             <div>
@@ -488,7 +491,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
               ))}
             </div>
             {/* The margins keep it clear of the sticky heading above, and on phones of the footer below. */}
-            <details ref={detailsBox} open={detailsOpen} className="group scroll-mt-14 border-t border-line pt-3 max-[899px]:scroll-mb-40">
+            <details ref={detailsBox} open={detailsOpen} className="group scroll-mt-2 border-t border-line pt-3 max-[899px]:scroll-mb-40">
               <summary
                 className="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden pointer-coarse:min-h-11"
                 onClick={(event) => {
@@ -540,7 +543,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
                 )}
               </div>
             </details>
-            <details open={textOpen} className="group scroll-mt-14 border-t border-line pt-3 max-[899px]:scroll-mb-40">
+            <details open={textOpen} className="border-t border-line pt-3">
               <summary
                 className="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden pointer-coarse:min-h-11"
                 onClick={(event) => {
@@ -548,14 +551,9 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
                   setTextOpen(!textOpen);
                 }}
               >
-                <span className="text-[13px] font-semibold">Page numbers and watermark</span>
-                <span aria-hidden className="ml-auto flex transition-transform group-open:rotate-180">
-                  <ChevronDownIcon size={16} />
-                </span>
+                {textHeading()}
               </summary>
-              <div className="pt-2.5">
-                <PageTextFields value={pageTextValue} onChange={onPageText} />
-              </div>
+              <div className="pt-2.5">{textFields()}</div>
             </details>
           </div>
         </FoldSection>

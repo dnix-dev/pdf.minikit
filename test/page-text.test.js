@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasPageText, imageMark, NO_PAGE_TEXT, pageText, placeOnPage, printable } from "../lib/page-text.js";
+import { hasPageText, imageMark, NO_PAGE_TEXT, pageText, pageTextSummary, placeOnPage, printable } from "../lib/page-text.js";
 
 const widthOf = (text) => text.length * 0.5;
 const page = { width: 600, height: 800 };
@@ -44,4 +44,10 @@ test("a watermark image sits in the middle, within its share of the page, in its
   assert.equal(hasPageText(settings), true);
   assert.deepEqual(imageMark(page, settings), { x: 150, y: 362.5, width: 300, height: 75, opacity: 0.25 });
   assert.equal(imageMark(page, NO_PAGE_TEXT), null);
+});
+
+test("the shut section says what is set in one line", () => {
+  assert.equal(pageTextSummary(NO_PAGE_TEXT, 5), "None");
+  assert.equal(pageTextSummary({ numbers: "bottom-right", ofTotal: true, watermark: " Confidential " }, 5), "Bottom right · 1 of 5 · “Confidential”");
+  assert.equal(pageTextSummary({ numbers: "none", ofTotal: true, watermark: "", image: {} }, 5), "Image");
 });
