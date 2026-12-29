@@ -58,6 +58,12 @@ export const ChevronUpIcon = make(<path d="m6 15 6-6 6 6" />);
 export const ChevronDownIcon = make(<path d="m6 9 6 6 6-6" />);
 export const ChevronLeftIcon = make(<path d="m15 6-6 6 6 6" />);
 export const ChevronRightIcon = make(<path d="m9 6 6 6-6 6" />);
+export const RulerIcon = make(
+  <>
+    <rect x="2" y="8" width="20" height="8" rx="1.5" />
+    <path d="M6 8v3M10 8v4M14 8v3M18 8v4" />
+  </>,
+);
 export const MinusIcon = make(<path d="M5 12h14" />);
 export const PlusIcon = make(<path d="M12 5v14M5 12h14" />);
 export const CheckIcon = make(<path d="m5 12.5 4.5 4.5L19 7.5" />);

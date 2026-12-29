@@ -110,6 +110,24 @@ test("the size buttons keep an added image's shape and keep it on the page", asy
   assert.equal(sizedStamp({ ...corner, cx: 500, cy: 500, width: 1000, height: 500 }, page, 1.1).changes, false);
 });
 
+test("an added image takes a typed size, about its middle and kept on the page", async () => {
+  const { resizedStamp } = await import("../lib/stamps.js");
+  const page = pictureViewport(1000, 500);
+  const added = { cx: 500, cy: 500, width: 200, height: 100, turn: 0 };
+  const box = stampBox(resizedStamp(added, page, 300, 100), page);
+  near(box.width, 300);
+  near(box.height, 100);
+  near(box.left, 350);
+  // Larger than the page is cut to it, and it is moved back on.
+  const all = stampBox(resizedStamp({ ...added, cx: 950 }, page, 5000, 100), page);
+  near(all.width, 1000);
+  near(all.left, 0);
+  // Turned a quarter, the width asked for is still the width seen.
+  const turned = stampBox(resizedStamp({ ...added, turn: 90 }, page, 100, 250), page);
+  near(turned.width, 100);
+  near(turned.height, 250);
+});
+
 test("an added image turns by itself, stays on the page, and exports turned", async () => {
   const { turnedStamp, transferredStamp } = await import("../lib/stamps.js");
   const { picturePlacement } = await import("../lib/stamp-pdf.js");

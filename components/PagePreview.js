@@ -9,8 +9,9 @@ import { marginKey, pdfInset } from "@/lib/margins";
 import { PHONE } from "@/lib/phone";
 import { groupPages } from "@/lib/pages";
 import { placeNotice, stampNotice } from "@/lib/notices";
-import { alignedStamp, canRestack, fanOut, framedStamp, frameFor, pictureViewport, blankPicture, restack, stampForPicture, transferredStamp, turnedPicture, stampFromFile, stampSpare, sizedStamp, turnedStamp } from "@/lib/stamps";
+import { alignedStamp, canRestack, fanOut, framedStamp, frameFor, pictureViewport, blankPicture, restack, stampForPicture, transferredStamp, turnedPicture, stampFromFile, stampSpare, sizedStamp, turnedStamp, resizedStamp, stampBox } from "@/lib/stamps";
 import MoveImagePopover from "./MoveImagePopover";
+import SizeFields from "./SizeFields";
 import MoveSheet from "./MoveSheet";
 import MoveTo from "./MoveTo";
 import PreviewSheet from "./PreviewSheet";
@@ -20,6 +21,7 @@ import PreviewStrip from "./PreviewStrip";
 import {
   CheckIcon,
   MinusIcon,
+  RulerIcon,
   PlusIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
@@ -1005,6 +1007,48 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
     const sized = sizedStamp(picked, viewport, factor);
     return sized.changes ? () => stamp(currentId, stamps.map((other) => (other.id === picked.id ? sized.stamp : other))) : null;
   };
+  const [unit, setUnit] = useState("mm");
+  // The boxes for an exact size are put away until the ruler is pressed.
+  const [sizing, setSizing] = useState(false);
+  /** The chosen image's size in points as it comes out on the page, how large it can be, and how to set it. */
+  const exactSize = () => {
+    const meta = metas.current.get(keyOf(current));
+    if (!meta) return null;
+    const sideways = current.rotation % 180 !== 0;
+    const [width, height] = sideways ? [meta.height, meta.width] : [meta.width, meta.height];
+    const shaped = layoutFor(sheets[at][0], layout);
+    if (picked) {
+      if (!stampView) return null;
+      // A PDF page given a margin or another shape is drawn smaller, and the images on it with it.
+      const refit = !isImage && sheetFor(width, height, false, shaped, likes.get(current.id));
+      const shrink = refit ? refit.box.width / width : 1;
+      const box = stampBox(picked, stampView);
+      return {
+        key: picked.id,
+        width: box.width * shrink,
+        height: box.height * shrink,
+        most: [stampView.width * shrink, stampView.height * shrink],
+        onSize: (across, down) => {
+          const next = resizedStamp(picked, stampView, across / shrink, down / shrink);
+          stamp(currentId, stamps.map((other) => (other.id === picked.id ? next : other)));
+        },
+      };
+    }
+    const sheetWith = (own) => sheetFor(width, height, true, shaped, likes.get(current.id), own);
+    const [laid, fitted] = [sheetWith(current.place), sheetWith(undefined)];
+    if (!laid?.box || !fitted?.box) return null;
+    return {
+      key: current.id,
+      width: laid.box.width,
+      height: laid.box.height,
+      most: laid.page,
+      onSize: (across, down) => {
+        const scale = across / fitted.box.width;
+        const stretch = down / (fitted.box.height * scale);
+        place(currentId, { ...current.place, scale, stretch: Math.abs(stretch - 1) > 0.001 ? stretch : undefined });
+      },
+    };
+  };
   /** Turns one added image on a page a quarter turn, without turning the page. */
   const turnStamp = (id, added, degrees = 90) => {
     const page = pageOf(id);
@@ -1167,16 +1211,30 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
         <Icon size={18} />
       </button>
     );
+    const exact = exactSize();
     return (
       <div className="flex flex-col gap-2">
         {transforms}
         <div role="group" aria-label={`${name} size`} className="flex items-center justify-between gap-3 text-sm font-medium text-ink">
           Size
+          {exact && (
+            <button
+              type="button"
+              className="ml-auto flex size-11 items-center justify-center rounded-xl text-ink hover:bg-tint aria-expanded:bg-tint"
+              aria-label="Exact size"
+              title={narrow ? undefined : "Exact size"}
+              aria-expanded={sizing}
+              onClick={() => setSizing(!sizing)}
+            >
+              <RulerIcon size={18} />
+            </button>
+          )}
           <span className="flex divide-x divide-line rounded-xl bg-tint">
             {step("smaller", MinusIcon, resize(1 / 1.1))}
             {step("larger", PlusIcon, resize(1.1))}
           </span>
         </div>
+        {sizing && exact && <SizeFields {...exact} key={exact.key} locked={locked} unit={unit} onUnit={setUnit} disabled={disabled} />}
         <button type="button" role="switch" aria-checked={locked} className="group flex h-11 w-full items-center justify-between gap-3 text-sm font-medium text-ink" onClick={() => setLocked(!locked)}>
           Keep ratio
           {switchTrack}
