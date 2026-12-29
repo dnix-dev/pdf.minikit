@@ -835,9 +835,9 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
       Keep ratio
     </label>
   );
-  // In the side panel, the two layer buttons stand beside the pad, and Keep ratio is a switch.
+  // In the side panel, Keep ratio is a switch that always stands beside the pad, with the two layer buttons in a row under them.
   const layers = (id, over) => (
-    <div role="group" aria-label="Layer" className="flex min-w-0 flex-1 flex-col gap-2">
+    <div role="group" aria-label="Layer" className="mt-2 grid grid-cols-2 gap-2">
       {[
         [true, "To front", <ToFrontIcon key="front" size={16} />, `Draw ${over} over`],
         [false, "To back", <ToBackIcon key="back" size={16} />, `Draw ${over} under`],
@@ -845,7 +845,7 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
         <button
           key={name}
           type="button"
-          className="flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-tint px-2 text-[13px] font-medium text-ink hover:bg-well/60 disabled:opacity-40 pointer-coarse:min-h-11"
+          className="flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-lg bg-tint px-1 text-[13px] font-medium text-ink hover:bg-well/60 disabled:opacity-40 pointer-coarse:min-h-11"
           title={title}
           disabled={disabled || !layerFor(id)[toFront ? "front" : "back"]}
           onClick={() => restackBy(id, toFront)}
@@ -861,7 +861,7 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
       type="button"
       role="switch"
       aria-checked={locked}
-      className="group mt-3 flex min-h-9 w-full items-center justify-between gap-3 rounded-lg text-left text-sm font-medium text-ink pointer-coarse:min-h-11"
+      className="group flex min-w-0 flex-1 flex-col items-center justify-center gap-2 rounded-lg text-sm font-medium text-ink"
       onClick={() => setLocked(!locked)}
     >
       Keep ratio
@@ -1052,10 +1052,10 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
               {transforms}
               <div className="mt-3 flex items-stretch gap-2">
                 <AlignPad cells={cells} columns={padColumns.length} onPick={alignTo} />
-                {/* Here only to bring back an image the picture is covering, which cannot be picked. */}
-                {stamps.some((added) => added.behind) && layers(null, "the picture")}
+                {ratioSwitch}
               </div>
-              {ratioSwitch}
+              {/* Here only to bring back an image the picture is covering, which cannot be picked. */}
+              {stamps.some((added) => added.behind) && layers(null, "the picture")}
               {touchHint}
               <div className="mt-4 grid grid-cols-2 gap-1 border-t border-line pt-3">
                 <button type="button" className={tile} title="Add an image on top of this picture" disabled={disabled || !ready} onClick={() => addInput.current.click()}>
@@ -1097,9 +1097,9 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
             <>
               <div className="mt-3 flex items-stretch gap-2">
                 {stampCells.length > 0 && <AlignPad cells={stampCells} columns={stampColumns.length} onPick={alignStampTo} />}
-                {layers(picked.id, "this image")}
+                {ratioSwitch}
               </div>
-              {ratioSwitch}
+              {layers(picked.id, "this image")}
             </>
           )}
           {narrow && sizeRow("image", resizeImage(1 / 1.1), resizeImage(1.1))}
