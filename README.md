@@ -14,7 +14,7 @@ Combine, split, reorder and lay out PDFs, images and documents in your browser, 
 
 Before you share an export, check its title, author, subject and keywords: they start as a source PDF's own. The site's host can see that you visited, as with any website, but not your files.
 
-![The workspace, with two pages selected](docs/screenshots/workspace.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/workspace-dark.png"><img alt="The workspace, with page numbers and a watermark on every page and two pages selected" src="docs/screenshots/workspace.png"></picture>
 
 ## What it does
 
@@ -40,11 +40,13 @@ Removing a whole file, the page size, margin and image quality settings, and spl
 
 | Preview | Full screen |
 | --- | --- |
-| ![The preview with the page tools](docs/screenshots/preview.png) | ![Full screen, with one toolbar](docs/screenshots/fullscreen.png) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/preview-dark.png"><img alt="The preview with the page tools" src="docs/screenshots/preview.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/fullscreen-dark.png"><img alt="Full screen, with one toolbar" src="docs/screenshots/fullscreen.png"></picture> |
 
-The app has a dark theme as well:
+Page numbers and a watermark are set in the side panel:
 
-![The preview in the dark theme](docs/screenshots/preview-dark.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/numbers-dark.png"><img alt="The page number and watermark settings, with the pages showing both" src="docs/screenshots/numbers.png"></picture>
+
+The app has light and dark themes, and these screenshots follow your GitHub theme.
 
 ## Limits
 
