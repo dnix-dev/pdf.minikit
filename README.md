@@ -91,6 +91,12 @@ Import the repository, and Vercel builds it with `npm run build`. [vercel.json](
 
 `PRODUCT.md` describes who the app is for and what it promises.
 
+## How it was built
+
+Built with AI assistance: I directed the features, design and privacy decisions, and used an AI coding tool to write much of the code.
+
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
+
+The fonts have their own licence, the SIL Open Font License: [Bricolage Grotesque](app/fonts/OFL-bricolage-grotesque.txt) and [IBM Plex Sans](app/fonts/OFL-ibm-plex-sans.txt).
