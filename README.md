@@ -94,3 +94,5 @@ Import the repository, and Vercel builds it with `npm run build`. [vercel.json](
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
+
+The fonts have their own licence, the SIL Open Font License: [Bricolage Grotesque](app/fonts/OFL-bricolage-grotesque.txt) and [IBM Plex Sans](app/fonts/OFL-ibm-plex-sans.txt).
