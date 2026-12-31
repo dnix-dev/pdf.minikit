@@ -18,7 +18,8 @@ export default function BottomSheet({ title, onClose, opener, footer, children }
   useEffect(() => {
     const element = dialog.current;
     if (!element.open) element.showModal();
-    element.querySelector("[data-autofocus]")?.focus();
+    // The sheet itself, unless a field asks: a phone would otherwise draw a focus box round the handle.
+    (element.querySelector("[data-autofocus]") ?? element).focus();
     return () => {
       element.close();
       if (opener?.isConnected) opener.focus();
@@ -54,6 +55,8 @@ export default function BottomSheet({ title, onClose, opener, footer, children }
   return (
     <dialog
       ref={dialog}
+      tabIndex={-1}
+      data-no-outline
       aria-label={title}
       onCancel={(event) => {
         event.preventDefault();
@@ -74,7 +77,9 @@ export default function BottomSheet({ title, onClose, opener, footer, children }
         <button
           type="button"
           aria-label="Close"
-          className="flex h-10 w-full shrink-0 touch-none items-center justify-center"
+          // Keyboard focus rings the handle that is seen, not the whole width.
+          data-no-outline
+          className="group/handle flex h-10 w-full shrink-0 touch-none items-center justify-center"
           onClick={onClose}
           onPointerDown={(event) => {
             from.current = event.clientY;
@@ -84,9 +89,9 @@ export default function BottomSheet({ title, onClose, opener, footer, children }
           onPointerUp={release}
           onPointerCancel={release}
         >
-          <span aria-hidden className="h-1 w-9 rounded-full bg-control" />
+          <span aria-hidden className="h-1 w-9 rounded-full bg-control group-focus-visible/handle:outline-2 group-focus-visible/handle:outline-offset-4 group-focus-visible/handle:outline-accent-fg" />
         </button>
-        <h2 className="shrink-0 px-4 pb-3 font-display text-lg font-bold leading-tight">{title}</h2>
+        <h2 className="shrink-0 px-4 pb-3 pt-1 font-display text-lg font-bold leading-tight">{title}</h2>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 pt-0.5">{children}</div>
         <div className="shrink-0 space-y-2 px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] short:pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-1">{footer}</div>
       </div>
