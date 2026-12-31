@@ -30,6 +30,8 @@ export const metadata = {
   title: TITLE,
   description: DESCRIPTION,
   applicationName: NAME,
+  // The name under the icon once an iPhone or iPad has added the app to its Home Screen.
+  appleWebApp: { title: NAME },
   category: "productivity",
   keywords: ["private PDF tool", "merge PDF", "split PDF", "combine PDF without upload", "offline PDF editor", "images to PDF"],
   robots: { index: true, follow: true },

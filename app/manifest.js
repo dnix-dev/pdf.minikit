@@ -5,7 +5,7 @@ const base = process.env.NEXT_PUBLIC_BASE_PATH || "";
 export default function manifest() {
   return {
     name: "PDF minikit",
-    short_name: "minikit",
+    short_name: "PDF minikit",
     description: "Privacy-first PDF merger and splitter for sensitive and confidential files. Nothing is uploaded.",
     start_url: `${base}/`,
     scope: `${base}/`,
