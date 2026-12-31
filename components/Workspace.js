@@ -34,6 +34,7 @@ import { liftedPicture } from "@/lib/picture-edit";
 import Cat from "./Cat";
 import CatTest from "./CatTest";
 import Logo from "./Logo";
+import BackToTop from "./BackToTop";
 import AddTile from "./AddTile";
 import Tooltips from "./Tooltips";
 import CatWheel from "./CatWheel";
@@ -1137,11 +1138,12 @@ export default function Workspace() {
             )}
 
             <div className="relative min-h-0 flex-1 bg-surface shadow-sheet">
+              {narrow && <BackToTop target={sheetScroll} className="absolute bottom-3 right-3" />}
               <span aria-hidden className="pointer-events-none absolute max-[899px]:hidden phone:hidden left-2.5 top-2.5 z-10 size-4 border-b border-r border-control" />
               <span aria-hidden className="pointer-events-none absolute max-[899px]:hidden phone:hidden right-2.5 top-2.5 z-10 size-4 border-b border-l border-control" />
               <span aria-hidden className="pointer-events-none absolute max-[899px]:hidden phone:hidden bottom-2.5 left-2.5 z-10 size-4 border-r border-t border-control" />
               <span aria-hidden className="pointer-events-none absolute max-[899px]:hidden phone:hidden bottom-2.5 right-2.5 z-10 size-4 border-l border-t border-control" />
-              <div ref={sheetScroll} data-sheet className="p-3 phone:absolute phone:inset-0 phone:overflow-y-auto phone:overscroll-contain min-[900px]:absolute min-[900px]:inset-0 min-[900px]:overflow-y-auto min-[900px]:overscroll-contain min-[900px]:p-7 phone:!p-3">
+              <div ref={sheetScroll} data-sheet className="p-3 phone:absolute phone:inset-0 phone:overflow-y-auto phone:overscroll-contain min-[900px]:absolute min-[900px]:inset-0 min-[900px]:overflow-y-auto min-[900px]:overscroll-contain min-[900px]:p-7 phone:!p-3 phone:!pb-24">
                 <DndContext
                   id="pages"
                   sensors={sensors}
@@ -1321,7 +1323,7 @@ export default function Workspace() {
         />
       )}
 
-      <footer className={`mt-auto flex flex-wrap items-center gap-x-6 gap-y-2 text-sm [@media(max-height:640px)]:py-2 [@media(max-height:640px)]:lg:min-h-0 ${hasWork ? "justify-end py-3 phone:hidden" : "justify-between py-5 lg:min-h-20 phone:flex-col phone:!items-stretch phone:!gap-1 phone:!py-2"}`}>
+      <footer className={`mt-auto flex flex-wrap items-center gap-x-6 gap-y-2 text-sm [@media(max-height:640px)]:py-2 [@media(max-height:640px)]:lg:min-h-0 ${hasWork ? "justify-end py-3 phone:hidden" : "justify-between py-5 lg:min-h-20 phone:flex-col phone:!items-stretch phone:!gap-1 phone:!pb-16 phone:!pt-2"}`}>
         {!hasWork && (
           <p className="phone:text-balance phone:text-center phone:text-[13px]">
             <strong className="font-semibold">Files never leave your device.</strong> Turn off your Wi-Fi and try it.
@@ -1362,6 +1364,7 @@ export default function Workspace() {
           )}
         </div>
       </footer>
+      {narrow && !hasWork && <BackToTop className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))]" />}
     </main>
     </>
   );

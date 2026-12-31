@@ -88,7 +88,7 @@ export default function BottomSheet({ title, onClose, opener, footer, children }
         </button>
         <h2 className="shrink-0 px-4 pb-3 font-display text-lg font-bold leading-tight">{title}</h2>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 pt-0.5">{children}</div>
-        <div className="shrink-0 space-y-2 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1">{footer}</div>
+        <div className="shrink-0 space-y-2 px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] short:pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-1">{footer}</div>
       </div>
     </dialog>
   );

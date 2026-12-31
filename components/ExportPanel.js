@@ -238,7 +238,7 @@ export default function ExportPanel({ pages, sheets, files, selected, busy, onPr
     const outline = `${big} border border-control bg-surface text-ink`;
     return (
       <>
-        <div className="shrink-0 space-y-2 border-t border-line bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] short:space-y-1.5 short:pt-1.5 short:pb-1.5">
+        <div className="shrink-0 space-y-2 border-t border-line bg-surface px-4 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] short:space-y-1.5 short:pt-1.5 short:pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
           {status}
           {chosen.length > 0 ? (
             <>
