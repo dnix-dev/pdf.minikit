@@ -1359,7 +1359,7 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
     </button>
   );
   const phoneBar = (
-    <div hidden={presenting || sheetOpen} role="toolbar" aria-label="Page tools" className={`grid shrink-0 border-t border-line bg-surface px-1 py-1 ${side ? "grid-cols-2" : "grid-cols-4"}`}>
+    <div hidden={presenting || sheetOpen} role="toolbar" aria-label="Page tools" className={`grid shrink-0 border-t border-line bg-surface px-1 pt-1 pb-[calc(1rem+env(safe-area-inset-bottom))] short:pb-[calc(0.25rem+env(safe-area-inset-bottom))] ${side ? "grid-cols-2" : "grid-cols-4"}`}>
       {!side &&
         action("Layout", "Page layout", <LayoutIcon />, !disabled, (event) => {
           setTab("adjust");
@@ -1413,7 +1413,7 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
     </button>
   );
   const phonePanel = sheetOpen && (
-    <section aria-label="Image and page" className="flex max-h-[55dvh] shrink-0 flex-col rounded-t-[20px] bg-surface pb-[env(safe-area-inset-bottom)] shadow-sheet">
+    <section aria-label="Image and page" className="flex max-h-[55dvh] shrink-0 flex-col rounded-t-[20px] bg-surface pb-[calc(1rem+env(safe-area-inset-bottom))] short:pb-[env(safe-area-inset-bottom)] shadow-sheet">
       <div className="flex shrink-0 items-center gap-2 px-3 pb-2 pt-3">
         {hasImage ? (
           <div role="group" aria-label="Show" className="flex min-w-0 flex-1 gap-1 rounded-lg bg-tint p-1">
@@ -1458,7 +1458,7 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
         {hasImage && imageSection()}
       </div>
       {onDelete && (
-        <div className="shrink-0 border-t border-line px-4 py-1">
+        <div className="shrink-0 border-t border-line px-4 pt-1 pb-[calc(1rem+env(safe-area-inset-bottom))] short:pb-[calc(0.25rem+env(safe-area-inset-bottom))]">
           <button type="button" className="flex h-12 w-full items-center justify-center gap-2 text-sm font-medium text-muted disabled:opacity-40" disabled={disabled} onClick={removePage}>
             <TrashIcon size={16} />
             Delete page
@@ -1472,7 +1472,7 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
   );
   // Full screen on a phone: the way through the pages, with no file name and no keys to speak of.
   const phonePager = (
-    <div className="absolute inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 flex justify-center px-2">
+    <div className="absolute inset-x-0 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] short:bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-10 flex justify-center px-2">
       <div className="flex items-center rounded-full bg-surface p-1 shadow-sheet">
         {button("Previous page", <ChevronLeftIcon size={20} />, at > 0, () => goTo(at - 1), `${icon} !rounded-full`)}
         <span role="status" className="px-3 text-sm font-semibold">
@@ -1501,7 +1501,7 @@ export default function PagePreview({ pages: kept, files, layout, likes, current
       onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}
       className={presenting || narrow ? "m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden rounded-none bg-page p-0 text-ink backdrop:bg-transparent" : "m-auto h-[calc(100dvh-1.5rem)] max-h-none w-[calc(100vw-1.5rem)] max-w-[110rem] overflow-hidden rounded-[10px] bg-page p-0 text-ink shadow-sheet backdrop:bg-black/60 lg:h-[calc(100dvh-3rem)] lg:w-[calc(100vw-3rem)]"}
     >
-      <div className={`relative flex h-full flex-col ${narrow ? `pt-[env(safe-area-inset-top)] ${sheetOpen ? "" : "pb-[env(safe-area-inset-bottom)]"} pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]` : ""}`}>
+      <div className={`relative flex h-full flex-col ${narrow ? `pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]` : ""}`}>
         {narrow ? phoneHeader : (
         <header hidden={presenting} className="flex min-h-16 shrink-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-line px-3 py-2 min-[900px]:gap-x-3 min-[900px]:px-5">
           <p className="order-1 mr-auto flex min-w-0 items-baseline gap-3 min-[900px]:order-none" title={title}>
